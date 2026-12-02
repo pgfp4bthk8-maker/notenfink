@@ -1,0 +1,38 @@
+// Einstellungen dieses Geräts (localStorage). Klein und gerätebezogen: Die Verzögerung des Mikrofons
+// hängt vom Gerät ab. Später kommen Kammerton und Strenge in die Profile (IndexedDB, siehe CLAUDE.md).
+
+const KEY = 'notenfink-geraet';
+
+export const DEFAULTS = {
+  listen: true,        // Mikrofon hört beim Üben zu
+  level: 'locker',     // Strenge der Bewertung: 'locker' | 'normal' | 'streng'
+  a4: 440,             // Kammerton in Hz (440 oder 442) – gilt für Bewertung und Anzeige
+  latencyMs: 80,       // Verzögerung des Mikrofons (eingemessen), in Millisekunden
+  calibrated: false,   // wurde schon eingemessen?
+};
+
+export function loadSettings() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+  const s = { ...DEFAULTS };
+  if (raw && typeof raw === 'object') {
+    if (typeof raw.listen === 'boolean') s.listen = raw.listen;
+    if (['locker', 'normal', 'streng'].includes(raw.level)) s.level = raw.level;
+    if (raw.a4 === 440 || raw.a4 === 442) s.a4 = raw.a4;
+    if (Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 && raw.latencyMs <= 500) s.latencyMs = Math.round(raw.latencyMs);
+    if (typeof raw.calibrated === 'boolean') s.calibrated = raw.calibrated;
+  }
+  return s;
+}
+
+export function saveSettings(patch) {
+  const s = { ...loadSettings(), ...patch };
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* Speicher voll oder gesperrt – dann gilt es nur jetzt */ }
+  return s;
+}
+
+// Instrumente: transpose = um wie viele Halbtöne der klingende Ton vom notierten abweicht.
+// Trompete in B: notiert c'' klingt b' → -2. Später: Klarinette -2, Altsaxofon -9, Horn -7, Flöte/Gesang 0.
+export const INSTRUMENTS = {
+  trompete: { name: 'Trompete in B', transpose: -2 },
+};

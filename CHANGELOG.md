@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.2.0 – 02.12.2026
+- **Die App hört zu.** Beim Üben hört das Mikrofon mit und färbt jede Note nach dem Spielen **grün** (richtig) oder **rot** (falsch). Auch Pausen werden geprüft. Die App bleibt dabei ganz still.
+  - Beim ersten „▶ Los“ fragt Safari einmal, ob die App das Mikrofon benutzen darf. Ohne Erlaubnis läuft die Übung wie bisher ohne Zuhören.
+  - Oben rechts zeigt eine kleine Anzeige, welchen Ton das Mikrofon gerade hört – so, wie er in den Noten steht (die B-Trompete rechnet die App selbst um).
+  - Am Ende steht, wie viele Noten richtig waren, und was am häufigsten nicht gepasst hat (z. B. „3× zu spät, 1× zu tief“). Der Fink freut sich mit „Super!“, „Gut gemacht!“ oder macht Mut mit „Weiter üben!“.
+- **Neue Seite „Einstellungen“** (Zahnrad oben rechts auf der Startseite):
+  - **Zuhören** an oder aus.
+  - **Wie streng?** Locker, Normal oder Streng – wie genau Ton, Einsatz und Notenlänge stimmen müssen. Zum Anfang ist „Locker“ eingestellt.
+  - **Kammerton** 440 oder 442 Hz.
+  - **Verzögerung einmessen:** 8 Punkte leuchten nacheinander auf, ab dem 3. spielt man bei jedem Punkt einen kurzen Ton. Danach weiß die App, wie spät das Mikrofon hört, und bewertet Einsätze fair.
+  - **Mikrofon testen:** zeigt den gehörten Ton und wie viele Cent er zu hoch oder zu tief ist – ein einfaches Stimmgerät.
+  - Die Einstellungen gelten für dieses Gerät.
+- **Fehler behoben:** Stille Nacht und Leise rieselt der Schnee (6/8-Takt) liefen 1,5-mal, O du fröhliche (2/2-Takt) doppelt so schnell wie gedacht, und der Vorzähler passte bei diesen Liedern nicht zum Takt. Jetzt stimmen Tempo und Vorzähler. Die Tempo-Anzeige zeigt bei 6/8 die punktierte Viertel (♩.) und bei 2/2 die Halbe.
+
 ## 0.1.0 – 02.12.2026
 - **Erste App-Version: Weihnachtslieder mit mitlaufendem Cursor.**
   - Acht gemeinfreie Weihnachtslieder als Noten für die Trompete in B: Stille Nacht, O Tannenbaum, Alle Jahre wieder, Leise rieselt der Schnee, O du fröhliche, Kling Glöckchen, Lasst uns froh und munter sein, Ihr Kinderlein kommet. Alle liegen zwischen dem tiefen g und dem d'' und stehen in einfachen Tonarten.

@@ -6,7 +6,8 @@
   --orange: #f2a33a;
   --orange-dark: #c9781a;
   --blue: #3b6fd8;
-  --red: #e0533d;
+  --red: #d93a25;
+  --green: #1f9d4c;
   --card: #ffffff;
   --radius: 18px;
   --shadow: 0 3px 0 rgba(0, 0, 0, .08), 0 8px 20px rgba(120, 80, 20, .10);
@@ -44,6 +45,12 @@ button, .btn { font: inherit; }
 .card-title { font-size: 21px; font-weight: 700; }
 .card-meta { color: var(--muted); font-size: 16px; }
 .foot { margin-top: 30px; color: var(--muted); font-size: 14px; text-align: center; }
+.home-titles { flex: 1; }
+.gear {
+  align-self: flex-start; text-decoration: none; font-size: 30px; line-height: 1;
+  width: 56px; height: 56px; display: grid; place-items: center;
+  background: #fff; border-radius: 50%; box-shadow: var(--shadow); color: var(--muted);
+}
 
 /* ---------- Üben ---------- */
 .bar { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
@@ -86,8 +93,19 @@ button, .btn { font: inherit; }
 /* Breite begrenzt, damit im Querformat nicht nur zwei Notenzeilen auf den Bildschirm passen */
 .sheet { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px 4px; max-width: 900px; margin: 0 auto; }
 #notes svg { display: block; }
-/* Noten immer schwarz; der Cursor liegt dahinter */
+/* Noten schwarz; der Cursor liegt dahinter. Farbig ist nur die Rückmeldung. */
 .nf-cursor { fill: rgba(59, 111, 216, .22); stroke: rgba(59, 111, 216, .55); stroke-width: 1.5; }
+.nf-ok, .nf-ok * { fill: var(--green); stroke: var(--green); }
+.nf-bad, .nf-bad * { fill: var(--red); stroke: var(--red); }
+
+/* Mikrofon-Anzeige beim Üben */
+.mic { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #fff; border-radius: 26px; box-shadow: var(--shadow); }
+.mic[hidden] { display: none; }
+.mic-note { min-width: 44px; font-size: 22px; font-weight: 800; text-align: center; }
+.mic-level { width: 70px; height: 10px; border-radius: 5px; background: #eee3cc; overflow: hidden; }
+.mic-level span { display: block; height: 100%; background: var(--green); }
+.note-msg { background: #fff3d6; border-left: 5px solid var(--orange); padding: 10px 14px; border-radius: 10px; margin: 0 0 10px; }
+.note-msg[hidden] { display: none; }
 .info { color: var(--muted); font-size: 15px; margin: 12px 4px 0; }
 .src { font-size: 13px; }
 
@@ -95,7 +113,29 @@ button, .btn { font: inherit; }
 .done { position: fixed; inset: 0; background: rgba(255, 248, 231, .85); display: grid; place-items: center; z-index: 10; }
 .done[hidden] { display: none; }
 .done-box { background: #fff; border-radius: 28px; box-shadow: var(--shadow); padding: 26px 34px; text-align: center; }
-.done-text { font-size: 34px; font-weight: 800; margin: 6px 0 18px; }
+.done-text { font-size: 34px; font-weight: 800; margin: 6px 0 8px; }
+.done-detail { font-size: 20px; margin: 0 0 18px; }
+.done-detail:empty { display: none; }
+
+/* ---------- Einstellungen ---------- */
+.settings { max-width: 760px; margin: 0 auto; }
+.panel { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 20px; margin-bottom: 14px; }
+.panel h2 { font-size: 21px; margin-bottom: 6px; }
+.panel p { margin: 6px 0 10px; }
+.seg { display: inline-flex; background: #f3ead6; border-radius: 26px; padding: 4px; gap: 4px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 12px 20px; border-radius: 22px; font-size: 18px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--orange); color: #fff; }
+.btn:disabled { opacity: .5; }
+button.btn { cursor: pointer; }
+.cal-dots { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.cal-dots[hidden] { display: none; }
+.cal-dots .dot.join { border: 3px solid var(--blue); }
+.tuner { text-align: center; margin: 6px 0 12px; }
+.tuner[hidden] { display: none; }
+.tuner-note { font-size: 54px; font-weight: 800; }
+.tuner-scale { position: relative; height: 16px; margin: 6px auto; max-width: 420px; border-radius: 8px; background: linear-gradient(90deg, #f7c2b9, #e9f6ec 40%, #e9f6ec 60%, #f7c2b9); }
+.tuner-mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--muted); }
+.tuner-needle { position: absolute; left: 50%; top: -6px; width: 6px; height: 28px; margin-left: -3px; border-radius: 3px; background: var(--blue); transition: left .08s; }
 .done-buttons { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .btn {
   display: inline-flex; align-items: center; min-height: 64px; padding: 0 22px;

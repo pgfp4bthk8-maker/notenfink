@@ -4,18 +4,19 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Was die App kann
 
 - Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
 - **Stiller Vorzähler** und ein **Cursor**, der im Takt über die Noten läuft
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos
+- **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
+- **Einstellungen:** Strenge (locker / normal / streng), Kammerton 440/442 Hz, Verzögerung einmessen, Mikrofon testen
 - Ganz still beim Spielen, Bildschirm bleibt an, läuft offline
 
 ## Als Nächstes geplant
 
-- Mikrofon hört zu: Noten werden grün oder rot (nur sichtbar)
 - Vorspielen auf Knopfdruck, eigenes Spiel aufnehmen und anhören
 - Profile, Sterne und selbst erzeugte Übungen
 
@@ -37,7 +38,11 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `index.html` | Einstieg |
 | `css/app.css` | Gestaltung |
 | `js/app.js` | Oberfläche und Navigation |
-| `js/player.js` | Notenansicht mit Vorzähler und Cursor |
+| `js/player.js` | Notenansicht mit Vorzähler, Cursor und Färben der Noten |
+| `js/pitch.js` | Tonhöhen-Erkennung (YIN-Verfahren) |
+| `js/listen.js` | Mikrofon und Simulation zum Testen |
+| `js/judge.js` | Bewertung: Ton, Einsatz, Länge |
+| `js/settings.js` | Einstellungen des Geräts, Instrumente |
 | `js/songs.js` | Lieder als ABC-Text |
 | `js/finch.js` | Der Fink als Bild |
 | `lib/` | abcjs (Noten-Bibliothek, MIT-Lizenz) |

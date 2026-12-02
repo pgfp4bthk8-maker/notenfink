@@ -20,7 +20,7 @@ Maskottchen: ein kleiner Fink, der Töne vorsingt und **nur zwischen den Übunge
 
 ## Projekt-Infrastruktur
 
-- GitHub: `https://github.com/pgfp4bthk8-maker/notenfink` (**noch anzulegen**, öffentlich für kostenloses GitHub Pages).
+- GitHub: `https://github.com/pgfp4bthk8-maker/notenfink` (**öffentlich**, nötig für kostenloses GitHub Pages; angelegt am 02.12.2026).
 - Live-App: `https://pgfp4bthk8-maker.github.io/notenfink/` (GitHub Pages, Branch `main`, Ordner `/`).
 - Anmeldung bei GitHub über den Git Credential Manager (bereits eingerichtet).
 - Commits nur über die GitHub-noreply-Adresse (lokale Git-Einstellung dieses Projekts).
@@ -60,8 +60,12 @@ Maskottchen: ein kleiner Fink, der Töne vorsingt und **nur zwischen den Übunge
 |---|---|
 | `index.html` | Einstieg; lädt `lib/abcjs-basic-min.js` als normales Script (setzt `window.ABCJS`), danach `js/app.js` als Modul |
 | `css/app.css` | Aussehen „verspielt“; Farben als CSS-Variablen; Notenblatt immer schwarz auf weiß |
-| `js/app.js` | `APP_VERSION`, Hash-Router (`#/` Liederliste, `#/lied/<id>` Üben), Tempo-Regler (40–100 %, Schritt 5, Start 60 %, nur im Speicher der Sitzung), Wake Lock, Service-Worker-Anmeldung (stilles Neuladen nur auf `#/` in den ersten 30 s) |
-| `js/player.js` | `createPlayer(el, song, hooks)`: zeichnet mit `ABCJS.renderAbc` (`responsive: 'resize'`, `staffwidth` 560 → große Noten), Cursor = `rect.nf-cursor` hinter den Noten, `ABCJS.TimingCallbacks` mit `qpm` = Zieltempo × Prozent. Stiller Vorzähler (ein Takt, `meterBeats()`), Auftakt (`pickupQuarters()`) beginnt noch im Vorzähl-Takt; Zeitplan an `t0` ausgerichtet. Neue Notenzeile → Scrollen. Hooks `onCount(n, total)`, `onState('play'|'stop'|'done')` |
+| `js/app.js` | `APP_VERSION`, Hash-Router (`#/` Liederliste, `#/lied/<id>` Üben, `#/einstellungen`; alles hinter `?` im Hash sind Zusätze wie `?sim`), Tempo-Regler (40–100 %, Schritt 5, Start 60 %, nur im Speicher der Sitzung), Mikrofon-Lebensdauer (`getListener()` beim ersten „Los“ = Fingertipp, `closeListener()` bei jedem Ansichtswechsel und wenn die App in den Hintergrund geht), Mikrofon-Anzeige, Ergebnis-Fenster, Einstellungen inkl. Einmessen und Mikrofon-Test, Wake Lock, Service-Worker-Anmeldung (stilles Neuladen nur auf `#/` in den ersten 30 s) |
+| `js/player.js` | `createPlayer(el, song, hooks)`: zeichnet mit `ABCJS.renderAbc` (`responsive: 'resize'`, `staffwidth` 560 → große Noten), `visual.setUpAudio()` nur für `midiPitches` (spielt nichts). Cursor = `rect.nf-cursor` hinter den Noten. **Tempo:** `song.qpm` zählt Viertel, abcjs' Option `qpm` zählt aber Schläge der Taktart (6/8 punktierte Viertel, 2/2 Halbe) → `bpm = qpm × Prozent / beats.len` (Fehler bis 0.1.0). Stiller Vorzähler (ein Takt, `meterBeats()`), Auftakt (`pickupQuarters()`) beginnt im Vorzähl-Takt; Zeitplan an `t0` ausgerichtet. `start(percent, listen)` mit `listen = { listener, level, latencyMs, simErrors }`: sammelt Messpunkte, bewertet jede Note kurz nach ihrem Ende (`evaluateDue`), färbt `.nf-ok`/`.nf-bad`, misst das Raumgeräusch in den ersten Vorzähl-Schlägen. Hooks `onCount`, `onState('play'|'stop'|'done')`, `onResult({ total, ok, reasons })` |
+| `js/pitch.js` | `yin(buf, sampleRate)` → `{ hz, clarity }` (YIN, Schwelle 0,15, 100–1400 Hz), `rms()`, `midiFromHz(hz, a4)`, `hzFromMidi()`, `noteName(midi)` (Helmholtz: c', b = B, h = H) |
+| `js/listen.js` | `createListener({ sim, a4, transpose })`: Mikrofon ohne Echo-Unterdrückung/automatische Lautstärke → `AnalyserNode` (fftSize 2048), Messung je `requestAnimationFrame` → Frames `{ t, rms, hz, midi }` (midi = **notiert**, nach Transposition). Nie an die Lautsprecher angeschlossen. `onFrame(fn)`, `setA4()`, `setNoiseFloor()` (Schwelle = 3 × Raumgeräusch, 0,006–0,05), `close()` stoppt die Mikrofon-Spuren. `sim`: trompetenähnlicher Ton (Obertöne) nur in den Analyser, `play([{ at, dur, midi }])`, `cancel()` |
+| `js/judge.js` | `LEVELS` (locker 50 Cent / 220 ms / 50 %, normal 35 / 140 / 65 %, streng 25 / 90 / 80 %), `buildTargets(noteTimings, opts)` (Haltebögen zu einer Note zusammengefasst, Pausen mit `midi: null`), `judgeNote(target, frames, level)` → `{ ok, reason }`: Einsatz = erster Zeitpunkt im Fenster ± `onsetMs` mit zwei passenden Messpunkten; Länge = Anteil passender Messpunkte ab Einsatz über 85 % der Notenlänge (unter 300 ms Notenlänge weniger verlangt, mind. halb – das Messfenster verwischt); Pause = Anteil Stille in der Pausenmitte. `REASON_TEXT` |
+| `js/settings.js` | Geräte-Einstellungen in `localStorage` (Schlüssel `notenfink-geraet`: `listen`, `level`, `a4`, `latencyMs`, `calibrated`), robust gelesen mit Standardwerten. `INSTRUMENTS` (Trompete in B: `transpose: -2`) |
 | `js/songs.js` | `SONGS` (id, title, group, qpm = Zieltempo in Vierteln/min, key, signs, range, source, check, abc), `GROUPS`, `songById()`, `meterBeats()` |
 | `js/finch.js` | `finchSvg(size, mood)` – der Fink als SVG (`'normal'`, `'happy'`) |
 | `sw.js` | Service Worker (aus SoulTape): Cache-first, stilles Update, `CACHE` = `notenfink-v<Version>`, Dateiliste `FILES` |
@@ -78,8 +82,10 @@ Maskottchen: ein kleiner Fink, der Töne vorsingt und **nur zwischen den Übunge
 ## Stand und Reihenfolge (am 02.12.2026 mit dem Nutzer festgelegt)
 
 1. **Ohne Mikrofon** – erledigt in 0.1.0: Weihnachtslieder, Vorzähler, Cursor, Tempo-Regler.
-2. **Zuhören:** Mikrofon, Tonerkennung, grün-rote Rückmeldung (Kammerton, B-Transposition, Verzögerung einmessen).
-3. **Danach:** Vorspielen mit lokalem Trompetenklang, Aufnahme, Profile (IndexedDB) und Sterne, erzeugte Übungen.
+2. **Zuhören** – erledigt in 0.2.0: Mikrofon, Tonerkennung, grün-rote Rückmeldung, Strenge, Kammerton, Einmessen, Mikrofon-Test. **Noch nicht mit echter Trompete am iPad geprüft** – Toleranzen und Lautstärke-Schwelle danach nachjustieren.
+3. **Danach:** Vorspielen mit lokalem Trompetenklang, Aufnahme, Profile (IndexedDB; Kammerton und Strenge wandern dann von den Geräte-Einstellungen ins Profil) und Sterne, erzeugte Übungen.
+
+Einmessen (`viewSettings`): 8 stille Schläge à 750 ms, ab dem 3. spielt das Kind kurze Töne; Einsatz = Ton nach ≥ 60 ms Stille, Abstand zum Schlag im Fenster −150 … +450 ms, Median aus mind. 4 Treffern, begrenzt auf 0–400 ms. Die Verzögerung enthält damit Mikrofon, Messfenster und die Reaktion auf das Aufleuchten – genau das, was die Bewertung braucht.
 
 ## Testen
 
@@ -88,6 +94,9 @@ Maskottchen: ein kleiner Fink, der Töne vorsingt und **nur zwischen den Übunge
 - Für Claude Code gibt es `.claude/launch.json` (Name `notenfink`).
 - Achtung Service Worker: Er liefert auch lokal zuerst aus dem Cache. Nach **jeder** Code-Änderung im Test-Browser Registrierung und Caches löschen (`navigator.serviceWorker.getRegistrations()` → `unregister()`, `caches.keys()` → `caches.delete()`), dann neu laden – sonst testet man den alten Stand.
 - `TimingCallbacks.start` ist keine Prototyp-Methode; Zeitmessungen besser über einen `MutationObserver` auf `.nf-cursor` und `#count`.
+- **Ohne Trompete testen:** `?sim` an den Hash hängen (`#/lied/kling-gloeckchen?sim`, `#/einstellungen?sim`). Dann spielt eine Simulation die Noten fehlerfrei in den Analyser (nicht hörbar); `?sim=fehler` baut Fehler ein (jede 5. Note einen Halbton zu hoch, jede 7. 300 ms zu spät, jede 11. fehlt). Der Browser braucht vorher einen echten Klick auf die Seite (sonst bleibt der AudioContext stumm). Stand 02.12.2026 (Verzögerung 46 ms eingemessen): alle 8 Lieder auf „streng“ fehlerfrei grün; Fehler-Modus erkennt die Fehler (Lasst uns froh: 30 von 45, „zu spät“, „zu hoch“, „nicht gehört“).
+- Ein Lied dauert länger als die 45 s, die ein Skript im Test-Browser laufen darf: im Hintergrund starten (`(async () => …)()`), Ergebnis in `window` ablegen und danach abfragen.
+- Tonerkennung allein prüfen: `yin()` mit künstlichem Ton (Grundton schwächer als Obertöne) – Stand: e bis g'' auf < 1 Cent, ≈ 2 ms je Messung.
 - Tests, die den Speicher verändern: auf `http://127.0.0.1:8000` statt `localhost` (eigener Speicher), mit erfundenen Daten.
 - Oberfläche in iPad-Größe (820 × 1180) prüfen, im Hoch- und Querformat.
 

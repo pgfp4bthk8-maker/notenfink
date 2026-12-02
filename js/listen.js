@@ -1,0 +1,110 @@
+// Zuhören: Mikrofon → Analyser → Tonerkennung, etwa 60-mal pro Sekunde.
+// Jeder Messpunkt („Frame“): { t: performance.now(), rms, hz | null, midi | null (notiert, nach Transposition) }.
+// Zum Testen ohne Trompete gibt es eine Simulation (sim), die Töne nur in den Analyser schickt – nie in den Lautsprecher.
+
+import { yin, rms, midiFromHz } from './pitch.js';
+
+const FFT = 2048;   // bei 48 kHz ≈ 43 ms Signal pro Messung
+
+// opts: { sim: false | true, a4: 440, transpose: -2 }
+// Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
+export async function createListener(opts = {}) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('kein-audio');
+  const ctx = new AC();
+  if (ctx.state === 'suspended') await ctx.resume();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = FFT;
+  analyser.smoothingTimeConstant = 0;
+
+  let stream = null;
+  let sim = null;
+  if (opts.sim) {
+    sim = createSim(ctx, analyser, opts);
+  } else {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { ctx.close(); throw new Error('kein-mikrofon'); }
+    try {
+      // Ohne Echo-Unterdrückung und automatische Lautstärke – die verfälschen Tonhöhe und Einsätze
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) { ctx.close(); throw new Error('mikrofon-verweigert'); }
+    ctx.createMediaStreamSource(stream).connect(analyser);   // nicht an die Lautsprecher!
+  }
+
+  const buf = new Float32Array(FFT);
+  const subs = new Set();
+  let raf = 0;
+  let a4 = opts.a4 || 440;
+  const transpose = opts.transpose || 0;
+  let gate = 0.008;       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
+
+  function measure() {
+    analyser.getFloatTimeDomainData(buf);
+    const level = rms(buf);
+    let hz = null, midi = null;
+    if (level >= gate) {
+      const r = yin(buf, ctx.sampleRate);
+      if (r && r.clarity > 0.8) { hz = r.hz; midi = midiFromHz(hz, a4) - transpose; }
+    }
+    return { t: performance.now(), rms: level, hz, midi };
+  }
+
+  function loop() {
+    const f = measure();
+    subs.forEach((fn) => fn(f));
+    raf = requestAnimationFrame(loop);
+  }
+  raf = requestAnimationFrame(loop);
+
+  return {
+    sim,
+    // Rückruf für jeden Messpunkt; gibt eine Abmelde-Funktion zurück
+    onFrame(fn) { subs.add(fn); return () => subs.delete(fn); },
+    setA4(v) { a4 = v; },
+    // Raumgeräusch (Effektivwert) → Schwelle für „da spielt jemand“
+    setNoiseFloor(level) { gate = Math.min(0.05, Math.max(0.006, level * 3)); },
+    get gate() { return gate; },
+    close() {
+      cancelAnimationFrame(raf);
+      subs.clear();
+      if (sim) sim.stop();
+      if (stream) stream.getTracks().forEach((t) => t.stop());   // Mikrofon wirklich aus (Anzeige in Safari verschwindet)
+      ctx.close().catch(() => {});
+    },
+  };
+}
+
+// ---------- Simulation (nur zum Testen) ----------
+// Erzeugt einen trompetenähnlichen Ton direkt im Analyser. play(list): [{ at: performance.now()-Zeit, dur, midi (notiert) | null }]
+function createSim(ctx, analyser, opts) {
+  const a4 = opts.a4 || 440;
+  const transpose = opts.transpose || 0;
+  const amps = [0.5, 0.9, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08];
+  const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);
+  amps.forEach((a, k) => { imag[k + 1] = a; });
+  const osc = ctx.createOscillator();
+  osc.setPeriodicWave(ctx.createPeriodicWave(real, imag));
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  osc.connect(gain).connect(analyser);
+  osc.start();
+  const timers = [];
+  const hz = (m) => a4 * Math.pow(2, (m + transpose - 69) / 12);
+  return {
+    play(list) {
+      list.forEach((n) => {
+        const on = setTimeout(() => {
+          if (n.midi == null) { gain.gain.setTargetAtTime(0, ctx.currentTime, 0.01); return; }
+          osc.frequency.setValueAtTime(hz(n.midi), ctx.currentTime);
+          gain.gain.cancelScheduledValues(ctx.currentTime);
+          gain.gain.setValueAtTime(0, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.015);
+        }, Math.max(0, n.at - performance.now()));
+        // kurz vor dem Ende absetzen (Zunge), damit wiederholte Töne getrennt sind
+        const off = setTimeout(() => gain.gain.setTargetAtTime(0, ctx.currentTime, 0.008), Math.max(0, n.at + n.dur * 0.9 - performance.now()));
+        timers.push(on, off);
+      });
+    },
+    cancel() { timers.forEach(clearTimeout); timers.length = 0; gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setValueAtTime(0, ctx.currentTime); },
+    stop() { this.cancel(); try { osc.stop(); } catch (e) { /* schon aus */ } },
+  };
+}
