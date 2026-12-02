@@ -1,0 +1,110 @@
+/* Notenfink – Aussehen „verspielt“. Das Notenblatt bleibt immer schwarz auf weiß. */
+:root {
+  --bg: #fff8e7;
+  --ink: #2b2b2b;
+  --muted: #7a6f5c;
+  --orange: #f2a33a;
+  --orange-dark: #c9781a;
+  --blue: #3b6fd8;
+  --red: #e0533d;
+  --card: #ffffff;
+  --radius: 18px;
+  --shadow: 0 3px 0 rgba(0, 0, 0, .08), 0 8px 20px rgba(120, 80, 20, .10);
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 18px/1.4 var(--font);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent;
+}
+#app { max-width: 1100px; margin: 0 auto; padding: 16px 18px 40px; }
+h1, h2 { margin: 0; }
+a { color: inherit; }
+button, .btn { font: inherit; }
+
+/* ---------- Liederliste ---------- */
+.home-head { display: flex; align-items: center; gap: 14px; margin: 8px 0 22px; }
+.home-head h1 { font-size: 40px; letter-spacing: .5px; }
+.lead { margin: 2px 0 0; color: var(--muted); font-size: 20px; }
+.home h2 { font-size: 22px; margin: 6px 0 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.card {
+  display: flex; flex-direction: column; gap: 6px;
+  min-height: 96px; padding: 16px 18px;
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  text-decoration: none; border: 3px solid transparent;
+}
+.card:active { transform: translateY(2px); border-color: var(--orange); }
+.card-title { font-size: 21px; font-weight: 700; }
+.card-meta { color: var(--muted); font-size: 16px; }
+.foot { margin-top: 30px; color: var(--muted); font-size: 14px; text-align: center; }
+
+/* ---------- Üben ---------- */
+.bar { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.back {
+  flex: none; text-decoration: none; font-weight: 700; color: var(--orange-dark);
+  padding: 10px 14px; border-radius: 14px; background: #fff; box-shadow: var(--shadow);
+}
+.bar-title { font-size: 26px; line-height: 1.2; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-bottom: 10px; }
+.play {
+  min-width: 170px; min-height: 64px; padding: 0 26px;
+  border: 0; border-radius: 32px; cursor: pointer;
+  background: var(--orange); color: #fff; font-size: 26px; font-weight: 800;
+  box-shadow: 0 4px 0 var(--orange-dark);
+}
+.play:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--orange-dark); }
+.play.stop { background: var(--blue); box-shadow: 0 4px 0 #284fa3; }
+
+.tempo { flex: 1 1 280px; max-width: 520px; }
+.tempo-row { display: flex; align-items: center; gap: 10px; }
+.tempo input[type=range] { flex: 1; height: 44px; accent-color: var(--orange); }
+.step {
+  width: 52px; height: 52px; flex: none; border-radius: 50%; border: 0; cursor: pointer;
+  background: #fff; color: var(--orange-dark); font-size: 30px; font-weight: 800; box-shadow: var(--shadow);
+}
+.step:disabled, .tempo input:disabled { opacity: .4; }
+.tempo-label { margin-top: 2px; font-size: 18px; }
+.muted { color: var(--muted); }
+
+/* Vorzähler: stille Punkte, einer pro Schlag */
+.count { flex: 1 1 280px; display: flex; align-items: center; gap: 16px; min-height: 78px; }
+.count[hidden], .tempo[hidden] { display: none; }
+.dot {
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: var(--muted); font-size: 26px; font-weight: 800; box-shadow: var(--shadow);
+}
+.dot.hit { background: var(--orange); color: #fff; }
+
+/* Breite begrenzt, damit im Querformat nicht nur zwei Notenzeilen auf den Bildschirm passen */
+.sheet { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px 4px; max-width: 900px; margin: 0 auto; }
+#notes svg { display: block; }
+/* Noten immer schwarz; der Cursor liegt dahinter */
+.nf-cursor { fill: rgba(59, 111, 216, .22); stroke: rgba(59, 111, 216, .55); stroke-width: 1.5; }
+.info { color: var(--muted); font-size: 15px; margin: 12px 4px 0; }
+.src { font-size: 13px; }
+
+/* Geschafft-Fenster (nur zwischen den Übungen) */
+.done { position: fixed; inset: 0; background: rgba(255, 248, 231, .85); display: grid; place-items: center; z-index: 10; }
+.done[hidden] { display: none; }
+.done-box { background: #fff; border-radius: 28px; box-shadow: var(--shadow); padding: 26px 34px; text-align: center; }
+.done-text { font-size: 34px; font-weight: 800; margin: 6px 0 18px; }
+.done-buttons { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; min-height: 64px; padding: 0 22px;
+  border-radius: 32px; background: #fff; border: 3px solid var(--orange);
+  text-decoration: none; font-weight: 700; color: var(--orange-dark);
+}
+
+@media (max-width: 600px) {
+  .home-head h1 { font-size: 32px; }
+  .bar-title { font-size: 21px; }
+  .play { min-width: 140px; font-size: 22px; }
+}

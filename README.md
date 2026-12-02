@@ -1,0 +1,62 @@
+# Notenfink
+
+Übe-App für Kinder, die ein Instrument lernen – zuerst für die **Trompete**.
+Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
+Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
+
+**Version:** 0.1.0
+
+## Was die App kann
+
+- Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
+- **Stiller Vorzähler** und ein **Cursor**, der im Takt über die Noten läuft
+- **Tempo-Regler** von 40 % bis 100 % des Zieltempos
+- Ganz still beim Spielen, Bildschirm bleibt an, läuft offline
+
+## Als Nächstes geplant
+
+- Mikrofon hört zu: Noten werden grün oder rot (nur sichtbar)
+- Vorspielen auf Knopfdruck, eigenes Spiel aufnehmen und anhören
+- Profile, Sterne und selbst erzeugte Übungen
+
+## Datenschutz
+
+Profile, Fortschritt und Aufnahmen bleiben **nur auf dem Gerät** (später optional auf einem eigenen Server zu Hause, nie bei einem fremden Cloud-Dienst).
+Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, keine importierten Noten.
+
+## Technik
+
+- Web-App ohne Installation und ohne Build-Schritt: reines HTML, CSS und JavaScript
+- Läuft offline und lässt sich auf dem iPad zum Home-Bildschirm hinzufügen
+- Veröffentlicht über GitHub Pages
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `index.html` | Einstieg |
+| `css/app.css` | Gestaltung |
+| `js/app.js` | Oberfläche und Navigation |
+| `js/player.js` | Notenansicht mit Vorzähler und Cursor |
+| `js/songs.js` | Lieder als ABC-Text |
+| `js/finch.js` | Der Fink als Bild |
+| `lib/` | abcjs (Noten-Bibliothek, MIT-Lizenz) |
+| `sw.js` | Offline-Betrieb |
+| `tools/server.js` | Testserver für den PC |
+| `tools/make-icons.py` | erzeugt die App-Symbole |
+
+## Lokal starten (Windows)
+
+Die App muss über einen kleinen Webserver laufen (ein Doppelklick auf `index.html` reicht nicht). Im Projektordner in Git Bash:
+
+```
+node tools/server.js
+```
+
+Dann im Browser `http://localhost:8000` öffnen. Beenden mit Strg+C.
+
+## Neue Version veröffentlichen
+
+1. In `js/app.js` `APP_VERSION` und in `sw.js` `CACHE` hochzählen.
+2. `CHANGELOG.md` ergänzen.
+3. Commit, Tag (z. B. `v0.1.0`) und Push.

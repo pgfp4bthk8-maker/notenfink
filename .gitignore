@@ -1,0 +1,17 @@
+# Private Notizen für Claude Code (Namen, Pfade, Links) – nie hochladen
+CLAUDE.local.md
+*.local.md
+
+# Sicherungen aus der App – enthalten Profile, Fortschritt und Aufnahmen
+notenfink-backup-*.json
+
+# Importierte oder abgetippte Noten können urheberrechtlich geschützt sein – nie hochladen
+*.musicxml
+*.mxl
+
+# Ablage für Privates im Projektordner (Fotos, Aufnahmen, Testdateien)
+privat/
+
+# Systemdateien
+.DS_Store
+Thumbs.db
