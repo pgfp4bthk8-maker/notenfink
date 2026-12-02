@@ -4,12 +4,13 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 ## Was die App kann
 
 - Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
-- **Stiller Vorzähler** und ein **Cursor**, der im Takt über die Noten läuft
+- **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl
+- Ein **Cursor** läuft im Takt über die Noten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos
 - **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
 - **Einstellungen:** Strenge (locker / normal / streng), Kammerton 440/442 Hz, Verzögerung einmessen, Mikrofon testen
@@ -39,6 +40,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `css/app.css` | Gestaltung |
 | `js/app.js` | Oberfläche und Navigation |
 | `js/player.js` | Notenansicht mit Vorzähler, Cursor und Färben der Noten |
+| `js/metronome.js` | Einzählen und visuelles Metronom |
 | `js/pitch.js` | Tonhöhen-Erkennung (YIN-Verfahren) |
 | `js/listen.js` | Mikrofon und Simulation zum Testen |
 | `js/judge.js` | Bewertung: Ton, Einsatz, Länge |

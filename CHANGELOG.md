@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.0 – 02.12.2026
+- **Einzählen und Metronom zum Mitsehen.** Über den Noten steht jetzt eine Leiste mit einer Zahl pro Schlag (1 – 2 – 3 – 4). Ein blauer Ball springt im Takt von Zahl zu Zahl und landet genau auf dem Schlag; die Zahl leuchtet dabei auf, die Eins ist orange. So sieht man den nächsten Schlag schon kommen und hält das Tempo leichter.
+  - Erst wird einen Takt lang **eingezählt** („Einzählen …“, große Zahlen), dann läuft der Ball ohne Pause als **Metronom** weiter, bis das Lied zu Ende ist. Bei Liedern mit Auftakt beginnt die Musik wie gewohnt schon im Einzähl-Takt.
+  - Die Leiste bleibt oben stehen, auch wenn die Noten weiterscrollen.
+  - Bei 6/8-Takt zählt die Leiste zwei Schläge (punktierte Viertel), bei 2/2 zwei Halbe.
+  - Ganz still – kein Klick, damit das Mikrofon nichts Falsches hört.
+  - In den Einstellungen lässt sich das Metronom ausschalten. Eingezählt wird trotzdem immer.
+
 ## 0.2.0 – 02.12.2026
 - **Die App hört zu.** Beim Üben hört das Mikrofon mit und färbt jede Note nach dem Spielen **grün** (richtig) oder **rot** (falsch). Auch Pausen werden geprüft. Die App bleibt dabei ganz still.
   - Beim ersten „▶ Los“ fragt Safari einmal, ob die App das Mikrofon benutzen darf. Ohne Erlaubnis läuft die Übung wie bisher ohne Zuhören.

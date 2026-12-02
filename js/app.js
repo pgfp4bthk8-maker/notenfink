@@ -9,8 +9,9 @@ import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
 import { LEVELS, REASON_TEXT } from './judge.js';
 import { noteName } from './pitch.js';
+import { startMetro } from './metronome.js';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,10 +128,10 @@ function viewSong(id) {
         </div>
         <div class="tempo-label" id="tempo-label"></div>
       </div>
-      <div class="count" id="count" aria-live="polite" hidden></div>
       <div class="mic" id="mic" hidden></div>
     </div>
     <p class="note-msg" id="msg" hidden></p>
+    <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[settings.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -148,9 +149,11 @@ function viewSong(id) {
     </div>`;
 
   const $ = (s) => app.querySelector(s);
-  const playBtn = $('#play'), tempo = $('#tempo'), label = $('#tempo-label'), count = $('#count'), done = $('#done');
-  const tempoBox = app.querySelector('.tempo'), msg = $('#msg');
+  const playBtn = $('#play'), tempo = $('#tempo'), label = $('#tempo-label'), done = $('#done');
+  const msg = $('#msg'), metroEl = $('#metro');
   let result = null;
+  let stopMetro = null;
+  cleanup.push(() => { if (stopMetro) stopMetro(); });
 
   const showTempo = () => {
     const p = Number(tempo.value);
@@ -176,11 +179,10 @@ function viewSong(id) {
   };
 
   player = createPlayer($('#notes'), song, {
-    // Der Vorzähler steht während des Zählens an der Stelle des Tempo-Reglers – so verrutschen die Noten nicht
-    onCount(n, total) {
-      if (!n) { count.hidden = true; tempoBox.hidden = false; return; }
-      count.hidden = false; tempoBox.hidden = true;
-      count.innerHTML = Array.from({ length: total }, (_, i) => `<span class="dot${i < n ? ' hit' : ''}">${i + 1}</span>`).join('');
+    // Einzählen und Metronom in einer Leiste über den Noten (bleibt beim Scrollen oben stehen)
+    onGrid(grid) {
+      if (stopMetro) { stopMetro(); stopMetro = null; }
+      if (grid) stopMetro = startMetro(metroEl, grid, { keepRunning: loadSettings().metro });
     },
     onState(s) {
       const playing = s === 'play';
@@ -243,6 +245,12 @@ function viewSettings() {
         ${seg('listen', s.listen, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
+        <h2>Metronom beim Spielen</h2>
+        <p class="muted">Ein Ball springt im Takt von Zahl zu Zahl und landet genau auf dem Schlag – hilft, das Tempo zu halten.
+          Eingezählt wird immer, auch wenn das Metronom aus ist.</p>
+        ${seg('metro', s.metro, [[true, 'An'], [false, 'Aus']])}
+      </section>
+      <section class="panel">
         <h2>Wie streng?</h2>
         ${seg('level', s.level, [['locker', 'Locker'], ['normal', 'Normal'], ['streng', 'Streng']])}
         <p class="muted" id="level-help"></p>
@@ -286,7 +294,7 @@ function viewSettings() {
   app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
-    if (key === 'listen') val = val === 'true';
+    if (key === 'listen' || key === 'metro') val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
     saveSettings({ [key]: val });
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));

@@ -34,8 +34,9 @@ function pickupQuarters(visual) {
   return 0;
 }
 
-// el: Behälter für die Noten. hooks: onCount(n, total) während des Vorzählens (n = 0 → vorbei),
-// onState('play' | 'stop' | 'done'), onResult({ total, ok, reasons }) nach dem Ende, wenn zugehört wurde.
+// el: Behälter für die Noten. hooks: onGrid({ t0, beatMs, count, countIn } | null) beim Start (Taktraster für
+// Einzählen und Metronom; null = aus), onState('play' | 'stop' | 'done'),
+// onResult({ total, ok, reasons }) nach dem Ende, wenn zugehört wurde.
 export function createPlayer(el, song, hooks = {}) {
   const ABCJS = window.ABCJS;
   if (!ABCJS) { el.textContent = 'Die Noten-Bibliothek fehlt (lib/abcjs-basic-min.js).'; return null; }
@@ -142,7 +143,7 @@ export function createPlayer(el, song, hooks = {}) {
     cursor.style.display = 'none';
     lastTop = null;
     if (!keepMarks) clearMarks();
-    if (hooks.onCount) hooks.onCount(0, beats.count);
+    if (hooks.onGrid) hooks.onGrid(null);   // Metronom aus
   }
 
   // Startet mit einem stillen Vorzähler (ein Takt), danach läuft der Cursor.
@@ -178,25 +179,18 @@ export function createPlayer(el, song, hooks = {}) {
       if (r.listener.sim) r.listener.sim.play(simPlan(r.targets, musicAt, listen.simErrors));
     }
 
-    let n = 0;
-    let started = false;
-    const tick = () => {
+    // Taktraster für Einzählen und Metronom: Schlag n liegt bei t0 + n × beatMs, die Eins von Takt 1 bei n = count
+    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count });
+
+    // Musik (Cursor, Bewertung) genau zu musicAt starten; setTimeout kommt manchmal etwas früh → nachfassen
+    const go = () => {
       if (state !== 'play') return;
-      const now = performance.now();
-      if (!started && now >= musicAt - 2) {
-        started = true;
-        if (run) run.musicStart = performance.now();
-        timer.start();
-      }
-      const due = t0 + n * beatMs;   // Zeitpunkt des nächsten Zählschlags (n = 0 … count, count = Ende)
-      if (now >= due - 2) {
-        if (n < beats.count) { n += 1; if (hooks.onCount) hooks.onCount(n, beats.count); }
-        else { if (hooks.onCount) hooks.onCount(0, beats.count); return; }
-      }
-      const next = Math.min(started ? Infinity : musicAt, t0 + n * beatMs);
-      countTimeout = setTimeout(tick, Math.max(0, next - performance.now()));
+      const wait = musicAt - performance.now();
+      if (wait > 1) { countTimeout = setTimeout(go, wait); return; }
+      if (run) run.musicStart = performance.now();
+      timer.start();
     };
-    tick();
+    go();
   }
 
   function stop() {

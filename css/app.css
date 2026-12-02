@@ -81,9 +81,29 @@ button, .btn { font: inherit; }
 .tempo-label { margin-top: 2px; font-size: 18px; }
 .muted { color: var(--muted); }
 
-/* Vorzähler: stille Punkte, einer pro Schlag */
-.count { flex: 1 1 280px; display: flex; align-items: center; gap: 16px; min-height: 78px; }
-.count[hidden], .tempo[hidden] { display: none; }
+/* Einzählen und Metronom: Leiste über den Noten, bleibt beim Scrollen oben stehen */
+.metro {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: flex-end; justify-content: center; gap: 18px;
+  margin: 0 auto 8px; max-width: 900px; padding: 56px 16px 8px;   /* oben Platz für den Bogen des Balls */
+  background: rgba(255, 248, 231, .96); border-radius: 0 0 var(--radius) var(--radius);
+}
+.metro[hidden] { display: none; }
+.mt-label { position: absolute; left: 18px; top: 14px; font-weight: 800; color: var(--orange-dark); font-size: 18px; }
+.mt-track { position: relative; display: flex; gap: 0; width: min(100%, 560px); justify-content: space-around; }
+.mt-slot {
+  width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: var(--muted); font-size: 26px; font-weight: 800; box-shadow: var(--shadow);
+  transition: transform .06s, background .06s;
+}
+.mt-slot.one { color: var(--orange-dark); border: 3px solid var(--orange); }
+.mt-slot.hit { background: var(--blue); color: #fff; transform: scale(1.12); }
+.mt-slot.one.hit { background: var(--orange); }
+.metro.counting .mt-slot { width: 64px; height: 64px; font-size: 32px; }
+.mt-ball {
+  position: absolute; left: -11px; top: -22px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--blue); box-shadow: 0 2px 0 #284fa3; opacity: 0; will-change: transform;
+}
 .dot {
   width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
   background: #fff; color: var(--muted); font-size: 26px; font-weight: 800; box-shadow: var(--shadow);
