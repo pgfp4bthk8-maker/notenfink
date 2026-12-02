@@ -4,7 +4,7 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.3.0
+**Version:** 0.4.0
 
 ## Was die App kann
 
@@ -12,13 +12,14 @@ Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert
 - **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl
 - Ein **Cursor** läuft im Takt über die Noten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos
+- **Vorspielen** mit Trompetenklang, im eingestellten Tempo
 - **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
 - **Einstellungen:** Strenge (locker / normal / streng), Kammerton 440/442 Hz, Verzögerung einmessen, Mikrofon testen
 - Ganz still beim Spielen, Bildschirm bleibt an, läuft offline
 
 ## Als Nächstes geplant
 
-- Vorspielen auf Knopfdruck, eigenes Spiel aufnehmen und anhören
+- Eigenes Spiel aufnehmen und anhören
 - Profile, Sterne und selbst erzeugte Übungen
 
 ## Datenschutz
@@ -48,6 +49,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/songs.js` | Lieder als ABC-Text |
 | `js/finch.js` | Der Fink als Bild |
 | `lib/` | abcjs (Noten-Bibliothek, MIT-Lizenz) |
+| `sounds/` | Trompetenklang zum Vorspielen (Fluid R3, CC BY 3.0, siehe `sounds/LIZENZ.txt`) |
 | `sw.js` | Offline-Betrieb |
 | `tools/server.js` | Testserver für den PC |
 | `tools/make-icons.py` | erzeugt die App-Symbole |

@@ -11,7 +11,7 @@ import { LEVELS, REASON_TEXT } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -120,6 +120,7 @@ function viewSong(id) {
     </header>
     <div class="controls">
       <button class="play" id="play" type="button">▶ Los</button>
+      <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
@@ -133,6 +134,7 @@ function viewSong(id) {
     <p class="note-msg" id="msg" hidden></p>
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
+    <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[settings.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(song.source)}</span></p>
@@ -184,18 +186,25 @@ function viewSong(id) {
       if (stopMetro) { stopMetro(); stopMetro = null; }
       if (grid) stopMetro = startMetro(metroEl, grid, { keepRunning: loadSettings().metro });
     },
-    onState(s) {
-      const playing = s === 'play';
+    onState(s, mode) {
+      const busy = s === 'play' || s === 'loading';
+      const demoing = busy && mode === 'demo';
+      const playing = busy && mode !== 'demo';
       playBtn.textContent = playing ? '■ Stopp' : '▶ Los';
       playBtn.classList.toggle('stop', playing);
-      [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = playing; });
-      if (s === 'play') result = null;
+      playBtn.disabled = demoing;
+      demoBtn.textContent = s === 'loading' ? '⏳ Lädt …' : demoing ? '■ Stopp' : '🔊 Vorspielen';
+      demoBtn.classList.toggle('stop', demoing);
+      demoBtn.disabled = playing;
+      [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
+      if (s === 'play' && mode !== 'demo') result = null;
       if (s === 'done') showDone();
       done.hidden = s !== 'done';
     },
     onResult(r) { result = r; showDone(); },
-  });
+  }, { transpose: instrument.transpose });
   if (!player) return;
+  const demoBtn = $('#demo');
 
   async function go() {
     done.hidden = true;
@@ -223,6 +232,17 @@ function viewSong(id) {
   $('#slower').addEventListener('click', () => setTempo(Number(tempo.value) - TEMPO_STEP));
   $('#faster').addEventListener('click', () => setTempo(Number(tempo.value) + TEMPO_STEP));
   playBtn.addEventListener('click', () => { if (player.state === 'play') player.stop(); else go(); });
+  // Vorspielen: Die App spielt das Lied mit Trompetenklang vor, Cursor und Metronom laufen mit. Bewertet wird nicht.
+  demoBtn.addEventListener('click', async () => {
+    if (player.state === 'play' || player.state === 'loading') { player.stop(); return; }
+    done.hidden = true;
+    msg.hidden = true;
+    window.scrollTo({ top: 0 });
+    try { await player.startDemo(Number(tempo.value)); } catch (e) {
+      msg.textContent = 'Vorspielen geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
+      msg.hidden = false;
+    }
+  });
   $('#again').addEventListener('click', go);
   keepAwake(true);
 }
@@ -377,7 +397,7 @@ function viewSettings() {
 
 // ---------- Navigation ----------
 function route() {
-  if (player) { player.stop(); player = null; }
+  if (player) { player.destroy(); player = null; }
   cleanup.forEach((fn) => { try { fn(); } catch (e) { /* egal */ } });
   cleanup = [];
   closeListener();   // Mikrofon nur an, solange eine Ansicht es braucht

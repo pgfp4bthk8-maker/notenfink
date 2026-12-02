@@ -69,6 +69,14 @@ button, .btn { font: inherit; }
 }
 .play:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--orange-dark); }
 .play.stop { background: var(--blue); box-shadow: 0 4px 0 #284fa3; }
+.play:disabled, .demo:disabled { opacity: .4; }
+.demo {
+  min-height: 64px; padding: 0 22px; border-radius: 32px; cursor: pointer;
+  background: #fff; color: var(--blue); border: 3px solid var(--blue); font-size: 20px; font-weight: 800;
+  box-shadow: var(--shadow);
+}
+.demo.stop { background: var(--blue); color: #fff; }
+.hint { font-size: 14px; margin-top: 10px; }
 
 .tempo { flex: 1 1 280px; max-width: 520px; }
 .tempo-row { display: flex; align-items: center; gap: 10px; }

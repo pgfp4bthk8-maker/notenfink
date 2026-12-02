@@ -37,7 +37,12 @@ function pickupQuarters(visual) {
 // el: Behälter für die Noten. hooks: onGrid({ t0, beatMs, count, countIn } | null) beim Start (Taktraster für
 // Einzählen und Metronom; null = aus), onState('play' | 'stop' | 'done'),
 // onResult({ total, ok, reasons }) nach dem Ende, wenn zugehört wurde.
-export function createPlayer(el, song, hooks = {}) {
+// Vorspielen: Klang lokal aus sounds/ (Fluid R3, wie der Standardklang von abcjs, siehe sounds/LIZENZ.txt).
+// abcjs spielt Fluid R3 mit dreifacher Lautstärke ab – hier genauso. program 56 = Trompete (General MIDI).
+const SYNTH_OPTIONS = { soundFontUrl: './sounds/', soundFontVolumeMultiplier: 3, program: 56, chordsOff: true };
+
+// opts.transpose: Instrument (Trompete in B: -2) – beim Vorspielen klingt jede Note so, wie die echte Trompete sie spielt.
+export function createPlayer(el, song, hooks = {}, opts = {}) {
   const ABCJS = window.ABCJS;
   if (!ABCJS) { el.textContent = 'Die Noten-Bibliothek fehlt (lib/abcjs-basic-min.js).'; return null; }
 
@@ -67,8 +72,30 @@ export function createPlayer(el, song, hooks = {}) {
   let state = 'stop';
   let lastTop = null;
   let run = null;   // Zuhören in diesem Durchgang: { listener, level, latency, targets, frames, next, results, musicStart, unsub }
+  let demo = null;  // Vorspielen in diesem Durchgang: abcjs-Synth, der zu musicAt startet
+  let audioCtx = null;
 
-  const setState = (s) => { state = s; if (hooks.onState) hooks.onState(s); };
+  // mode: 'play' (Kind spielt) oder 'demo' (App spielt vor)
+  const setState = (s) => { state = s; if (hooks.onState) hooks.onState(s, mode); };
+  let mode = 'play';
+
+  // Vorspielen vorbereiten: Klänge laden und das Lied im gewählten Tempo vorrechnen (dauert beim ersten Mal kurz).
+  // Muss nach einem Fingertipp laufen – Safari erlaubt Ton nur dann.
+  async function prepareDemo(percent) {
+    if (!ABCJS.synth || !ABCJS.synth.supportsAudio()) throw new Error('kein-audio');
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    const beatMs = 60000 / (song.qpm * percent / 100 / beats.len);
+    const synth = new ABCJS.synth.CreateSynth();
+    await synth.init({
+      visualObj: visual, audioContext: audioCtx,
+      millisecondsPerMeasure: beatMs * beats.count,
+      options: { ...SYNTH_OPTIONS, midiTranspose: opts.transpose || 0 },
+    });
+    await synth.prime();
+    return synth;
+  }
 
   function onEvent(ev) {
     if (!ev) { endOfMusic(); return; }
@@ -118,6 +145,7 @@ export function createPlayer(el, song, hooks = {}) {
 
   function endOfMusic() {
     cursor.style.display = 'none';
+    if (demo) { const s = demo; setTimeout(() => { if (demo === s) { stopTimer(); setState('stop'); } }, 600); return; }   // Ton ausklingen lassen
     if (!run) { stopTimer(); setState('done'); return; }
     // noch kurz weiter zuhören, damit die letzte Note fertig bewertet werden kann
     const L = LEVELS[run.level];
@@ -140,6 +168,7 @@ export function createPlayer(el, song, hooks = {}) {
     countTimeout = null;
     if (timer) { timer.stop(); timer = null; }
     if (run) { if (run.unsub) run.unsub(); if (run.listener.sim) run.listener.sim.cancel(); run = null; }
+    if (demo) { try { demo.stop(); } catch (e) { /* schon aus */ } demo = null; }
     cursor.style.display = 'none';
     lastTop = null;
     if (!keepMarks) clearMarks();
@@ -150,8 +179,11 @@ export function createPlayer(el, song, hooks = {}) {
   // Hat das Lied einen Auftakt, beginnt er noch im Vorzähl-Takt – wie beim echten Einzählen.
   // percent: Tempo in Prozent vom Zieltempo des Lieds.
   // listen: null (nicht zuhören) oder { listener, level, latencyMs, simErrors }
-  function start(percent, listen) {
+  // synth: zum Vorspielen (aus prepareDemo) – dann wird nicht zugehört und nichts gefärbt
+  function start(percent, listen, synth) {
     stopTimer();
+    mode = synth ? 'demo' : 'play';
+    if (synth) { demo = synth; listen = null; }
     // song.qpm zählt Viertel. abcjs zählt in Schlägen der Taktart (6/8: punktierte Viertel, 2/2: Halbe).
     const bpm = song.qpm * percent / 100 / beats.len;
     const beatMs = 60000 / bpm;
@@ -188,9 +220,27 @@ export function createPlayer(el, song, hooks = {}) {
       const wait = musicAt - performance.now();
       if (wait > 1) { countTimeout = setTimeout(go, wait); return; }
       if (run) run.musicStart = performance.now();
+      if (demo) demo.start();
       timer.start();
     };
     go();
+  }
+
+  // Vorspielen: erst Klänge laden, dann wie beim Üben einzählen und mit Cursor und Metronom abspielen
+  async function startDemo(percent) {
+    stopTimer();
+    mode = 'demo';
+    setState('loading');
+    let synth;
+    try { synth = await prepareDemo(percent); } catch (e) { setState('stop'); throw e; }
+    if (state !== 'loading') return;   // inzwischen abgebrochen
+    start(percent, null, synth);
+  }
+
+  // Beim Verlassen der Ansicht: alles anhalten und den Ton-Kanal schließen
+  function destroy() {
+    stopTimer();
+    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
   }
 
   function stop() {
@@ -198,7 +248,7 @@ export function createPlayer(el, song, hooks = {}) {
     setState('stop');
   }
 
-  return { start, stop, get state() { return state; }, beats };
+  return { start, startDemo, stop, destroy, get state() { return state; }, get mode() { return mode; }, beats };
 }
 
 // Simulation zum Testen: spielt die Noten genau nach Plan. simErrors = true baut absichtlich Fehler ein

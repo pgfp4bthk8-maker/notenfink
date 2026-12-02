@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.4.0 – 02.12.2026
+- **Vorspielen.** Neben „▶ Los“ gibt es den Knopf **„🔊 Vorspielen“**: Die App spielt das Lied mit Trompetenklang vor. Vorher wird wie gewohnt eingezählt, Cursor und Metronom laufen mit. So hört man, wie ein neuer Rhythmus (z. B. punktierte Noten oder Sechzehntel) klingen soll.
+  - Das Vorspielen richtet sich nach dem **Tempo-Regler** – erst langsam anhören, dann schneller.
+  - Die Töne klingen so wie auf der echten B-Trompete (einen Ganzton tiefer als notiert), damit man zur Aufnahme oder zum Klavier mitspielen kann.
+  - Beim Vorspielen hört das Mikrofon nicht zu, und es wird nichts bewertet.
+  - Der Trompetenklang ist in der App gespeichert und funktioniert ohne Internet.
+  - Kein Ton? Am iPad die Stummschaltung ausschalten und lauter stellen – der Hinweis steht auch unter den Noten.
+
 ## 0.3.0 – 02.12.2026
 - **Einzählen und Metronom zum Mitsehen.** Über den Noten steht jetzt eine Leiste mit einer Zahl pro Schlag (1 – 2 – 3 – 4). Ein blauer Ball springt im Takt von Zahl zu Zahl und landet genau auf dem Schlag; die Zahl leuchtet dabei auf, die Eins ist orange. So sieht man den nächsten Schlag schon kommen und hält das Tempo leichter.
   - Erst wird einen Takt lang **eingezählt** („Einzählen …“, große Zahlen), dann läuft der Ball ohne Pause als **Metronom** weiter, bis das Lied zu Ende ist. Bei Liedern mit Auftakt beginnt die Musik wie gewohnt schon im Einzähl-Takt.
