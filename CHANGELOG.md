@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.5.0 – 02.12.2026
+- **Profile.** Beim ersten Start fragt der Fink nach dem Namen. Jedes Kind hat ein eigenes Profil; die App öffnet im zuletzt benutzten, gewechselt wird oben über „👤 Wechseln“. Strenge und Kammerton gelten je Profil.
+- **Sterne.** Je Lied bis zu 3 Sterne, es zählt das beste Ergebnis: 1 Stern ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % – der dritte nur im Zieltempo (100 %). Die Sterne stehen auf jeder Lied-Karte, am Ende eines Durchgangs mit „Neuer Rekord!“.
+- **Übe-Serie** („3 Tage in Folge“) und **Wochenauswertung** für die Eltern unter „Wechseln“: Tage, Minuten, Durchgänge und geübte Lieder seit Montag.
+- **Sicherung** unter Einstellungen: speichern (oder am iPad „Teilen …“), einspielen, und den Stand von vor dem Einspielen zurückholen. Eine Ampel erinnert, wenn länger als 7 Tage nicht gesichert wurde.
+- Sicher gespeichert: Beschädigte Daten werden nie überschrieben und lassen sich als Rettungsdatei speichern.
+
 ## 0.4.0 – 02.12.2026
 - **Vorspielen.** Neben „▶ Los“ gibt es den Knopf **„🔊 Vorspielen“**: Die App spielt das Lied mit Trompetenklang vor. Vorher wird wie gewohnt eingezählt, Cursor und Metronom laufen mit. So hört man, wie ein neuer Rhythmus (z. B. punktierte Noten oder Sechzehntel) klingen soll.
   - Das Vorspielen richtet sich nach dem **Tempo-Regler** – erst langsam anhören, dann schneller.

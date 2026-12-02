@@ -10,7 +10,9 @@ export const DEFAULTS = {
   a4: 440,             // Kammerton in Hz (440 oder 442) – gilt für Bewertung und Anzeige
   latencyMs: 80,       // Verzögerung des Mikrofons (eingemessen), in Millisekunden
   calibrated: false,   // wurde schon eingemessen?
+  profileId: null,     // zuletzt benutztes Profil (die App öffnet direkt darin)
 };
+// Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
 
 export function loadSettings() {
   let raw = null;
@@ -23,6 +25,7 @@ export function loadSettings() {
     if (raw.a4 === 440 || raw.a4 === 442) s.a4 = raw.a4;
     if (Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 && raw.latencyMs <= 500) s.latencyMs = Math.round(raw.latencyMs);
     if (typeof raw.calibrated === 'boolean') s.calibrated = raw.calibrated;
+    if (typeof raw.profileId === 'string') s.profileId = raw.profileId;
   }
   return s;
 }

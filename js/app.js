@@ -1,5 +1,6 @@
 // Notenfink – Oberfläche und Navigation.
-// Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben), #/einstellungen.
+// Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben), #/einstellungen, #/profile (Wer übt?).
+// Ohne Profil zeigt die App zuerst die Begrüßung (Profil anlegen).
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
 
 import { SONGS, GROUPS, songById } from './songs.js';
@@ -10,12 +11,61 @@ import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
 import { LEVELS, REASON_TEXT } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
+import {
+  initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
+  streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
+  restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS,
+} from './store.js';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const instrument = INSTRUMENTS.trompete;
+
+// ---------- Profil ----------
+// Die App öffnet im zuletzt benutzten Profil (am 02.12.2026 so entschieden), Wechsel über „Wer übt?“.
+function currentProfile() {
+  const s = getState();
+  return profileById(loadSettings().profileId) || s.profiles[0] || null;
+}
+// Strenge und Kammerton gehören zum Profil; ohne Profil gelten die Geräte-Werte
+function prefs() {
+  const p = currentProfile(), s = loadSettings();
+  return { level: p ? p.level : s.level, a4: p ? p.a4 : s.a4 };
+}
+async function updateProfile(patch) {
+  const p = currentProfile();
+  if (!p) return;
+  await mutate((d) => { const q = d.profiles.find((x) => x.id === p.id); if (q) Object.assign(q, patch); });
+}
+const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
+const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
+
+// Hinweis, wenn der Speicher nicht in Ordnung ist (dann wird nichts gespeichert – geübt werden kann trotzdem)
+function storageBanner() {
+  const p = storageProblem();
+  if (!p) return '';
+  const text = {
+    broken: 'Die gespeicherten Daten sind beschädigt und werden nicht überschrieben. Unter Einstellungen → Sicherung lassen sie sich als Rettungsdatei speichern.',
+    newer: 'Die gespeicherten Daten stammen aus einer neueren Version von Notenfink. Bitte die App schließen und neu öffnen, damit sie sich aktualisiert. Bis dahin wird nichts gespeichert.',
+    access: 'Der Speicher ist gerade nicht erreichbar. Sterne werden nicht gespeichert. Bitte die App schließen und neu öffnen.',
+  }[p];
+  return `<p class="note-msg">${esc(text)}</p>`;
+}
+
+// Datei zum Herunterladen anbieten (am iPad: Safari fragt, wohin)
+function downloadText(name, text) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] })); } catch (e) { return false; } };
 
 // Tempo je Lied in Prozent, nur für diese Sitzung (dauerhaftes Speichern kommt mit den Profilen)
 const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 60;
@@ -48,8 +98,7 @@ const simMode = () => { const q = (location.hash.split('?')[1] || ''); const m =
 
 async function getListener() {
   if (listener) return listener;
-  const s = loadSettings();
-  listener = await createListener({ sim: !!simMode(), a4: s.a4, transpose: instrument.transpose });
+  listener = await createListener({ sim: !!simMode(), a4: prefs().a4, transpose: instrument.transpose });
   return listener;
 }
 function closeListener() { if (listener) { listener.close(); listener = null; } }
@@ -76,25 +125,154 @@ function mountMicBadge(box, l) {
 
 // ---------- Liederliste ----------
 function viewHome() {
+  const p = currentProfile();
+  const d = getState();
   const groups = GROUPS.map((g) => {
     const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
       <a class="card" href="#/lied/${esc(s.id)}">
         <span class="card-title">${esc(s.title)}</span>
         <span class="card-meta">${esc(s.key)} · ${esc(timeSig(s.abc))}</span>
+        ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
       </a>`).join('');
     return `<section><h2>${esc(g.title)}</h2><div class="cards">${cards}</div></section>`;
   }).join('');
+  const st = p ? streak(d, p.id) : null;
+  const b = backupStatus();
   app.innerHTML = `
     <header class="home-head">
       ${finchSvg(96)}
       <div class="home-titles">
-        <h1>Notenfink</h1>
+        <h1>${p ? `Hallo ${esc(p.name)}!` : 'Notenfink'}</h1>
         <p class="lead">Was möchtest du heute spielen?</p>
+        ${p ? `<p class="badges">
+          <span class="badge">⭐ ${totalStars(d, p.id)} Sterne</span>
+          <span class="badge${st.today ? ' hot' : ''}">${st.days ? `🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge` : '🗓 Heute schon geübt?'}</span>
+          <a class="badge link" href="#/profile">👤 Wechseln</a>
+        </p>` : ''}
       </div>
       <a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>
     </header>
+    ${storageBanner()}
     <main class="home">${groups}</main>
+    ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
+}
+
+// ---------- Begrüßung: erstes Profil anlegen ----------
+function viewWelcome() {
+  app.innerHTML = `
+    <main class="welcome">
+      ${finchSvg(140, 'happy')}
+      <h1>Willkommen bei Notenfink!</h1>
+      <p class="lead">Wie heißt du?</p>
+      ${storageBanner()}
+      <form id="new" class="new-profile">
+        <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="Dein Name" aria-label="Name" required>
+        <button class="play" type="submit">Los geht's</button>
+      </form>
+      <p class="muted small">Der Name bleibt nur auf diesem Gerät. Weitere Kinder lassen sich später unter „Wechseln“ dazunehmen.</p>
+    </main>`;
+  const form = app.querySelector('#new');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = app.querySelector('#name').value.trim();
+    if (!name) return;
+    const s = loadSettings();
+    try {
+      let created = null;
+      await mutate((d) => { created = addProfile(d, { name, level: s.level, a4: s.a4 }); });
+      saveSettings({ profileId: created.id });
+      location.hash = '#/';
+      route();
+    } catch (err) { form.insertAdjacentHTML('afterend', storageBanner() || '<p class="note-msg">Speichern hat nicht geklappt. Bitte noch einmal versuchen.</p>'); }
+  });
+}
+
+// ---------- Wer übt? (Profile, Wochenauswertung) ----------
+function viewProfiles() {
+  const d = getState();
+  const cur = currentProfile();
+  const cards = d.profiles.map((p) => {
+    const st = streak(d, p.id);
+    return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
+      <span class="card-title">${esc(p.name)}</span>
+      <span class="card-meta">⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
+    </button>`;
+  }).join('');
+  const w = cur ? weekSummary(d, cur.id) : null;
+  const weekSongs = w ? Object.entries(w.songs).sort((a, b) => b[1] - a[1])
+    .map(([id, n]) => `${esc((songById(id) || { title: id }).title)} (${n}×)`).join(', ') : '';
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
+      <h1 class="bar-title">Wer übt?</h1>
+    </header>
+    ${storageBanner()}
+    <main class="settings">
+      <div class="cards">${cards}</div>
+      <section class="panel">
+        <h2>Neues Profil</h2>
+        <form id="new" class="new-profile">
+          <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="Name" aria-label="Name" required>
+          <button class="btn" type="submit">Anlegen</button>
+        </form>
+      </section>
+      ${cur ? `<section class="panel">
+        <h2>Diese Woche: ${esc(cur.name)}</h2>
+        <p class="muted">Seit Montag (${esc(fmtDate(w.from))}) – für die Eltern.</p>
+        <div class="week">
+          <div><b>${w.days}</b><span>Tage geübt</span></div>
+          <div><b>${w.minutes}</b><span>Minuten</span></div>
+          <div><b>${w.runs}</b><span>Durchgänge</span></div>
+        </div>
+        ${weekSongs ? `<p>Geübt: ${weekSongs}</p>` : '<p class="muted">Diese Woche noch nichts geübt.</p>'}
+      </section>
+      <section class="panel">
+        <h2>Profil ändern</h2>
+        <form id="rename" class="new-profile">
+          <input id="rename-name" type="text" maxlength="40" value="${esc(cur.name)}" aria-label="Neuer Name" required>
+          <button class="btn" type="submit">Umbenennen</button>
+        </form>
+        <p><button class="btn danger" id="delete" type="button">Profil „${esc(cur.name)}“ löschen …</button></p>
+      </section>` : ''}
+    </main>`;
+
+  app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    saveSettings({ profileId: b.dataset.pick });
+    location.hash = '#/';
+  }));
+  app.querySelector('#new').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = app.querySelector('#name').value.trim();
+    if (!name) return;
+    const s = loadSettings();
+    let created = null;
+    try { await mutate((dd) => { created = addProfile(dd, { name, level: s.level, a4: s.a4 }); }); } catch (err) { route(); return; }
+    saveSettings({ profileId: created.id });
+    location.hash = '#/';
+  });
+  if (!cur) return;
+  app.querySelector('#rename').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = app.querySelector('#rename-name').value.trim();
+    if (!name) return;
+    try { await updateProfile({ name: name.slice(0, 40) }); } catch (err) { /* Banner zeigt den Grund */ }
+    route();
+  });
+  // Löschen nur nach Rückfrage: Sterne und Übe-Verlauf dieses Profils sind danach weg (außer in einer Sicherung)
+  app.querySelector('#delete').addEventListener('click', async () => {
+    if (!confirm(`Profil „${cur.name}“ wirklich löschen?\n\nAlle Sterne und der Übe-Verlauf von ${cur.name} werden auf diesem Gerät gelöscht. Zurückholen geht nur aus einer Sicherung, die vorher gespeichert wurde.`)) return;
+    try {
+      await mutate((dd) => {
+        dd.profiles = dd.profiles.filter((p) => p.id !== cur.id);
+        delete dd.results[cur.id];
+        dd.log = dd.log.filter((x) => x.p !== cur.id);
+      });
+    } catch (err) { /* Banner zeigt den Grund */ }
+    const next = getState().profiles[0];
+    saveSettings({ profileId: next ? next.id : null });
+    route();
+  });
 }
 
 const timeSig = (abc) => {
@@ -112,6 +290,8 @@ function viewSong(id) {
   if (!song) { location.hash = '#/'; return; }
   if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
   const settings = loadSettings();
+  const pr = prefs();
+  const profile = currentProfile();
 
   app.innerHTML = `
     <header class="bar">
@@ -136,12 +316,13 @@ function viewSong(id) {
     <main class="sheet"><div id="notes"></div></main>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
-      · Zuhören: ${settings.listen ? `an (${esc(LEVELS[settings.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
+      · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(song.source)}</span></p>
     <div class="done" id="done" hidden>
       <div class="done-box">
         <div id="done-finch"></div>
         <p class="done-text" id="done-text">Geschafft!</p>
+        <div id="done-stars"></div>
         <p class="done-detail" id="done-detail"></p>
         <div class="done-buttons">
           <button class="play" id="again" type="button">↺ Nochmal</button>
@@ -154,8 +335,23 @@ function viewSong(id) {
   const playBtn = $('#play'), tempo = $('#tempo'), label = $('#tempo-label'), done = $('#done');
   const msg = $('#msg'), metroEl = $('#metro');
   let result = null;
+  let earned = null;          // { stars, best, record } nach dem Eintragen
   let stopMetro = null;
+  let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
+  let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
   cleanup.push(() => { if (stopMetro) stopMetro(); });
+
+  // Durchgang eintragen: Übe-Zeit, Serie und – wenn zugehört wurde – Sterne
+  async function record(r) {
+    if (!profile || playStart === null) return;
+    const ms = performance.now() - playStart;
+    playStart = null;
+    const entry = { song: song.id, tempo: Number(tempo.value), ms };
+    if (r && r.total) Object.assign(entry, { ok: r.ok, total: r.total, level: pr.level });
+    try {
+      await mutate((d) => { earned = recordPlay(d, profile.id, entry); });
+    } catch (e) { earned = null; }
+  }
 
   const showTempo = () => {
     const p = Number(tempo.value);
@@ -167,10 +363,16 @@ function viewSong(id) {
   const setTempo = (p) => { tempo.value = String(Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, p))); showTempo(); };
 
   const showDone = () => {
-    const finch = $('#done-finch'), text = $('#done-text'), detail = $('#done-detail');
+    const finch = $('#done-finch'), text = $('#done-text'), detail = $('#done-detail'), stars = $('#done-stars');
+    stars.innerHTML = '';
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!'; detail.textContent = '';
       return;
+    }
+    if (earned) {
+      const tip = earned.stars === 2 && Number(tempo.value) < 100 && result.ok / result.total >= 0.9
+        ? 'Den 3. Stern gibt es im Zieltempo (100 %).' : '';
+      stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${tip ? `<p class="muted small">${tip}</p>` : ''}`;
     }
     const share = result.ok / result.total;
     finch.innerHTML = finchSvg(120, share >= 0.7 ? 'happy' : 'normal');
@@ -197,11 +399,15 @@ function viewSong(id) {
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
       [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
-      if (s === 'play' && mode !== 'demo') result = null;
-      if (s === 'done') showDone();
+      if (s === 'play' && mode !== 'demo') { result = null; earned = null; playStart = performance.now(); }
+      // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
+      if (s === 'stop' && mode !== 'demo' && playStart !== null) {
+        if (performance.now() - playStart >= 20000) record(null); else playStart = null;
+      }
+      if (s === 'done') { showDone(); if (!expectResult) record(null); }
       done.hidden = s !== 'done';
     },
-    onResult(r) { result = r; showDone(); },
+    async onResult(r) { result = r; await record(r); showDone(); },
   }, { transpose: instrument.transpose });
   if (!player) return;
   const demoBtn = $('#demo');
@@ -215,15 +421,16 @@ function viewSong(id) {
       try {
         const first = !listener;
         const l = await getListener();
-        l.setA4(s.a4);
+        l.setA4(pr.a4);
         if (first) mountMicBadge($('#mic'), l);
-        listen = { listener: l, level: s.level, latencyMs: s.latencyMs, simErrors: simMode() === 'fehler' };
+        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: simMode() === 'fehler' };
         msg.hidden = true;
       } catch (e) {
         msg.textContent = micError(e);
         msg.hidden = false;
       }
     }
+    expectResult = !!listen;
     player.start(Number(tempo.value), listen);
   }
 
@@ -250,6 +457,8 @@ function viewSong(id) {
 // ---------- Einstellungen ----------
 function viewSettings() {
   const s = loadSettings();
+  const pr = prefs();
+  const prof = currentProfile();
   const seg = (name, value, options) => `<div class="seg" role="group">${options.map(([v, text]) =>
     `<button type="button" data-set="${name}" data-val="${esc(v)}" class="${String(v) === String(value) ? 'on' : ''}">${esc(text)}</button>`).join('')}</div>`;
 
@@ -258,7 +467,26 @@ function viewSettings() {
       <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
       <h1 class="bar-title">Einstellungen</h1>
     </header>
+    ${storageBanner()}
     <main class="settings">
+      <section class="panel">
+        <h2>Sicherung</h2>
+        <p class="backup-state" id="backup-state"></p>
+        <p class="muted">Profile, Sterne und Übe-Verlauf stehen nur auf diesem Gerät. Eine Sicherung ist eine Datei, die du z. B. in iCloud Drive
+          ablegst. Mit ihr lässt sich alles zurückholen oder auf ein anderes Gerät bringen. Am iPad legst du einmal unter
+          Einstellungen → Safari → Downloads fest, wohin heruntergeladene Dateien kommen.</p>
+        <div class="btn-row">
+          <button class="btn" id="bk-save" type="button">Sicherung speichern</button>
+          ${canShareFiles() ? '<button class="btn" id="bk-share" type="button">Teilen …</button>' : ''}
+          <label class="btn" for="bk-file">Sicherung einspielen …</label>
+          <input id="bk-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="bk-prev"></p>
+        ${storageProblem() === 'broken' ? `<div class="btn-row">
+          <button class="btn" id="bk-rescue" type="button">Rettungsdatei speichern</button>
+          <button class="btn danger" id="bk-over" type="button">Neu beginnen …</button></div>` : ''}
+        <p class="note-msg" id="bk-msg" hidden></p>
+      </section>
       <section class="panel">
         <h2>Zuhören</h2>
         <p class="muted">Das Mikrofon hört beim Üben zu und färbt jede Note grün oder rot.</p>
@@ -271,14 +499,14 @@ function viewSettings() {
         ${seg('metro', s.metro, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
-        <h2>Wie streng?</h2>
-        ${seg('level', s.level, [['locker', 'Locker'], ['normal', 'Normal'], ['streng', 'Streng']])}
+        <h2>Wie streng?${prof ? ` <span class="muted small">(für ${esc(prof.name)})</span>` : ''}</h2>
+        ${seg('level', pr.level, [['locker', 'Locker'], ['normal', 'Normal'], ['streng', 'Streng']])}
         <p class="muted" id="level-help"></p>
       </section>
       <section class="panel">
-        <h2>Kammerton</h2>
+        <h2>Kammerton${prof ? ` <span class="muted small">(für ${esc(prof.name)})</span>` : ''}</h2>
         <p class="muted">Auf welchen Ton das a' gestimmt ist. Meist 440 Hz, manche Orchester stimmen auf 442 Hz.</p>
-        ${seg('a4', s.a4, [[440, '440 Hz'], [442, '442 Hz']])}
+        ${seg('a4', pr.a4, [[440, '440 Hz'], [442, '442 Hz']])}
       </section>
       <section class="panel">
         <h2>Verzögerung einmessen</h2>
@@ -301,25 +529,96 @@ function viewSettings() {
         <p class="note-msg" id="tuner-msg" hidden></p>
         <button class="btn" id="tuner-btn" type="button">Mikrofon testen</button>
       </section>
-      <p class="foot">Diese Einstellungen gelten nur für dieses Gerät.${simMode() ? ' <b>Simulation an.</b>' : ''}</p>
+      <p class="foot">Strenge und Kammerton gehören zum Profil, alles andere gilt für dieses Gerät.${simMode() ? ' <b>Simulation an.</b>' : ''}</p>
     </main>`;
 
   const $ = (q) => app.querySelector(q);
-  const levelHelp = () => {
-    const L = LEVELS[loadSettings().level];
+  const levelHelp = (level) => {
+    const L = LEVELS[level];
     $('#level-help').textContent = `Ton bis ${L.cents} Cent daneben, Einsatz bis ${L.onsetMs} ms zu früh oder zu spät, Ton mindestens ${Math.round(L.cover * 100)} % der Notenlänge.`;
   };
-  levelHelp();
+  levelHelp(pr.level);
 
-  app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
+  app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
     if (key === 'listen' || key === 'metro') val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
-    saveSettings({ [key]: val });
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    if (key === 'level') levelHelp();
+    if (key === 'level') levelHelp(val);
+    // Strenge und Kammerton gehören zum Profil, der Rest zum Gerät
+    if ((key === 'level' || key === 'a4') && currentProfile()) {
+      try { await updateProfile({ [key]: val }); } catch (e) { route(); }
+    } else saveSettings({ [key]: val });
   }));
+
+  // ---------- Sicherung ----------
+  const bkMsg = (text) => { $('#bk-msg').textContent = text; $('#bk-msg').hidden = !text; };
+  const showBackup = async () => {
+    const b = backupStatus();
+    const el = $('#backup-state');
+    el.className = `backup-state ${b.level}`;
+    el.textContent = b.level === 'ok' ? `Alles gesichert – letzte Sicherung am ${fmtDate(b.at)}.`
+      : b.level === 'empty' ? 'Noch nichts zu sichern.'
+      : !b.at ? 'Noch nie gesichert.'
+      : b.level === 'alert' ? `Seit ${b.days} Tagen nicht gesichert – bitte jetzt sichern (empfohlen: spätestens alle ${BACKUP_DUE_DAYS} Tage).`
+      : `Neue Übe-Ergebnisse seit der letzten Sicherung am ${fmtDate(b.at)}.`;
+    const prev = await previousInfo();
+    $('#bk-prev').innerHTML = prev ? `<button class="btn" id="bk-restore" type="button">Stand von vor dem Einspielen zurückholen (${esc(fmtDate(prev.saved))}, ${prev.profiles} ${prev.profiles === 1 ? 'Profil' : 'Profile'}) …</button>` : '';
+    const r = $('#bk-restore');
+    if (r) r.addEventListener('click', async () => {
+      if (!confirm('Den Stand von vor dem letzten Einspielen zurückholen?\n\nDer jetzige Stand wird dabei selbst beiseitegelegt – du kannst also wieder zurücktauschen.')) return;
+      try { await restorePrevious(); bkMsg('Der vorherige Stand ist zurück.'); } catch (e) { bkMsg('Zurückholen hat nicht geklappt.'); }
+      showBackup();
+    });
+  };
+  showBackup();
+
+  $('#bk-save').addEventListener('click', () => {
+    downloadText(backupFileName(), exportBackup());
+    markBackupDone();
+    bkMsg('Sicherung gespeichert. Am iPad liegt sie im Download-Ordner, den du in Safari eingestellt hast.');
+    showBackup();
+  });
+  const share = $('#bk-share');
+  if (share) share.addEventListener('click', async () => {
+    const file = new File([exportBackup()], backupFileName(), { type: 'application/json' });
+    try {
+      await navigator.share({ files: [file], title: 'Notenfink-Sicherung' });
+      markBackupDone();
+      bkMsg('Sicherung weitergegeben.');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;   // abgebrochen: zählt nicht als gesichert
+      downloadText(file.name, exportBackup());
+      markBackupDone();
+      bkMsg('Teilen ging nicht – die Sicherung wurde stattdessen gespeichert.');
+    }
+    showBackup();
+  });
+  $('#bk-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!confirm(`Sicherung „${f.name}“ einspielen?\n\nAlle Profile, Sterne und der Übe-Verlauf auf diesem Gerät werden durch die Sicherung ersetzt. Der bisherige Stand wird beiseitegelegt und lässt sich hier wieder zurückholen.`)) return;
+    try {
+      const r = await importBackup(await f.text());
+      const cur = getState().profiles.find((p) => p.id === loadSettings().profileId) || getState().profiles[0];
+      saveSettings({ profileId: cur ? cur.id : null });
+      bkMsg(`Sicherung eingespielt: ${r.profiles} ${r.profiles === 1 ? 'Profil' : 'Profile'}.`);
+    } catch (err) { bkMsg(err.message || 'Einspielen hat nicht geklappt.'); }
+    showBackup();
+  });
+  const rescue = $('#bk-rescue');
+  if (rescue) rescue.addEventListener('click', () => {
+    const t = rescueText();
+    if (t) downloadText(`notenfink-backup-rettung-${Date.now()}.json`, t);
+  });
+  const over = $('#bk-over');
+  if (over) over.addEventListener('click', async () => {
+    if (!confirm('Mit leeren Daten neu beginnen?\n\nDie beschädigten Daten werden vorher in der App beiseitegelegt. Am sichersten: vorher „Rettungsdatei speichern“.')) return;
+    try { await startOver(); } catch (e) { /* bleibt beim Hinweis */ }
+    route();
+  });
 
   // Mikrofon testen (einfaches Stimmgerät)
   let tunerOff = null;
@@ -327,7 +626,7 @@ function viewSettings() {
     if (tunerOff) { tunerOff(); tunerOff = null; closeListener(); $('#tuner').hidden = true; $('#tuner-btn').textContent = 'Mikrofon testen'; return; }
     try {
       const l = await getListener();
-      l.setA4(loadSettings().a4);
+      l.setA4(prefs().a4);
       $('#tuner').hidden = false; $('#tuner-msg').hidden = true;
       $('#tuner-btn').textContent = 'Test beenden';
       if (l.sim) l.sim.play([{ at: performance.now() + 200, dur: 4000, midi: 67.1 }]);
@@ -396,20 +695,27 @@ function viewSettings() {
 }
 
 // ---------- Navigation ----------
-function route() {
+let routeSeq = 0;
+async function route() {
+  const seq = ++routeSeq;
   if (player) { player.destroy(); player = null; }
   cleanup.forEach((fn) => { try { fn(); } catch (e) { /* egal */ } });
   cleanup = [];
   closeListener();   // Mikrofon nur an, solange eine Ansicht es braucht
+  await refresh();   // hat ein anderes Fenster inzwischen gespeichert?
+  if (seq !== routeSeq) return;   // inzwischen weiternavigiert
   const path = (location.hash || '#/').slice(2).split('?')[0];
   const parts = path.split('/');
   window.scrollTo({ top: 0 });
-  if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
-  else if (parts[0] === 'einstellungen') { keepAwake(false); viewSettings(); }
+  const noProfile = !getState().profiles.length && !storageProblem();
+  if (parts[0] === 'einstellungen') { keepAwake(false); viewSettings(); }
+  else if (noProfile) { keepAwake(false); viewWelcome(); }
+  else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
+  else if (parts[0] === 'profile') { keepAwake(false); viewProfiles(); }
   else { keepAwake(false); viewHome(); }
 }
 window.addEventListener('hashchange', route);
-route();
+initStore().then(route, route);
 
 // ---------- Offline-Betrieb ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

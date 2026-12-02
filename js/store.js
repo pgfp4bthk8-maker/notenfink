@@ -1,0 +1,306 @@
+// Speicher für Profile, Sterne und Übe-Verlauf (IndexedDB).
+//
+// Schutzregeln (aus SoulTape Stage übernommen, CLAUDE.md Regel 3 und 4):
+// - Unlesbare Daten werden nie überschrieben. Sie lassen sich als Rettungsdatei speichern; erst „Neu beginnen“
+//   legt sie beiseite (Eintrag 'unlesbar') und startet leer.
+// - Daten einer neueren App-Version werden nicht angefasst (erst die App aktualisieren).
+// - Datenversion SCHEMA mit Umwandlung älterer Stände in migrate(); neue Felder dürfen fehlen.
+// - Vor dem Einspielen einer Sicherung wird der bisherige Stand beiseitegelegt ('vorher', immer nur einer).
+// - Mehrere Fenster: Jede Änderung liest, ändert und schreibt in EINEM Schritt (Transaktion) – so kann ein
+//   Fenster nie überschreiben, was ein anderes gerade gespeichert hat.
+// - Ampel für die Sicherung wie in SoulTape (Fingerabdruck der gesicherten Daten, fällig nach 7 Tagen).
+
+const DB_NAME = 'notenfink';
+const DB_VERSION = 1;
+const STORE = 'daten';           // Schlüssel: 'stand' (aktuell), 'vorher' (vor dem letzten Einspielen), 'unlesbar' (Rettung)
+export const SCHEMA = 1;
+const LOG_MAX = 3000;            // so viele Übe-Einträge werden aufgehoben (reicht für Jahre)
+const META = 'notenfink-sicherung';   // Stand der Sicherung (localStorage, gehört zum Gerät)
+export const BACKUP_DUE_DAYS = 7;
+
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export function fresh() {
+  return { schema: SCHEMA, rev: 0, created: new Date().toISOString(), profiles: [], results: {}, log: [] };
+}
+
+// Ältere Stände auf den aktuellen Aufbau bringen. Bisher gibt es nur Version 1.
+function migrate(d) {
+  if (!Array.isArray(d.log)) d.log = [];
+  if (!isObj(d.results)) d.results = {};
+  d.profiles.forEach((p) => {
+    if (!p.instrument) p.instrument = 'trompete';
+    if (!['locker', 'normal', 'streng'].includes(p.level)) p.level = 'locker';
+    if (p.a4 !== 440 && p.a4 !== 442) p.a4 = 440;
+  });
+  d.schema = SCHEMA;
+  return d;
+}
+
+// Gespeicherten Stand prüfen. Ergebnis: { d } (lesbar), { newer: true } oder { broken: true }
+function check(raw) {
+  if (raw === undefined || raw === null) return { d: null };
+  if (!isObj(raw) || !Array.isArray(raw.profiles)) return { broken: true };
+  if (typeof raw.schema === 'number' && raw.schema > SCHEMA) return { newer: true };
+  if (!raw.profiles.every((p) => isObj(p) && typeof p.id === 'string' && typeof p.name === 'string')) return { broken: true };
+  if (raw.results !== undefined && !isObj(raw.results)) return { broken: true };
+  if (raw.log !== undefined && !Array.isArray(raw.log)) return { broken: true };
+  return { d: migrate(clone(raw)) };
+}
+
+// ---------- IndexedDB ----------
+let dbp = null;
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('kein-speicher')); return; }
+    const r = indexedDB.open(DB_NAME, DB_VERSION);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
+    r.onsuccess = () => {
+      const d = r.result;
+      d.onversionchange = () => { d.close(); dbp = null; };   // neuere App-Version in einem anderen Fenster
+      resolve(d);
+    };
+    r.onerror = () => reject(r.error || new Error('kein-speicher'));
+    r.onblocked = () => reject(new Error('blockiert'));
+  });
+  dbp.catch(() => { dbp = null; });
+  return dbp;
+}
+function req(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function getKey(key) {
+  const t = (await db()).transaction(STORE, 'readonly');
+  return req(t.objectStore(STORE).get(key));
+}
+async function putKey(key, value) {
+  const t = (await db()).transaction(STORE, 'readwrite');
+  t.objectStore(STORE).put(value, key);
+  return new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('abgebrochen')); });
+}
+
+// ---------- Zustand ----------
+let state = fresh();
+let problem = null;   // null | 'broken' | 'newer' | 'access'
+let brokenRaw = null;
+
+export const getState = () => state;
+export const storageProblem = () => problem;
+
+// Beim Start laden. Fragt den Browser außerdem, die Daten dauerhaft zu behalten (Safari löscht sonst evtl. nach Wochen).
+export async function initStore() {
+  try {
+    const raw = await getKey('stand');
+    const c = check(raw);
+    if (c.broken) { problem = 'broken'; brokenRaw = raw; }
+    else if (c.newer) problem = 'newer';
+    else { problem = null; if (c.d) state = c.d; }
+  } catch (e) { problem = 'access'; }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* egal */ }
+  return state;
+}
+
+// Eine Änderung speichern: aktuellen Stand frisch lesen, fn(d) anwenden, zurückschreiben – in einem Schritt.
+// Gibt den neuen Stand zurück. Bei unlesbaren Daten oder Daten einer neueren Version wird nichts geschrieben.
+export async function mutate(fn) {
+  if (problem === 'broken' || problem === 'newer') throw new Error(problem);
+  const database = await db();
+  const t = database.transaction(STORE, 'readwrite');
+  const os = t.objectStore(STORE);
+  let result = null, fail = null;
+  const r = os.get('stand');
+  r.onsuccess = () => {
+    const c = check(r.result);
+    if (c.broken) { fail = 'broken'; brokenRaw = r.result; t.abort(); return; }
+    if (c.newer) { fail = 'newer'; t.abort(); return; }
+    const d = c.d || fresh();
+    fn(d);
+    d.rev = (d.rev || 0) + 1;
+    os.put(d, 'stand');
+    result = d;
+  };
+  await new Promise((res, rej) => {
+    t.oncomplete = res;
+    t.onabort = () => (fail ? res() : rej(t.error || new Error('abgebrochen')));
+    t.onerror = () => {};
+  });
+  if (fail) { problem = fail; throw new Error(fail); }
+  state = result;
+  problem = null;
+  trackBackup();
+  return state;
+}
+
+// Vor dem Anzeigen: hat ein anderes Fenster inzwischen gespeichert? Dann den neueren Stand übernehmen.
+export async function refresh() {
+  try {
+    const c = check(await getKey('stand'));
+    if (c.d && (c.d.rev || 0) !== (state.rev || 0)) state = c.d;
+    if (c.broken) problem = 'broken';
+    else if (c.newer) problem = 'newer';
+    else if (problem === 'access') problem = null;
+  } catch (e) { /* bisherigen Stand zeigen */ }
+  return state;
+}
+
+// ---------- Unlesbare Daten ----------
+export const rescueText = () => (brokenRaw === null ? null : JSON.stringify(brokenRaw, null, 2));
+// Nach unlesbaren Daten leer beginnen: Der alte Stand wird vorher als 'unlesbar' aufgehoben.
+export async function startOver() {
+  if (problem !== 'broken') return;
+  await putKey('unlesbar', { saved: new Date().toISOString(), raw: brokenRaw });
+  await putKey('stand', fresh());
+  state = fresh();
+  problem = null;
+  brokenRaw = null;
+}
+
+// ---------- Profile ----------
+export const profileById = (id) => state.profiles.find((p) => p.id === id) || null;
+
+export function addProfile(d, { name, level = 'locker', a4 = 440 }) {
+  const p = { id: uid(), name: String(name).trim().slice(0, 40), instrument: 'trompete', level, a4, look: 'verspielt', created: new Date().toISOString() };
+  d.profiles.push(p);
+  return p;
+}
+
+// ---------- Sterne, Übe-Verlauf, Serie ----------
+// Sterne (am 02.12.2026 mit dem Nutzer festgelegt): 1 ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % –
+// der dritte aber nur im Zieltempo (100 %). Je Lied zählt das beste Ergebnis.
+export function starsFor(ok, total, tempo) {
+  if (!total) return 0;
+  const share = ok / total;
+  if (share >= 0.9) return tempo >= 100 ? 3 : 2;
+  if (share >= 0.75) return 2;
+  if (share >= 0.5) return 1;
+  return 0;
+}
+
+export const dayKey = (date = new Date()) => {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Einen Durchgang eintragen. entry: { song, tempo, ms, ok?, total?, level? } – ok/total nur, wenn zugehört wurde.
+// Gibt { stars, best, record } zurück (record = neuer Bestwert für dieses Lied).
+export function recordPlay(d, profileId, entry) {
+  const at = new Date().toISOString();
+  d.log.push({ p: profileId, at, day: dayKey(), song: entry.song, tempo: entry.tempo, ms: Math.round(entry.ms || 0),
+    ...(entry.total ? { ok: entry.ok, total: entry.total, level: entry.level } : {}) });
+  if (d.log.length > LOG_MAX) d.log.splice(0, d.log.length - LOG_MAX);
+  if (!entry.total) return { stars: 0, best: songResult(d, profileId, entry.song).stars || 0, record: false };
+  const stars = starsFor(entry.ok, entry.total, entry.tempo);
+  const share = entry.ok / entry.total;
+  const byP = d.results[profileId] || (d.results[profileId] = {});
+  const old = byP[entry.song];
+  const better = !old || stars > old.stars || (stars === old.stars && share > old.share + 1e-9);
+  if (better) byP[entry.song] = { stars, share: Math.round(share * 1000) / 1000, tempo: entry.tempo, level: entry.level, at };
+  return { stars, best: Math.max(stars, old ? old.stars : 0), record: !!old && stars > old.stars };
+}
+
+export const songResult = (d, profileId, songId) => ((d.results[profileId] || {})[songId]) || { stars: 0 };
+export const totalStars = (d, profileId) => Object.values(d.results[profileId] || {}).reduce((s, r) => s + (r.stars || 0), 0);
+
+// Übe-Serie: wie viele Tage hintereinander geübt wurde. Heute noch nicht geübt → die Serie bis gestern zählt noch.
+export function streak(d, profileId, today = new Date()) {
+  const days = new Set(d.log.filter((e) => e.p === profileId).map((e) => e.day));
+  const cur = new Date(today);
+  if (!days.has(dayKey(cur))) cur.setDate(cur.getDate() - 1);
+  let n = 0;
+  while (days.has(dayKey(cur))) { n++; cur.setDate(cur.getDate() - 1); }
+  return { days: n, today: days.has(dayKey(today)) };
+}
+
+// Wochenauswertung für die Eltern: diese Woche (Montag bis heute).
+export function weekSummary(d, profileId, today = new Date()) {
+  const start = new Date(today);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));   // Montag
+  const from = dayKey(start);
+  const entries = d.log.filter((e) => e.p === profileId && e.day >= from);
+  const songs = {};
+  entries.forEach((e) => { songs[e.song] = (songs[e.song] || 0) + 1; });
+  return {
+    from,
+    days: new Set(entries.map((e) => e.day)).size,
+    minutes: Math.round(entries.reduce((s, e) => s + (e.ms || 0), 0) / 60000),
+    runs: entries.length,
+    songs,
+  };
+}
+
+// ---------- Stand der Sicherung (Ampel) ----------
+function hash(t) {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+const fingerprint = () => hash(JSON.stringify([state.profiles, state.results, state.log]));
+const readMeta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { return {}; } };
+const saveMeta = (m) => { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) { /* egal */ } };
+
+function trackBackup() {
+  const m = readMeta();
+  const dirty = fingerprint() !== m.mark;
+  if (!dirty && m.dirtySince) { m.dirtySince = null; saveMeta(m); }
+  else if (dirty && !m.dirtySince) { m.dirtySince = new Date().toISOString(); saveMeta(m); }
+}
+export function markBackupDone(at) { saveMeta({ at: at || new Date().toISOString(), mark: fingerprint(), dirtySince: null }); }
+
+// level: 'ok' (alles gesichert) | 'warn' (neue Übe-Ergebnisse) | 'alert' (seit 7 Tagen ungesichert oder noch nie) | 'empty' (noch nichts da)
+export function backupStatus() {
+  const m = readMeta();
+  const at = m.at || null;
+  if (!state.profiles.length && !state.log.length) return { level: 'empty', at, days: 0 };
+  if (at && fingerprint() === m.mark) return { level: 'ok', at, days: 0 };
+  const days = m.dirtySince ? Math.floor((Date.now() - new Date(m.dirtySince).getTime()) / 86400000) : 0;
+  if (!at) return { level: state.log.length ? 'alert' : 'warn', at, days };
+  return { level: days >= BACKUP_DUE_DAYS ? 'alert' : 'warn', at, days };
+}
+
+// ---------- Sicherung als Datei ----------
+export function exportBackup() {
+  const { rev, ...rest } = state;
+  return JSON.stringify({ app: 'notenfink', type: 'sicherung', exported: new Date().toISOString(), ...rest }, null, 1);
+}
+export function backupFileName(date = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `notenfink-backup-${dayKey(date)}-${p(date.getHours())}${p(date.getMinutes())}.json`;
+}
+
+// Sicherung einspielen. Der bisherige Stand wird vorher beiseitegelegt (Rückweg mit restorePrevious).
+export async function importBackup(text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { throw new Error('Das ist keine Sicherungsdatei von Notenfink.'); }
+  if (!isObj(raw) || raw.app !== 'notenfink') throw new Error('Das ist keine Sicherungsdatei von Notenfink.');
+  const c = check(raw);
+  if (c.newer) throw new Error('Diese Sicherung stammt aus einer neueren Notenfink-Version. Bitte zuerst die App aktualisieren.');
+  if (!c.d) throw new Error('Die Sicherungsdatei ist beschädigt und lässt sich nicht lesen.');
+  if (problem === 'broken') await startOver();   // unlesbarer Stand wird dabei als 'unlesbar' aufgehoben
+  const before = await getKey('stand');
+  if (before) await putKey('vorher', { saved: new Date().toISOString(), data: before });
+  const { app, type, exported, ...data } = c.d;
+  await mutate((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, data, { rev: (before && before.rev) || 0 }); });
+  markBackupDone(exported);
+  return { kept: !!before, profiles: state.profiles.length };
+}
+
+export async function previousInfo() {
+  try {
+    const v = await getKey('vorher');
+    if (!v || !v.data || !Array.isArray(v.data.profiles)) return null;
+    return { saved: v.saved, profiles: v.data.profiles.length, plays: (v.data.log || []).length };
+  } catch (e) { return null; }
+}
+
+// Tauscht den aktuellen Stand gegen den beiseitegelegten – der aktuelle wird dabei selbst beiseitegelegt.
+export async function restorePrevious() {
+  const v = await getKey('vorher');
+  const c = v && check(v.data);
+  if (!c || !c.d) return false;
+  const cur = await getKey('stand');
+  await mutate((d) => { const rev = d.rev; Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, c.d, { rev }); });
+  if (cur) await putKey('vorher', { saved: new Date().toISOString(), data: cur });
+  return true;
+}
