@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.11.0 – 03.12.2026
+- **Triolen beim Abtippen.** Neuer Knopf **„Triole ³“** in der Eingabe: einschalten, Länge wählen (meist Achtel) und drei Töne antippen – die App setzt die Triolenklammer mit der 3.
+  - Möglich sind Achtel-, Viertel- und Sechzehntel-Triolen, auch gemischt (z. B. Viertel + Achtel als Triole).
+  - Die Taktstriche stimmen dabei weiter automatisch; beim Üben und Vorspielen läuft die Triole im richtigen Rhythmus, und die App bewertet sie richtig.
+  - Ist eine Triole unvollständig oder geht über einen Taktstrich, steht unter den Noten ein Hinweis.
+
 ## 0.10.0 – 03.12.2026
 - **Aussehen je Profil.** Unter „👤 Wechseln“ → Profil ändern → **Aussehen** lässt sich für jedes Kind wählen:
   - **Verspielt** – warm und bunt, mit großem Fink (wie bisher),

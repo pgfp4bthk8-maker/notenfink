@@ -47,7 +47,7 @@ export function viewEditor(root, id) {
   const notation = loadSettings().notation;
   let sel = null;          // ausgewählte Note (Index) oder null = am Ende anfügen
   let insert = false;      // Einfügen vor der ausgewählten Note statt überschreiben
-  let dur = 4, dotted = false;
+  let dur = 4, dotted = false, tri = false;   // tri: Triole (drei Noten in der Zeit von zwei)
   const history = [];
   let saveTimer = null, dirty = false;
 
@@ -70,6 +70,7 @@ export function viewEditor(root, id) {
         <div class="ed-tools">
           <div class="seg" id="ed-dur">${DURATIONS.map((x) => `<button type="button" data-d="${x.d}">${x.name}</button>`).join('')}</div>
           <button class="tool" id="ed-dot" type="button" title="Punktiert: Note wird um die Hälfte länger">Punkt</button>
+          <button class="tool" id="ed-tri" type="button" title="Triole: drei Noten in der Zeit von zwei">Triole ³</button>
           <button class="tool" id="ed-rest" type="button">Pause</button>
           <button class="tool" id="ed-tie" type="button" title="Haltebogen zur nächsten Note">Bogen</button>
           <button class="tool" id="ed-enh" type="button" title="Schwarze Taste als ♯ oder ♭ schreiben">♯/♭</button>
@@ -93,7 +94,9 @@ export function viewEditor(root, id) {
   const notesEl = $('#ed-notes'), status = $('#ed-status');
   let map = [];
 
-  const curDur = () => (dotted && dur > 1 ? dur * 1.5 : dur);
+  const curDur = () => (dotted && dur > 1 && !tri ? dur * 1.5 : dur);
+  // Länge und Triole auf eine Note übertragen
+  const applyDur = (x) => { x.d = curDur(); if (tri && dur <= 8) x.tri = true; else delete x.tri; };
   const target = () => (sel !== null ? sel : piece.notes.length ? piece.notes.length - 1 : null);
 
   function save() {
@@ -144,6 +147,7 @@ export function viewEditor(root, id) {
     // Knöpfe
     root.querySelectorAll('#ed-dur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === dur));
     $('#ed-dot').classList.toggle('on', dotted);
+    $('#ed-tri').classList.toggle('on', tri);
     $('#ed-insert').classList.toggle('on', insert);
     $('#ed-insert').disabled = sel === null;
     const t = target();
@@ -154,13 +158,16 @@ export function viewEditor(root, id) {
     let txt;
     if (sel !== null) {
       const x = piece.notes[sel];
-      txt = `<b>Note ${sel + 1} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d))}${x.ch ? `, Akkord ${esc(formatChord(x.ch, 0, notation))}` : ''}).
+      txt = `<b>Note ${sel + 1} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d, x.tri))}${x.ch ? `, Akkord ${esc(formatChord(x.ch, 0, notation))}` : ''}).
         ${insert ? 'Tasten fügen davor ein.' : 'Tasten ändern den Ton, Längen-Knöpfe die Länge.'}
         <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
     } else {
       txt = n ? `${n} ${n === 1 ? 'Note' : 'Noten'} · ${out.bars} ${out.bars === 1 ? 'Takt' : 'Takte'}` : 'Noch leer: Länge wählen, dann Töne auf der Klaviatur antippen.';
-      if (out.open) txt += ` · im letzten Takt fehlen noch ${esc(fmtLen(out.open))}`;
+      if (out.open) txt += Number.isInteger(out.open) ? ` · im letzten Takt fehlen noch ${esc(fmtLen(out.open))}` : ' · der letzte Takt ist noch nicht voll';
+      if (tri) txt += ' · <b>Triole an:</b> jeweils drei Noten antippen';
     }
+    if (out.long.length) txt += `<br><b>Achtung:</b> Takt ${out.long.join(', ')} ist zu lang – eine Triole geht über den Taktstrich.`;
+    if (out.loose) txt += '<br><b>Achtung:</b> Eine Triole ist noch nicht vollständig (meist fehlen Noten, z. B. drei Achtel).';
     status.innerHTML = txt;
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
@@ -172,7 +179,8 @@ export function viewEditor(root, id) {
   function enter(m) {
     snapshot();
     if (sel !== null && insert) {
-      piece.notes.splice(sel, 0, { m, d: curDur() });
+      const x = { m }; applyDur(x);
+      piece.notes.splice(sel, 0, x);
       sel += 1;
     } else if (sel !== null) {
       const x = piece.notes[sel];
@@ -180,7 +188,8 @@ export function viewEditor(root, id) {
       if (m === null) { delete x.tie; delete x.sp; }
       sel = sel + 1 < piece.notes.length ? sel + 1 : null;
     } else {
-      piece.notes.push({ m, d: curDur() });
+      const x = { m }; applyDur(x);
+      piece.notes.push(x);
     }
     changed();
   }
@@ -197,12 +206,19 @@ export function viewEditor(root, id) {
   root.querySelectorAll('#ed-dur button').forEach((b) => b.addEventListener('click', () => {
     dur = Number(b.dataset.d);
     if (dur === 1) dotted = false;
-    if (sel !== null) { snapshot(); piece.notes[sel].d = curDur(); changed(); } else render();
+    if (dur === 16) tri = false;
+    if (sel !== null) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
   }));
   $('#ed-dot').addEventListener('click', () => {
     if (dur === 1) return;
     dotted = !dotted;
-    if (sel !== null) { snapshot(); piece.notes[sel].d = curDur(); changed(); } else render();
+    if (dotted) tri = false;
+    if (sel !== null) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
+  });
+  $('#ed-tri').addEventListener('click', () => {
+    tri = !tri;
+    if (tri) { dotted = false; if (dur === 16) dur = 2; }
+    if (sel !== null) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
   });
   $('#ed-rest').addEventListener('click', () => enter(null));
   $('#ed-tie').addEventListener('click', () => {
