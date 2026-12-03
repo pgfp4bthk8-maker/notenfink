@@ -23,13 +23,14 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export function fresh() {
-  return { schema: SCHEMA, rev: 0, created: new Date().toISOString(), profiles: [], results: {}, log: [] };
+  return { schema: SCHEMA, rev: 0, created: new Date().toISOString(), profiles: [], results: {}, log: [], pieces: [] };
 }
 
 // Ältere Stände auf den aktuellen Aufbau bringen. Bisher gibt es nur Version 1.
 function migrate(d) {
   if (!Array.isArray(d.log)) d.log = [];
   if (!isObj(d.results)) d.results = {};
+  if (!Array.isArray(d.pieces)) d.pieces = [];   // eigene Stücke, seit 0.9.0
   d.profiles.forEach((p) => {
     if (!p.instrument) p.instrument = 'trompete';
     if (!['locker', 'normal', 'streng'].includes(p.level)) p.level = 'locker';
@@ -47,6 +48,7 @@ function check(raw) {
   if (!raw.profiles.every((p) => isObj(p) && typeof p.id === 'string' && typeof p.name === 'string')) return { broken: true };
   if (raw.results !== undefined && !isObj(raw.results)) return { broken: true };
   if (raw.log !== undefined && !Array.isArray(raw.log)) return { broken: true };
+  if (raw.pieces !== undefined && !Array.isArray(raw.pieces)) return { broken: true };
   return { d: migrate(clone(raw)) };
 }
 
@@ -193,6 +195,25 @@ export function checkUnlock(d, profileId, maxStage) {
   return u + 1;
 }
 
+// ---------- Eigene Stücke (seit 0.9.0) ----------
+// Vom Nutzer abgetippte Noten. Sie bleiben NUR auf diesem Gerät (und in Sicherungsdateien) – nie im Repository
+// (CLAUDE.md, Regel 1). Sie gehören dem Gerät, nicht einem Profil. Aufbau siehe js/pieces.js.
+export function addPiece(d, piece) {
+  const p = { ...piece, id: uid(), created: new Date().toISOString(), updated: new Date().toISOString() };
+  d.pieces.push(p);
+  return p;
+}
+export function updatePiece(d, id, patch) {
+  const p = d.pieces.find((x) => x.id === id);
+  if (p) Object.assign(p, patch, { id, updated: new Date().toISOString() });
+  return p || null;
+}
+// Löschen: Stück und seine Sterne. Der Übe-Verlauf bleibt (zählt weiter für Minuten und Übe-Serie).
+export function deletePiece(d, id) {
+  d.pieces = d.pieces.filter((x) => x.id !== id);
+  Object.values(d.results).forEach((r) => { delete r[`st-${id}`]; });
+}
+
 // ---------- Sterne, Übe-Verlauf, Serie ----------
 // Sterne (am 02.12.2026 mit dem Nutzer festgelegt): 1 ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % –
 // der dritte aber nur im Zieltempo (100 %). Je Lied zählt das beste Ergebnis.
@@ -264,7 +285,9 @@ function hash(t) {
   for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }
-const fingerprint = () => hash(JSON.stringify([state.profiles, state.results, state.log]));
+// Eigene Stücke zählen erst mit, wenn es welche gibt – sonst wäre nach dem Update jede alte Sicherung „veraltet“
+const fingerprint = () => hash(JSON.stringify([state.profiles, state.results, state.log]
+  .concat(state.pieces && state.pieces.length ? [state.pieces] : [])));
 const readMeta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { return {}; } };
 const saveMeta = (m) => { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) { /* egal */ } };
 
@@ -280,7 +303,7 @@ export function markBackupDone(at) { saveMeta({ at: at || new Date().toISOString
 export function backupStatus() {
   const m = readMeta();
   const at = m.at || null;
-  if (!state.profiles.length && !state.log.length) return { level: 'empty', at, days: 0 };
+  if (!state.profiles.length && !state.log.length && !(state.pieces || []).length) return { level: 'empty', at, days: 0 };
   if (at && fingerprint() === m.mark) return { level: 'ok', at, days: 0 };
   const days = m.dirtySince ? Math.floor((Date.now() - new Date(m.dirtySince).getTime()) / 86400000) : 0;
   if (!at) return { level: state.log.length ? 'alert' : 'warn', at, days };

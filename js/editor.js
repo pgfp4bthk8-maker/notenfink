@@ -1,0 +1,294 @@
+// Eingabe eigener Stücke (seit 0.9.0): Noten am iPad abtippen – Notenlänge wählen, Ton auf der Klaviatur antippen.
+// Taktstriche, Haltebögen über den Taktstrich und Vorzeichen setzt die App selbst (js/pieces.js).
+// Gespeichert wird automatisch (kurz nach jeder Änderung und beim Verlassen), nur auf diesem Gerät.
+
+import { getState, mutate, updatePiece, deletePiece } from './store.js';
+import {
+  PIECE_KEYS, METERS, DURATIONS, KEY_RANGE, pickupChoices, normalizePiece, pieceAbc, durName,
+} from './pieces.js';
+import { noteName } from './pitch.js';
+import { formatChord, chordFromInput } from './chords.js';
+import { loadSettings } from './settings.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const BLACK = new Set([1, 3, 6, 8, 10]);
+
+const RENDER = {
+  add_classes: true, responsive: 'resize', staffwidth: 560,
+  paddingtop: 10, paddingbottom: 10, paddingleft: 10, paddingright: 10,
+  wrap: { minSpacing: 1.6, maxSpacing: 2.6, preferredMeasuresPerLine: 4 },
+  format: { gchordfont: 'Helvetica 15 bold' },
+  selectionColor: '#3b6fd8',
+};
+
+// Klaviatur von KEY_RANGE[0] bis KEY_RANGE[1]: weiße Tasten nebeneinander, schwarze darüber
+function keyboardHtml() {
+  const whites = [];
+  for (let m = KEY_RANGE[0]; m <= KEY_RANGE[1]; m++) if (!BLACK.has(m % 12)) whites.push(m);
+  const w = 100 / whites.length;
+  let html = whites.map((m) => {
+    const name = noteName(m);
+    const label = m % 12 === 0 ? name : name.replace(/['’,]/g, '');
+    return `<button class="key white${m % 12 === 0 ? ' c' : ''}" data-m="${m}" type="button" aria-label="${esc(name)}"><span>${esc(label)}</span></button>`;
+  }).join('');
+  whites.forEach((m, i) => {
+    if (m + 1 <= KEY_RANGE[1] && BLACK.has((m + 1) % 12)) {
+      html += `<button class="key black" data-m="${m + 1}" type="button" aria-label="${esc(noteName(m + 1))}" style="left:${(i + 1) * w - w * 0.32}%;width:${w * 0.64}%"></button>`;
+    }
+  });
+  return html;
+}
+
+// root: Behälter (#app), id: Stück-Id. Gibt eine Aufräum-Funktion zurück (speichert Ungespeichertes).
+export function viewEditor(root, id) {
+  const stored = getState().pieces.find((x) => x.id === id);
+  if (!stored) { location.hash = '#/'; return () => {}; }
+  const piece = normalizePiece(stored);
+  const notation = loadSettings().notation;
+  let sel = null;          // ausgewählte Note (Index) oder null = am Ende anfügen
+  let insert = false;      // Einfügen vor der ausgewählten Note statt überschreiben
+  let dur = 4, dotted = false;
+  const history = [];
+  let saveTimer = null, dirty = false;
+
+  root.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
+      <h1 class="bar-title">Stück abtippen</h1>
+    </header>
+    <main class="editor">
+      <section class="panel ed-meta">
+        <input id="ed-title" type="text" maxlength="60" value="${esc(piece.title)}" aria-label="Titel" placeholder="Titel">
+        <label>Takt <select id="ed-meter">${METERS.map((m) => `<option${m === piece.meter ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+        <label>Tonart <select id="ed-key">${PIECE_KEYS.map((k) => `<option value="${k.id}"${k.id === piece.key ? ' selected' : ''}>${esc(k.name)} · ${esc(k.signs)}</option>`).join('')}</select></label>
+        <label>Auftakt <select id="ed-pickup"></select></label>
+        <label>Tempo ♩ = <input id="ed-qpm" type="number" min="30" max="200" step="1" value="${piece.qpm}" inputmode="numeric"></label>
+      </section>
+      <div class="sheet ed-sheet"><div id="ed-notes"></div></div>
+      <p class="ed-status" id="ed-status"></p>
+      <div class="ed-pad">
+        <div class="ed-tools">
+          <div class="seg" id="ed-dur">${DURATIONS.map((x) => `<button type="button" data-d="${x.d}">${x.name}</button>`).join('')}</div>
+          <button class="tool" id="ed-dot" type="button" title="Punktiert: Note wird um die Hälfte länger">Punkt</button>
+          <button class="tool" id="ed-rest" type="button">Pause</button>
+          <button class="tool" id="ed-tie" type="button" title="Haltebogen zur nächsten Note">Bogen</button>
+          <button class="tool" id="ed-enh" type="button" title="Schwarze Taste als ♯ oder ♭ schreiben">♯/♭</button>
+          <button class="tool" id="ed-chord" type="button" title="Akkord für die Klavierbegleitung">Akkord</button>
+          <button class="tool" id="ed-insert" type="button" title="Neue Noten vor der ausgewählten einfügen">Einfügen</button>
+          <button class="tool" id="ed-del" type="button">⌫ Löschen</button>
+          <button class="tool" id="ed-undo" type="button">↶ Zurück</button>
+        </div>
+        <div class="keys" id="ed-keys">${keyboardHtml()}</div>
+      </div>
+      <div class="ed-foot">
+        <a class="play" id="ed-play" href="#/lied/st-${esc(id)}">▶ Üben</a>
+        <button class="btn danger" id="ed-delete" type="button">Stück löschen …</button>
+      </div>
+      <p class="muted small ed-note">Wird automatisch gespeichert – nur auf diesem Gerät und in der Sicherung, nirgends sonst.
+        Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
+        Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.</p>
+    </main>`;
+
+  const $ = (s) => root.querySelector(s);
+  const notesEl = $('#ed-notes'), status = $('#ed-status');
+  let map = [];
+
+  const curDur = () => (dotted && dur > 1 ? dur * 1.5 : dur);
+  const target = () => (sel !== null ? sel : piece.notes.length ? piece.notes.length - 1 : null);
+
+  function save() {
+    dirty = false;
+    clearTimeout(saveTimer); saveTimer = null;
+    const data = { title: piece.title, meter: piece.meter, key: piece.key, qpm: piece.qpm, pickup: piece.pickup, notes: piece.notes };
+    return mutate((d) => { updatePiece(d, id, JSON.parse(JSON.stringify(data))); }).catch(() => {
+      status.innerHTML = '<b>Speichern hat nicht geklappt.</b> Bitte die App schließen und neu öffnen.';
+    });
+  }
+  function changed() {
+    dirty = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 500);
+    render();
+  }
+  function snapshot() {
+    history.push(JSON.stringify({ notes: piece.notes, sel }));
+    if (history.length > 200) history.shift();
+  }
+
+  function fillPickup() {
+    $('#ed-pickup').innerHTML = pickupChoices(piece.meter).map((c) => `<option value="${c.d}"${c.d === piece.pickup ? ' selected' : ''}>${c.label}</option>`).join('');
+  }
+
+  function render() {
+    const out = pieceAbc(piece);
+    map = out.map;
+    const visual = window.ABCJS.renderAbc(notesEl, out.abc, {
+      ...RENDER,
+      clickListener(abcElem) {
+        const c = abcElem && abcElem.startChar;
+        if (c === undefined) return;
+        // abcjs zählt den Leerraum vor einer Note mit – also die erste Note, die bei oder nach c beginnt
+        const i = map.findIndex((r) => r && r[0] >= c);
+        if (i < 0) return;
+        sel = sel === i ? null : i;
+        insert = false;
+        render();
+      },
+    })[0];
+    // ausgewählte Note blau markieren
+    if (sel !== null && map[sel] && visual) {
+      const el = visual.getElementFromChar(map[sel][0]);
+      const set = el && el.abselem && el.abselem.elemset;
+      if (set) set.forEach((g) => g.classList.add('nf-sel'));
+    }
+    // Knöpfe
+    root.querySelectorAll('#ed-dur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === dur));
+    $('#ed-dot').classList.toggle('on', dotted);
+    $('#ed-insert').classList.toggle('on', insert);
+    $('#ed-insert').disabled = sel === null;
+    const t = target();
+    $('#ed-tie').classList.toggle('on', t !== null && !!piece.notes[t].tie);
+    $('#ed-undo').disabled = !history.length;
+    // Zeile unter den Noten
+    const n = piece.notes.length;
+    let txt;
+    if (sel !== null) {
+      const x = piece.notes[sel];
+      txt = `<b>Note ${sel + 1} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d))}${x.ch ? `, Akkord ${esc(formatChord(x.ch, 0, notation))}` : ''}).
+        ${insert ? 'Tasten fügen davor ein.' : 'Tasten ändern den Ton, Längen-Knöpfe die Länge.'}
+        <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
+    } else {
+      txt = n ? `${n} ${n === 1 ? 'Note' : 'Noten'} · ${out.bars} ${out.bars === 1 ? 'Takt' : 'Takte'}` : 'Noch leer: Länge wählen, dann Töne auf der Klaviatur antippen.';
+      if (out.open) txt += ` · im letzten Takt fehlen noch ${esc(fmtLen(out.open))}`;
+    }
+    status.innerHTML = txt;
+    const end = $('#ed-end');
+    if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
+    $('#ed-play').classList.toggle('disabled', !piece.notes.some((x) => x.m !== null));
+  }
+  const fmtLen = (d) => (d % 4 === 0 ? `${d / 4} Viertel` : d % 2 === 0 ? `${d / 2} Achtel` : `${d} Sechzehntel`);
+
+  // Ton oder Pause eingeben: m = MIDI oder null
+  function enter(m) {
+    snapshot();
+    if (sel !== null && insert) {
+      piece.notes.splice(sel, 0, { m, d: curDur() });
+      sel += 1;
+    } else if (sel !== null) {
+      const x = piece.notes[sel];
+      x.m = m;
+      if (m === null) { delete x.tie; delete x.sp; }
+      sel = sel + 1 < piece.notes.length ? sel + 1 : null;
+    } else {
+      piece.notes.push({ m, d: curDur() });
+    }
+    changed();
+  }
+
+  // ---------- Eingaben ----------
+  $('#ed-keys').addEventListener('pointerdown', (e) => {
+    const k = e.target.closest('.key');
+    if (!k) return;
+    e.preventDefault();
+    k.classList.add('down');
+    setTimeout(() => k.classList.remove('down'), 150);
+    enter(Number(k.dataset.m));
+  });
+  root.querySelectorAll('#ed-dur button').forEach((b) => b.addEventListener('click', () => {
+    dur = Number(b.dataset.d);
+    if (dur === 1) dotted = false;
+    if (sel !== null) { snapshot(); piece.notes[sel].d = curDur(); changed(); } else render();
+  }));
+  $('#ed-dot').addEventListener('click', () => {
+    if (dur === 1) return;
+    dotted = !dotted;
+    if (sel !== null) { snapshot(); piece.notes[sel].d = curDur(); changed(); } else render();
+  });
+  $('#ed-rest').addEventListener('click', () => enter(null));
+  $('#ed-tie').addEventListener('click', () => {
+    const t = target();
+    if (t === null || piece.notes[t].m === null) return;
+    snapshot();
+    piece.notes[t].tie = !piece.notes[t].tie;
+    if (!piece.notes[t].tie) delete piece.notes[t].tie;
+    changed();
+  });
+  $('#ed-enh').addEventListener('click', () => {
+    const t = target();
+    if (t === null) return;
+    const x = piece.notes[t];
+    if (x.m === null || !BLACK.has(x.m % 12)) return;
+    snapshot();
+    const flatNow = pieceAbc({ ...piece, notes: [x] }).abc.includes('_');
+    x.sp = flatNow ? 'sharp' : 'flat';
+    changed();
+  });
+  $('#ed-chord').addEventListener('click', () => {
+    const t = target();
+    if (t === null) return;
+    const x = piece.notes[t];
+    const shown = x.ch ? formatChord(x.ch, 0, notation) : '';
+    const ex = notation === 'de' ? 'C, G7, Am, B (= B-Dur), F/A' : 'C, G7, Am, Bb, F/A';
+    const raw = prompt(`Akkord über Note ${t + 1}, wie im Heft (z. B. ${ex}).\nLeer lassen = kein Akkord.`, shown);
+    if (raw === null) return;
+    const ch = chordFromInput(raw, notation);
+    if (ch === null) { alert(`„${raw}“ ist kein Akkord, den Notenfink lesen kann.`); return; }
+    snapshot();
+    if (ch) x.ch = ch; else delete x.ch;
+    changed();
+  });
+  $('#ed-insert').addEventListener('click', () => { if (sel !== null) { insert = !insert; render(); } });
+  $('#ed-del').addEventListener('click', () => {
+    if (!piece.notes.length) return;
+    snapshot();
+    if (sel !== null) {
+      piece.notes.splice(sel, 1);
+      if (sel >= piece.notes.length) sel = null;
+      insert = insert && sel !== null;
+    } else piece.notes.pop();
+    changed();
+  });
+  $('#ed-undo').addEventListener('click', () => {
+    const h = history.pop();
+    if (!h) return;
+    const o = JSON.parse(h);
+    piece.notes = o.notes;
+    sel = o.sel !== null && o.sel < piece.notes.length ? o.sel : null;
+    changed();
+  });
+  $('#ed-title').addEventListener('input', (e) => { piece.title = e.target.value.slice(0, 60); dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(save, 800); });
+  $('#ed-meter').addEventListener('change', (e) => { piece.meter = e.target.value; if (!pickupChoices(piece.meter).some((c) => c.d === piece.pickup)) piece.pickup = 0; fillPickup(); changed(); });
+  $('#ed-key').addEventListener('change', (e) => { piece.key = e.target.value; changed(); });
+  $('#ed-pickup').addEventListener('change', (e) => { piece.pickup = Number(e.target.value); changed(); });
+  $('#ed-qpm').addEventListener('change', (e) => {
+    const v = Math.round(Number(e.target.value));
+    piece.qpm = Number.isFinite(v) ? Math.min(200, Math.max(30, v)) : piece.qpm;
+    e.target.value = piece.qpm;
+    changed();
+  });
+  $('#ed-play').addEventListener('click', (e) => {
+    if (!piece.notes.some((x) => x.m !== null)) { e.preventDefault(); return; }
+    if (dirty) save();
+  });
+  // Löschen nur nach Rückfrage – die Noten sind danach weg (außer in einer Sicherung)
+  $('#ed-delete').addEventListener('click', async () => {
+    const name = piece.title.trim() || 'Ohne Titel';
+    if (!confirm(`Stück „${name}“ wirklich löschen?\n\nDie Noten und die Sterne dazu werden auf diesem Gerät gelöscht. Zurückholen geht nur aus einer Sicherung, die vorher gespeichert wurde.`)) return;
+    clearTimeout(saveTimer); dirty = false;
+    try { await mutate((d) => deletePiece(d, id)); } catch (err) { /* Banner auf der Startseite zeigt den Grund */ }
+    location.hash = '#/';
+  });
+
+  // Beim Verlassen der App (iPad: Home-Taste) sofort speichern
+  const onHide = () => { if (dirty) save(); };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', onHide);
+
+  fillPickup();
+  render();
+  return () => {
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', onHide);
+    if (dirty) save();
+  };
+}

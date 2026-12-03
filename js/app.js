@@ -1,6 +1,7 @@
 // Notenfink – Oberfläche und Navigation.
 // Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben – auch erzeugte Übungen ue-<stufe>-<art>),
-// #/stufe/<n> (Lernpfad: Erklärung und Übungen einer Stufe), #/einstellungen, #/profile (Wer übt?).
+// #/stufe/<n> (Lernpfad: Erklärung und Übungen einer Stufe), #/stueck/neu und #/stueck/<id> (eigenes Stück abtippen,
+// Üben dann unter #/lied/st-<id>), #/einstellungen, #/profile (Wer übt?).
 // Ohne Profil zeigt die App zuerst die Begrüßung (Profil anlegen).
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
 
@@ -13,15 +14,17 @@ import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 import { chordsForDisplay } from './chords.js';
+import { pieceSong, newPiece, keyById } from './pieces.js';
+import { viewEditor } from './editor.js';
 import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
-  UNLOCK_RUNS,
+  UNLOCK_RUNS, addPiece,
 } from './store.js';
 
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.9.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,11 +61,16 @@ const seedOf = new Map();
 function songFor(id) {
   const song = songById(id);
   if (song) return song;
+  if (id.startsWith('st-')) {
+    const piece = getState().pieces.find((x) => `st-${x.id}` === id);
+    return piece ? pieceSong(piece) : null;
+  }
   if (!parseExerciseId(id)) return null;
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || id;
+const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id)
+  || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
@@ -178,7 +186,7 @@ function viewHome() {
       <a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>
     </header>
     ${storageBanner()}
-    <main class="home">${exercisesHome(p, d)}${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
 }
@@ -205,6 +213,33 @@ function exercisesHome(p, d) {
       <p class="stage-link"><a href="#/stufe/${n}">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
       <div class="cards">${next}${cards}</div>
     </section>`;
+}
+
+// Eigene Stücke (abgetippt, nur auf diesem Gerät) auf der Startseite
+function piecesHome(p, d) {
+  const cards = d.pieces.map((x) => {
+    const song = pieceSong(x);
+    const href = song.empty ? `#/stueck/${esc(x.id)}` : `#/lied/${esc(song.id)}`;
+    return `<a class="card" href="${href}">
+        <span class="card-title">${esc(song.title)}</span>
+        <span class="card-meta">${song.empty ? 'noch keine Noten – weiter abtippen' : `${esc(keyById(x.key).name)} · ${esc(x.meter)}-Takt`}</span>
+        ${p && !song.empty ? starsHtml(songResult(d, p.id, song.id).stars || 0) : ''}
+      </a>`;
+  }).join('');
+  return `<section>
+      <h2>Meine Stücke</h2>
+      <div class="cards">${cards}<a class="card add-piece" href="#/stueck/neu">
+        <span class="card-title">＋ Stück abtippen</span>
+        <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span>
+      </a></div>
+    </section>`;
+}
+
+// Neues Stück anlegen und gleich zur Eingabe
+async function createPiece() {
+  let created = null;
+  try { await mutate((d) => { created = addPiece(d, newPiece()); }); } catch (e) { location.replace('#/'); return; }
+  location.replace(`#/stueck/${created.id}`);
 }
 
 // ---------- Lernpfad: eine Stufe mit Erklärung, Beispiel und Übungen ----------
@@ -426,6 +461,7 @@ const beatLabel = (len) => (len === 1.5 ? '♩.' : len === 2 ? 'Halbe' : len ===
 function viewSong(id) {
   const song = songFor(id);
   if (!song) { location.hash = '#/'; return; }
+  if (song.empty) { location.replace(`#/stueck/${song.own}`); return; }
   const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
   const hasChords = !ex && /"[A-H]/.test(song.abc);
   if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
@@ -444,6 +480,7 @@ function viewSong(id) {
       <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
+      ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
@@ -912,6 +949,8 @@ async function route() {
   else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
   else if (parts[0] === 'profile') { keepAwake(false); viewProfiles(); }
   else if (parts[0] === 'stufe' && parts[1]) { keepAwake(false); viewStage(Number(parts[1])); }
+  else if (parts[0] === 'stueck' && parts[1] === 'neu') { keepAwake(false); createPiece(); }
+  else if (parts[0] === 'stueck' && parts[1]) { keepAwake(false); cleanup.push(viewEditor(app, decodeURIComponent(parts[1]))); }
   else { keepAwake(false); viewHome(); }
 }
 window.addEventListener('hashchange', route);

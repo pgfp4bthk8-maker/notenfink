@@ -2,8 +2,8 @@
 // Kern aus SoulTape Stage (js/chordpro.js: parseChord, formatChord, prefersFlats) übernommen und gekürzt.
 //
 // In den Liedern (js/songs.js) stehen die Akkorde als ABC-Akkordsymbole ("C", "G7", "Dm") in NOTIERTER
-// Tonart, passend zu den Trompetennoten. Fürs Klavier werden sie KLINGEND angezeigt:
-// Trompete in B → einen Ganzton tiefer (notiert C-Dur = klingend B-Dur).
+// Tonart, passend zu den Trompetennoten, und werden seit 0.7.1 auch so angezeigt (steps = 0). Das Klavier
+// transponiert selbst (Trompete in B: „Transpose −2“). Intern immer englisch (Bb, B), angezeigt wie eingestellt.
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -15,6 +15,14 @@ const FLAT_MINOR = new Set([0, 2, 3, 5, 7, 10]);     // Cm Dm Ebm Fm Gm Bbm
 const CHORD_RE = /^([A-H])(#|b)?([^/\s]*)(?:\/([A-H])(#|b)?)?$/;
 const SUFFIX_OK = /^(m|min|maj|M|dim|aug|sus|add|no|°|ø|\+|-|\(|\)|,|#|b|\d)*$/;
 const semiOf = (root, acc) => (BASE[root] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
+
+/** Eingabe in der eingestellten Schreibweise → englisch (deutsch: B → Bb, H → B). null, wenn es kein Akkord ist. */
+export function chordFromInput(raw, notation = 'de') {
+  let t = String(raw || '').trim().replace(/\s+/g, '');
+  if (!t) return '';
+  if (notation === 'de') t = t.replace(/(^|\/)([BH])(b?)/g, (all, pre, r, b) => pre + (r === 'H' ? 'B' : 'Bb'));
+  return parseChord(t) ? t : null;
+}
 
 /** Zerlegt einen Akkord (englische Schreibweise). null, wenn es kein Akkord ist. */
 export function parseChord(raw) {

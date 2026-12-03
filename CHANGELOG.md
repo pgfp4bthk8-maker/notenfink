@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.9.0 – 03.12.2026
+- **Eigene Stücke abtippen.** Auf der Startseite gibt es den neuen Bereich **„Meine Stücke“**. Mit „＋ Stück abtippen“ lassen sich Noten aus dem Heft oder vom Orchester eingeben – danach übt man sie wie die Lieder: mit Cursor, Metronom, Zuhören, Sternen und Vorspielen.
+  - **Eingabe am iPad:** Notenlänge wählen (Ganze bis 16tel, Punkt), dann den Ton auf der **Klaviatur** antippen. Dazu Pause, Haltebogen, ♯/♭ tauschen, Akkord fürs Klavier, Löschen und Zurück.
+  - **Taktstriche setzt die App selbst** – auch Haltebögen, wenn eine Note über den Taktstrich geht, und Vorzeichen innerhalb eines Taktes. Die Zeile unter den Noten sagt, ob im letzten Takt noch etwas fehlt.
+  - **Ändern:** Eine Note in der Vorschau antippen – dann ändern Tasten ihren Ton und Längen-Knöpfe ihre Länge. Mit „Einfügen“ kommen neue Noten davor.
+  - Titel, Takt (4/4, 3/4, 2/4, 6/8, 2/2), Tonart (bis 3 ♯ oder 3 ♭, auch Moll), **Auftakt** und Tempo einstellbar.
+  - Gespeichert wird **automatisch** und **nur auf diesem Gerät** – die Stücke sind Teil der Sicherung, aber nirgends sonst. Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
+
 ## 0.8.0 – 03.12.2026
 - **Übungen mit Lernpfad.** Auf der Startseite stehen jetzt über den Liedern die **Übungen** der aktuellen Stufe. Die App erzeugt sie selbst – es gibt also immer neuen Übestoff.
   - **16 Stufen**, jede bringt genau eine neue Sache: neue Töne (tiefes g bis e''), Pausen, Achtel, punktierte Noten, Sechzehntel, 3/4- und 6/8-Takt, Tonarten mit ♭ und ♯ (F-, G-, B- und D-Dur).
