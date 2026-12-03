@@ -178,6 +178,8 @@ label.btn { cursor: pointer; }
 .done-text { font-size: 34px; font-weight: 800; margin: 6px 0 8px; }
 .done-detail { font-size: 20px; margin: 0 0 18px; }
 .done-detail:empty { display: none; }
+.diag-row { margin: 14px 0 0; }
+.linkish { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; }
 
 /* ---------- Einstellungen ---------- */
 .settings { max-width: 760px; margin: 0 auto; }

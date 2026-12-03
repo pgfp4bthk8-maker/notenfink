@@ -4,6 +4,7 @@ CLAUDE.local.md
 
 # Sicherungen aus der App – enthalten Profile, Fortschritt und Aufnahmen
 notenfink-backup-*.json
+notenfink-messung-*.json
 
 # Importierte oder abgetippte Noten können urheberrechtlich geschützt sein – nie hochladen
 *.musicxml

@@ -130,7 +130,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const L = LEVELS[run.level];
     const lo = tg.start - L.onsetMs - 60, hi = tg.end + L.onsetMs + 60;
     const frames = [];
-    for (const f of run.frames) { const t = scoreTime(f.t); if (t >= lo && t <= hi) frames.push({ t, midi: f.midi }); }
+    for (const f of run.frames) { const t = scoreTime(f.t); if (t >= lo - 300 && t <= hi) frames.push({ t, midi: f.midi, rms: f.rms }); }
     const r = judgeNote(tg, frames, run.level);
     run.results[i] = r;
     tg.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : 'nf-bad'));
@@ -157,6 +157,15 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       const reasons = {};
       run.results.forEach((r) => { if (r && !r.ok) reasons[r.reason] = (reasons[r.reason] || 0) + 1; });
       const summary = { total: notes.length, ok: notes.filter((x) => x.r.ok).length, all: results.length, allOk: results.filter((r) => r.ok).length, reasons };
+      // Messdaten zur Fehlersuche (z. B. Hall im Zimmer): was das Mikrofon wann gehört hat und wie jede Note bewertet wurde.
+      // Zeiten in ms ab Musikbeginn, Verzögerung schon abgezogen; Tonhöhe notiert (MIDI, 60 = c').
+      const r2 = (x, n) => (x == null ? null : Math.round(x * n) / n);
+      summary.diag = {
+        app: 'notenfink', type: 'messdaten', song: song.id, level: run.level, latencyMs: run.latency,
+        gate: r2(run.listener.gate, 10000), tempo: run.percent,
+        notes: run.targets.map((t, i) => ({ start: Math.round(t.start), end: Math.round(t.end), midi: t.midi, ok: run.results[i] ? run.results[i].ok : null, reason: run.results[i] ? run.results[i].reason : null })),
+        frames: run.frames.map((f) => [Math.round(scoreTime(f.t)), r2(f.midi, 100), r2(f.rms, 10000)]),
+      };
       stopTimer(true);
       setState('done');
       if (hooks.onResult) hooks.onResult(summary);
@@ -198,7 +207,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     if (listen && listen.listener) {
       run = {
         listener: listen.listener, level: LEVELS[listen.level] ? listen.level : 'locker', latency: listen.latencyMs || 0,
-        targets: buildTargets(timer.noteTimings, targetOpts), frames: [], next: 0, results: [], musicStart: null,
+        targets: buildTargets(timer.noteTimings, targetOpts), frames: [], next: 0, results: [], musicStart: null, percent,
       };
       const r = run;
       r.unsub = r.listener.onFrame((f) => { r.frames.push(f); evaluateDue(false); });

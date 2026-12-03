@@ -4,7 +4,7 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 ## Was die App kann
 

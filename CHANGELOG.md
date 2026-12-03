@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.6.0 – 03.12.2026
+- **Einmessen neu**, nach dem ersten Test mit echter Trompete:
+  - Statt auf aufleuchtende Punkte zu reagieren, spielt man jetzt **mit dem Metronom-Ball** mit: Er zählt einen Takt ein, danach 6 kurze Töne genau mit dem Ball. Vorher hat die Reaktionszeit (etwa 0,2 Sekunden) das Ergebnis verfälscht.
+  - **Längere Pausen** zwischen den Tönen (1,2 Sekunden), damit der Hall im Zimmer abklingen kann.
+  - Einsätze werden am **Lautstärkesprung** erkannt – das klappt auch, wenn es zwischen den Tönen wegen Hall nie ganz still wird.
+  - Bitte nach dem Update **einmal neu einmessen**.
+- **Weniger empfindlich gegen Hall:**
+  - Eine Pause zählt als still, wenn es deutlich leiser geworden ist – auch wenn der letzte Ton im Zimmer noch nachklingt.
+  - Die Tonerkennung nimmt Töne etwas großzügiger an, wenn sich Ton und Nachhall mischen.
+- **Fehler behoben:** Bei schnellen Wechseln (z. B. G–A–G–A in Sechzehnteln bei „Kling, Glöckchen“) wurde auf „Locker“ manchmal eine richtig gespielte Note rot, weil die App den Einsatz der vorletzten gleichen Note erwischt hat.
+- **Messdaten speichern:** Nach einem Lied gibt es unten im Ergebnis-Fenster den Knopf „Messdaten speichern (für die Fehlersuche)“. Die Datei zeigt, was das Mikrofon wann gehört hat und wie jede Note bewertet wurde – damit lässt sich gezielt nachbessern. Sie enthält keine Namen und keine Tonaufnahme.
+
 ## 0.5.0 – 02.12.2026
 - **Profile.** Beim ersten Start fragt der Fink nach dem Namen. Jedes Kind hat ein eigenes Profil; die App öffnet im zuletzt benutzten, gewechselt wird oben über „👤 Wechseln“. Strenge und Kammerton gelten je Profil.
 - **Sterne.** Je Lied bis zu 3 Sterne, es zählt das beste Ergebnis: 1 Stern ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % – der dritte nur im Zieltempo (100 %). Die Sterne stehen auf jeder Lied-Karte, am Ende eines Durchgangs mit „Neuer Rekord!“.

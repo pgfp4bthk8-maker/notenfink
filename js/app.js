@@ -8,7 +8,7 @@ import { createPlayer } from './player.js';
 import { finchSvg } from './finch.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
-import { LEVELS, REASON_TEXT } from './judge.js';
+import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 import {
@@ -17,7 +17,7 @@ import {
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS,
 } from './store.js';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -98,7 +98,7 @@ const simMode = () => { const q = (location.hash.split('?')[1] || ''); const m =
 
 async function getListener() {
   if (listener) return listener;
-  listener = await createListener({ sim: !!simMode(), a4: prefs().a4, transpose: instrument.transpose });
+  listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', a4: prefs().a4, transpose: instrument.transpose });
   return listener;
 }
 function closeListener() { if (listener) { listener.close(); listener = null; } }
@@ -328,6 +328,7 @@ function viewSong(id) {
           <button class="play" id="again" type="button">↺ Nochmal</button>
           <a class="btn" href="#/">Andere Lieder</a>
         </div>
+        <p class="diag-row"><button class="linkish" id="diag" type="button" hidden>Messdaten speichern (für die Fehlersuche)</button></p>
       </div>
     </div>`;
 
@@ -365,6 +366,7 @@ function viewSong(id) {
   const showDone = () => {
     const finch = $('#done-finch'), text = $('#done-text'), detail = $('#done-detail'), stars = $('#done-stars');
     stars.innerHTML = '';
+    $('#diag').hidden = !(result && result.diag);
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!'; detail.textContent = '';
       return;
@@ -451,6 +453,14 @@ function viewSong(id) {
     }
   });
   $('#again').addEventListener('click', go);
+  // Messdaten des letzten Durchgangs als Datei – für die Eltern, um sie zur Fehlersuche weiterzugeben
+  $('#diag').addEventListener('click', () => {
+    if (!result || !result.diag) return;
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    downloadText(`notenfink-messung-${song.id}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`,
+      JSON.stringify({ ...result.diag, saved: d.toISOString(), version: APP_VERSION }));
+  });
   keepAwake(true);
 }
 
@@ -511,10 +521,10 @@ function viewSettings() {
       <section class="panel">
         <h2>Verzögerung einmessen</h2>
         <p class="muted">Das Mikrofon hört mit einer kleinen Verzögerung. Einmal einmessen, sonst wirkt jeder Einsatz zu spät.
-          So geht es: Auf „Einmessen“ tippen, dann leuchten 8 Punkte nacheinander auf. Ab dem <b>3. Punkt</b> bei jedem Aufleuchten
-          einen kurzen Ton auf der Trompete spielen.</p>
+          So geht es: Auf „Einmessen“ tippen. Der Ball zählt langsam einen Takt ein, danach bei <b>jeder Landung des Balls</b>
+          einen kurzen, kräftigen Ton spielen – 6-mal, genau mit dem Ball (nicht auf ihn warten).</p>
         <p>Jetzt: <b id="lat">${s.latencyMs} ms</b> <span class="muted">${s.calibrated ? '(eingemessen)' : '(Standardwert)'}</span></p>
-        <div class="cal-dots" id="cal-dots" hidden></div>
+        <div class="metro" id="cal-metro" hidden></div>
         <p class="note-msg" id="cal-msg" hidden></p>
         <button class="btn" id="cal" type="button">Einmessen</button>
       </section>
@@ -644,42 +654,39 @@ function viewSettings() {
     } catch (e) { $('#tuner-msg').textContent = micError(e).replace(' Die Übung läuft ohne Zuhören.', ''); $('#tuner-msg').hidden = false; }
   });
 
-  // Einmessen: 8 stille Schläge, ab dem 3. spielt das Kind mit; gemessen wird, wie spät das Mikrofon den Einsatz hört
+  // Einmessen (seit 0.6.0): Der Metronom-Ball zählt langsam einen Takt ein (4 × 1,2 s), danach spielt das Kind
+  // 6 kurze Töne genau mit dem Ball. Mit dem Ball sieht es den Schlag kommen und spielt mit, statt auf ein
+  // Aufleuchten zu reagieren (Reaktionszeit ≈ 200 ms hätte die Messung verfälscht). Lange Pausen wegen Hall im Zimmer.
   $('#cal').addEventListener('click', async () => {
-    const btn = $('#cal'), dots = $('#cal-dots'), out = $('#cal-msg');
+    const btn = $('#cal'), out = $('#cal-msg'), metro = $('#cal-metro');
     let l;
     try { l = await getListener(); } catch (e) { out.textContent = micError(e).replace(' Die Übung läuft ohne Zuhören.', ''); out.hidden = false; return; }
-    btn.disabled = true; out.hidden = true;
-    const BEATS = 8, MS = 750, t0 = performance.now() + 400;
+    btn.disabled = true;
+    const COUNT = 4, TONES = 6, MS = 1200, t0 = performance.now() + 600;
     const frames = [];
     const off = l.onFrame((f) => frames.push(f));
-    if (l.sim) l.sim.play(Array.from({ length: BEATS - 2 }, (_, i) => ({ at: t0 + (i + 2) * MS, dur: 300, midi: 67 })));
-    dots.hidden = false;
-    const draw = (n) => { dots.innerHTML = Array.from({ length: BEATS }, (_, i) => `<span class="dot${i < n ? ' hit' : ''}${i >= 2 ? ' join' : ''}">${i + 1}</span>`).join(''); };
-    draw(0);
-    for (let i = 0; i < BEATS; i++) setTimeout(() => draw(i + 1), t0 + i * MS - performance.now());
+    if (l.sim) l.sim.play(Array.from({ length: TONES }, (_, i) => ({ at: t0 + (COUNT + i) * MS, dur: 300, midi: 67 })));
+    const stopMetro = startMetro(metro, { t0, beatMs: MS, count: COUNT, countIn: COUNT }, { keepRunning: true });
+    cleanup.push(stopMetro);
+    out.textContent = 'Erst einzählen, dann bei jeder Landung des Balls einen kurzen Ton spielen.';
+    out.hidden = false;
+    setTimeout(() => { out.textContent = 'Jetzt mitspielen: 6 kurze Töne, genau mit dem Ball.'; }, t0 + (COUNT - 0.5) * MS - performance.now());
     setTimeout(() => {
       off();
-      // Raumgeräusch aus den ersten zwei Schlägen, dann Einsätze: Ton nach mindestens 60 ms Stille
-      const quiet = frames.filter((f) => f.t < t0 + 2 * MS - 100).map((f) => f.rms).sort((a, b) => a - b);
+      stopMetro();
+      // Raumgeräusch aus den ersten Zählschlägen (da spielt noch niemand)
+      const quiet = frames.filter((f) => f.t < t0 + (COUNT - 1) * MS).map((f) => f.rms).sort((a, b) => a - b);
       if (quiet.length > 5) l.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
-      const onsets = [];
-      let silentSince = -Infinity;
-      frames.forEach((f) => {
-        const voiced = f.midi != null && f.rms >= l.gate;
-        if (!voiced) { if (silentSince === -Infinity || silentSince === null) silentSince = f.t; return; }
-        if (silentSince !== null && f.t - silentSince >= 60) onsets.push(f.t);
-        silentSince = null;
-      });
+      const onsets = findOnsets(frames, l.gate);
       const offs = [];
-      for (let i = 2; i < BEATS; i++) {
-        const beat = t0 + i * MS;
-        const hit = onsets.find((t) => t >= beat - 150 && t <= beat + 450);
+      for (let i = 0; i < TONES; i++) {
+        const beat = t0 + (COUNT + i) * MS;
+        const hit = onsets.find((t) => t >= beat - 250 && t <= beat + 500);
         if (hit != null) offs.push(hit - beat);
       }
       btn.disabled = false;
       if (offs.length < 4) {
-        out.textContent = `Hat nicht geklappt: nur ${offs.length} von ${BEATS - 2} Tönen gehört. Bitte noch einmal, etwas lauter und kurz absetzen.`;
+        out.textContent = `Hat nicht geklappt: nur ${offs.length} von ${TONES} Tönen gehört. Bitte noch einmal – kurze, kräftige Töne, genau mit dem Ball.`;
         out.hidden = false;
         return;
       }
@@ -688,9 +695,9 @@ function viewSettings() {
       saveSettings({ latencyMs: ms, calibrated: true });
       $('#lat').textContent = `${ms} ms`;
       $('#lat').nextElementSibling.textContent = '(eingemessen)';
-      out.textContent = `Fertig: ${offs.length} von ${BEATS - 2} Tönen gehört, Verzögerung ${ms} ms.`;
+      out.textContent = `Fertig: ${offs.length} von ${TONES} Tönen gehört, Verzögerung ${ms} ms.`;
       out.hidden = false;
-    }, t0 + BEATS * MS + 500 - performance.now());
+    }, t0 + (COUNT + TONES) * MS + 500 - performance.now());
   });
 }
 

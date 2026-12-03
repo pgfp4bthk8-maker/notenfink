@@ -34,7 +34,7 @@ export function buildTargets(noteTimings, opts = {}) {
     }
     const prev = out[out.length - 1];
     if (pitches.length) {
-      out.push({ start: e.milliseconds, end, midi: pitches[pitches.length - 1].pitch, elements: els });
+      out.push({ start: e.milliseconds, end, midi: pitches[pitches.length - 1].pitch, elements: els, prevStart: prev ? prev.start : null });
     } else if (prev && prev.midi != null && isTieEnd(e)) {
       prev.end = end;                              // Haltebogen: vorige Note wird länger
       prev.elements = prev.elements.concat(els);   // und beide Notenköpfe werden gemeinsam gefärbt
@@ -53,24 +53,33 @@ export function judgeNote(target, frames, level) {
   const dur = target.end - target.start;
 
   if (target.midi == null) {
-    // Pause: Stille in der Mitte der Pause (der Ton davor darf noch etwas nachklingen)
+    // Pause: Stille in der Mitte der Pause (der Ton davor darf noch etwas nachklingen).
+    // Hall im Zimmer: Der letzte Ton klingt nach und wird noch erkannt. Als still zählt deshalb auch,
+    // was deutlich leiser ist als der Ton kurz vor der Pause (weniger als ein Drittel davon).
     const margin = Math.min(L.onsetMs, dur / 3);
     const inside = frames.filter((f) => f.t >= target.start + margin && f.t <= target.end - margin / 2);
     if (inside.length < 2) return { ok: true, reason: 'ok' };
-    const quiet = inside.filter((f) => f.midi == null).length / inside.length;
+    const before = frames.filter((f) => f.t >= target.start - 300 && f.t < target.start && f.midi != null && f.rms != null).map((f) => f.rms);
+    const ref = before.length ? Math.max(...before) : null;
+    const isQuiet = (f) => f.midi == null || (ref != null && f.rms != null && f.rms < ref / 3);
+    const quiet = inside.filter(isQuiet).length / inside.length;
     return quiet >= L.cover ? { ok: true, reason: 'ok' } : { ok: false, reason: 'nicht-still' };
   }
 
   const match = (f) => f.midi != null && Math.abs(f.midi - target.midi) * 100 <= L.cents;
 
+  // Wie früh darf der Einsatz sein? Höchstens onsetMs – aber nie weiter zurück als bis zur Mitte der vorigen Note.
+  // Sonst findet die App bei schnellen Wechseln (G–A–G–A in Sechzehnteln) das vorletzte A als „Einsatz“ (Fehler bis 0.5.0).
+  const early = target.prevStart != null ? Math.min(L.onsetMs, (target.start - target.prevStart) / 2) : L.onsetMs;
+
   // Einsatz: erster Zeitpunkt im erlaubten Fenster, an dem der richtige Ton zweimal hintereinander klingt
-  const win = frames.filter((f) => f.t >= target.start - L.onsetMs && f.t <= target.start + L.onsetMs);
+  const win = frames.filter((f) => f.t >= target.start - early && f.t <= target.start + L.onsetMs);
   let onset = null;
   for (let i = 0; i + 1 < win.length; i++) if (match(win[i]) && match(win[i + 1])) { onset = win[i].t; break; }
 
   if (onset == null) {
     // Warum nicht? Später gekommen, falscher Ton oder gar nichts
-    const all = frames.filter((f) => f.t >= target.start - L.onsetMs && f.t <= target.end + L.onsetMs);
+    const all = frames.filter((f) => f.t >= target.start - early && f.t <= target.end + L.onsetMs);
     const firstRight = all.find((f, i) => match(f) && all[i + 1] && match(all[i + 1]));
     if (firstRight) return { ok: false, reason: firstRight.t > target.start ? 'zu-spaet' : 'zu-frueh' };
     const voiced = all.filter((f) => f.midi != null && f.t >= target.start && f.t <= target.end);
@@ -81,7 +90,7 @@ export function judgeNote(target, frames, level) {
 
   // Länge: ab dem Einsatz so lange, wie die Note dauert – reicht der richtige Ton lange genug?
   // Am Ende etwas Luft lassen: Vor der nächsten Note setzt man kurz ab (Zunge).
-  const from = Math.max(onset, target.start - L.onsetMs);
+  const from = Math.max(onset, target.start - early);
   const span = frames.filter((f) => f.t >= from && f.t <= from + dur * 0.85);
   if (span.length < 2) return { ok: true, reason: 'ok' };
   const cover = span.filter(match).length / span.length;
@@ -95,6 +104,30 @@ export function judgeNote(target, frames, level) {
     if (Math.abs(dev) * 100 > L.cents) return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
   }
   return { ok: false, reason: 'zu-kurz' };
+}
+
+// Einsätze finden (zum Einmessen): ein Ton beginnt, wenn ein erkannter Ton deutlich lauter ist als kurz davor
+// (Lautstärkesprung) oder nach einer kurzen Stille kommt. Der Sprung funktioniert auch bei Hall im Zimmer,
+// wo es zwischen zwei Tönen nie ganz still wird. Zeitpunkt = erster Messpunkt mit erkanntem Ton – genau der
+// Moment, den auch die Bewertung als Einsatz sieht. frames: [{ t, rms, midi }], gate: Mindestlautstärke.
+export function findOnsets(frames, gate, { rise = 2, lookMs = 250, gapMs = 60, holdMs = 400 } = {}) {
+  const onsets = [];
+  let lastVoiced = -Infinity;
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i];
+    const voiced = f.midi != null && f.rms >= gate;
+    if (!voiced) continue;
+    const recent = onsets.length && f.t - onsets[onsets.length - 1] < holdMs;
+    let quietest = Infinity;
+    for (let j = i - 1; j >= 0 && frames[j].t >= f.t - lookMs; j--) {
+      if (frames[j].t <= f.t - 40) quietest = Math.min(quietest, frames[j].rms);
+    }
+    const jump = quietest < Infinity && f.rms >= quietest * rise;
+    const afterGap = f.t - lastVoiced >= gapMs;
+    if (!recent && (jump || afterGap)) onsets.push(f.t);
+    lastVoiced = f.t;
+  }
+  return onsets;
 }
 
 function median(a) {

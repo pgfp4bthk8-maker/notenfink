@@ -69,7 +69,7 @@ Maskottchen: ein kleiner Fink, der Töne vorsingt und **nur zwischen den Übunge
 | `js/pitch.js` | `yin(buf, sampleRate)` → `{ hz, clarity }` (YIN, Schwelle 0,15, 100–1400 Hz), `rms()`, `midiFromHz(hz, a4)`, `hzFromMidi()`, `noteName(midi)` (Helmholtz: c', b = B, h = H) |
 | `js/listen.js` | `createListener({ sim, a4, transpose })`: Mikrofon ohne Echo-Unterdrückung/automatische Lautstärke → `AnalyserNode` (fftSize 2048), Messung je `requestAnimationFrame` → Frames `{ t, rms, hz, midi }` (midi = **notiert**, nach Transposition). Nie an die Lautsprecher angeschlossen. `onFrame(fn)`, `setA4()`, `setNoiseFloor()` (Schwelle = 3 × Raumgeräusch, 0,006–0,05), `close()` stoppt die Mikrofon-Spuren. `sim`: trompetenähnlicher Ton (Obertöne) nur in den Analyser, `play([{ at, dur, midi }])`, `cancel()` |
 | `js/judge.js` | `LEVELS` (locker 50 Cent / 220 ms / 50 %, normal 35 / 140 / 65 %, streng 25 / 90 / 80 %), `buildTargets(noteTimings, opts)` (Haltebögen zu einer Note zusammengefasst, Pausen mit `midi: null`), `judgeNote(target, frames, level)` → `{ ok, reason }`: Einsatz = erster Zeitpunkt im Fenster ± `onsetMs` mit zwei passenden Messpunkten; Länge = Anteil passender Messpunkte ab Einsatz über 85 % der Notenlänge (unter 300 ms Notenlänge weniger verlangt, mind. halb – das Messfenster verwischt); Pause = Anteil Stille in der Pausenmitte. `REASON_TEXT` |
-| `js/settings.js` | Geräte-Einstellungen in `localStorage` (Schlüssel `notenfink-geraet`: `listen`, `metro`, `level`, `a4`, `latencyMs`, `calibrated`), robust gelesen mit Standardwerten. `INSTRUMENTS` (Trompete in B: `transpose: -2`) |
+| `js/settings.js` | Geräte-Einstellungen in `localStorage` (Schlüssel `notenfink-geraet`: `listen`, `metro`, `latencyMs`, `calibrated`, `profileId`; `level`/`a4` nur noch Startwert fürs erste Profil), robust gelesen mit Standardwerten. `INSTRUMENTS` (Trompete in B: `transpose: -2`) |
 | `js/songs.js` | `SONGS` (id, title, group, qpm = Zieltempo in Vierteln/min, key, signs, range, source, check, abc), `GROUPS`, `songById()`, `meterBeats()` |
 | `js/finch.js` | `finchSvg(size, mood)` – der Fink als SVG (`'normal'`, `'happy'`) |
 | `sw.js` | Service Worker (aus SoulTape): Cache-first, stilles Update, `CACHE` = `notenfink-v<Version>`, Dateiliste `FILES` |
@@ -88,9 +88,15 @@ Maskottchen: ein kleiner Fink, der Töne vorsingt und **nur zwischen den Übunge
 1. **Ohne Mikrofon** – erledigt in 0.1.0: Weihnachtslieder, Vorzähler, Cursor, Tempo-Regler.
 2. **Zuhören** – erledigt in 0.2.0: Mikrofon, Tonerkennung, grün-rote Rückmeldung, Strenge, Kammerton, Einmessen, Mikrofon-Test. **Noch nicht mit echter Trompete am iPad geprüft** – Toleranzen und Lautstärke-Schwelle danach nachjustieren.
 3. **Vorspielen** – erledigt in 0.4.0 (Nutzer wählte es am 02.12.2026 als Nächstes).
-4. **Danach:** Aufnahme, Profile (IndexedDB; Kammerton und Strenge wandern dann von den Geräte-Einstellungen ins Profil) und Sterne, erzeugte Übungen.
+4. **Einzählen + visuelles Metronom** – erledigt in 0.3.0 (Wunsch des Nutzers).
+5. **Profile, Sterne, Übe-Serie, Wochenauswertung, Sicherung** – erledigt in 0.5.0 (IndexedDB; Kammerton und Strenge gehören jetzt zum Profil).
+6. **Jetzt (03.12.2026, vom Nutzer gewählt):** erst Test mit echter Trompete am iPad, dann nachjustieren. Danach offen: Aufnahme, Klavier-Akkorde, erzeugte Übungen.
 
-Einmessen (`viewSettings`): 8 stille Schläge à 750 ms, ab dem 3. spielt das Kind kurze Töne; Einsatz = Ton nach ≥ 60 ms Stille, Abstand zum Schlag im Fenster −150 … +450 ms, Median aus mind. 4 Treffern, begrenzt auf 0–400 ms. Die Verzögerung enthält damit Mikrofon, Messfenster und die Reaktion auf das Aufleuchten – genau das, was die Bewertung braucht.
+Einmessen (`viewSettings`, seit 0.6.0): Metronom-Ball (`startMetro` in `#cal-metro`) zählt 4 Schläge à 1200 ms ein, danach 6 kurze Töne genau mit dem Ball. Einsätze über `findOnsets()` (judge.js): erkannter Ton, der ≥ 2× lauter ist als das Leiseste der letzten 250 ms, oder nach ≥ 60 ms ohne Ton; 400 ms Sperre danach. Treffer im Fenster −250 … +500 ms um den Schlag, Median aus mind. 4, begrenzt auf 0–400 ms. **Warum so:** Erster Test am iPad (03.12.2026) ergab mit der alten Version (Aufleuchten, 750 ms) 240 ms und 5 von 6 – Reaktionszeit statt Mitspielen, und Hall im Zimmer verhinderte die Stille zwischen den Tönen. Simulation mit Hall jetzt: 6 von 6, 31 ms.
+
+Hall im Zimmer (Rückmeldung des Nutzers 03.12.2026): Pausen gelten als still, wenn ein Messpunkt keinen Ton hat **oder** leiser als ein Drittel des lautesten Tons in den 300 ms vor der Pause ist; YIN-Klarheit ab 0,7 (vorher 0,8). Simulation `?sim=hall` (Faltungshall ≈ 1,2 s, `listen.js`) zum Prüfen.
+
+Messdaten (seit 0.6.0): `onResult`-Ergebnis enthält `diag` (`type: 'messdaten'`, Lied, Stufe, Verzögerung, Schwelle, Tempo, `notes` [start, end, midi, ok, reason], `frames` [t, midi, rms]); Knopf „Messdaten speichern“ im Ergebnis-Fenster lädt `notenfink-messung-<lied>-<datum>.json` herunter (git-ignoriert). Damit Fehler nachrechnen: `judgeNote()` mit denselben Frames aufrufen (`prevStart` = Start der vorigen Note). So wurde der Fehler mit dem zu weiten Einsatz-Fenster gefunden: Das Fenster für zu frühe Einsätze reicht jetzt höchstens bis zur Mitte der vorigen Note zurück (`target.prevStart` aus `buildTargets`).
 
 ## Testen
 

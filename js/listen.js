@@ -43,7 +43,9 @@ export async function createListener(opts = {}) {
     let hz = null, midi = null;
     if (level >= gate) {
       const r = yin(buf, ctx.sampleRate);
-      if (r && r.clarity > 0.8) { hz = r.hz; midi = midiFromHz(hz, a4) - transpose; }
+      // Klarheit ab 0,7 (bis 0.5.0: 0,8): Bei Hall mischt sich der Nachklang des vorigen Tons dazu,
+      // der neue Ton ist dann etwas weniger „klar“, aber noch sicher erkennbar
+      if (r && r.clarity > 0.7) { hz = r.hz; midi = midiFromHz(hz, a4) - transpose; }
     }
     return { t: performance.now(), rms: level, hz, midi };
   }
@@ -86,6 +88,19 @@ function createSim(ctx, analyser, opts) {
   const gain = ctx.createGain();
   gain.gain.value = 0;
   osc.connect(gain).connect(analyser);
+  // ?sim=hall: zusätzlich künstlicher Raumhall (≈ 1,2 s Nachklang), wie in einem halligen Zimmer
+  if (opts.reverb) {
+    const len = Math.round(ctx.sampleRate * 1.6);
+    const ir = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = ir.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * Math.exp(-i / (ctx.sampleRate * 0.25));
+    const conv = ctx.createConvolver();
+    conv.normalize = true;
+    conv.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.8;
+    gain.connect(conv).connect(wet).connect(analyser);
+  }
   osc.start();
   const timers = [];
   const hz = (m) => a4 * Math.pow(2, (m + transpose - 69) / 12);
