@@ -1,0 +1,499 @@
+// Erzeugte Übungen mit Lernpfad (seit 0.8.0, am 03.12.2026 mit dem Nutzer festgelegt).
+//
+// - Der Lernpfad hat Stufen. Jede Stufe bringt genau EINE neue Sache (Ton, Rhythmus, Taktart oder Tonart)
+//   und erklärt sie kindgerecht mit einem kleinen Notenbeispiel.
+// - Vier Übungsarten je Stufe: Vom Blatt, Rhythmus, Tonleiter, Lange Töne & Bindungen. Sie üben vor allem
+//   das Neue der Stufe und wiederholen dabei alles, was vorher kam.
+// - Die Noten werden aus Zufallszahlen erzeugt (gleicher Startwert = gleiche Noten). Alles selbst geschrieben,
+//   keine Noten aus Büchern (CLAUDE.md, Regel 1). Notiert für die B-Trompete, wie im Heft.
+//
+// Tonhöhen intern als Stufen-Index i: 0 = c', 1 = d', … 7 = c'', -1 = h, -3 = g. Die Tonart entscheidet,
+// ob daraus z. B. b oder fis wird (Vorzeichen in K:). Längen in Sechzehnteln (L:1/16): 4 = Viertel, 16 = Ganze.
+
+import { noteName } from './pitch.js';
+
+const LETTERS = 'CDEFGAB';
+const STEP = [0, 2, 4, 5, 7, 9, 11];
+const mod7 = (i) => ((i % 7) + 7) % 7;
+const oct = (i) => Math.floor(i / 7);
+
+// Tonarten: acc = Vorzeichen je Buchstabe (Index in LETTERS), tonic = Grundton-Buchstabe
+export const KEYS = {
+  C: { name: 'C-Dur', abc: 'C', acc: {}, signs: 'keine', tonic: 0 },
+  F: { name: 'F-Dur', abc: 'F', acc: { 6: -1 }, signs: '1 ♭ (b)', tonic: 3 },
+  G: { name: 'G-Dur', abc: 'G', acc: { 3: 1 }, signs: '1 ♯ (fis)', tonic: 4 },
+  Bb: { name: 'B-Dur', abc: 'Bb', acc: { 6: -1, 2: -1 }, signs: '2 ♭ (b, es)', tonic: 6 },
+  D: { name: 'D-Dur', abc: 'D', acc: { 3: 1, 0: 1 }, signs: '2 ♯ (fis, cis)', tonic: 1 },
+};
+
+const midiOf = (i, key) => 60 + 12 * oct(i) + STEP[mod7(i)] + (KEYS[key].acc[mod7(i)] || 0);
+
+// ABC-Name eines Stufen-Index (ohne Vorzeichen – die stehen in K:): 0 → C, 7 → c, 14 → c', -3 → G,
+function abcName(i) {
+  const o = oct(i), L = LETTERS[mod7(i)];
+  if (o === 0) return L;
+  if (o > 0) return L.toLowerCase() + "'".repeat(o - 1);
+  return L + ','.repeat(-o);
+}
+
+// ABC-Name eines MIDI-Tons mit eigenem Vorzeichen (für K:C), z. B. 70 → _B, 66 → ^F
+const PC_ABC = [['C', ''], ['C', '^'], ['D', ''], ['E', '_'], ['E', ''], ['F', ''], ['F', '^'], ['G', ''], ['A', '_'], ['A', ''], ['B', '_'], ['B', '']];
+function abcMidi(m) {
+  const [L, acc] = PC_ABC[((m % 12) + 12) % 12];
+  const o = Math.floor(m / 12) - 5;
+  const name = o === 0 ? L : o > 0 ? L.toLowerCase() + "'".repeat(o - 1) : L + ','.repeat(-o);
+  return acc + name;
+}
+
+// Griffe der B-Trompete (notierte Töne, Standardgriff). 0 = offen.
+export const GRIFF = {
+  54: '1-2-3', 55: '1-3', 56: '2-3', 57: '1-2', 58: '1', 59: '2', 60: '0', 61: '1-2-3', 62: '1-3', 63: '2-3',
+  64: '1-2', 65: '1', 66: '2', 67: '0', 68: '2-3', 69: '1-2', 70: '1', 71: '2', 72: '0', 73: '1-2', 74: '1',
+  75: '2', 76: '0',
+};
+// Naturtöne je Griff (für Lippenbindungen: gleicher Griff, nur Lippen und Luft ändern sich)
+const HARMONICS = {
+  '0': [60, 67, 72, 76], '2': [59, 66, 71, 75], '1': [58, 65, 70, 74], '1-2': [57, 64, 69, 73],
+  '2-3': [56, 63, 68], '1-3': [55, 62, 67, 71], '1-2-3': [54, 61, 66, 70],
+};
+
+// Rhythmus-Bausteine. d = Längen (negativ = Pause), b = Schläge, st = ab welcher Stufe, k = 's' (4/4, 3/4) oder 'c' (6/8)
+// w = Grundgewicht beim Auswürfeln
+const CELLS = [
+  { id: 'q', d: [4], b: 1, st: 1, k: 's', w: 3 },
+  { id: 'h', d: [8], b: 2, st: 1, k: 's', w: 1.5 },
+  { id: 'w', d: [16], b: 4, st: 1, k: 's', w: 0.4 },
+  { id: 'qr', d: [-4], b: 1, st: 2, k: 's', w: 0.7 },
+  { id: 'hr', d: [-8], b: 2, st: 2, k: 's', w: 0.35 },
+  { id: 'ee', d: [2, 2], b: 1, st: 4, k: 's', w: 2.5 },
+  { id: 'dh', d: [12], b: 3, st: 5, k: 's', w: 1 },
+  { id: 'dqe', d: [6, 2], b: 2, st: 8, k: 's', w: 1.5 },
+  { id: 'ssss', d: [1, 1, 1, 1], b: 1, st: 11, k: 's', w: 1 },
+  { id: 'ess', d: [2, 1, 1], b: 1, st: 11, k: 's', w: 1 },
+  { id: 'sse', d: [1, 1, 2], b: 1, st: 11, k: 's', w: 1 },
+  { id: 'cdq', d: [6], b: 1, st: 13, k: 'c', w: 2 },
+  { id: 'cqe', d: [4, 2], b: 1, st: 13, k: 'c', w: 2.5 },
+  { id: 'ceee', d: [2, 2, 2], b: 1, st: 13, k: 'c', w: 2 },
+  { id: 'cdqr', d: [-6], b: 1, st: 13, k: 'c', w: 0.6 },
+  { id: 'cdh', d: [12], b: 2, st: 13, k: 'c', w: 0.6 },
+];
+const FINAL = { '4/4': [16], '3/4': [12], '6/8': [12] };
+
+// Der Lernpfad. range = Tonumfang als Stufen-Index (nur angeben, wenn er sich ändert), keys/meters = neu ab hier.
+// explain = Erklärung für das Kind, example = kleines Notenbeispiel (ABC-Körper, L:1/16).
+export const STAGES = [
+  { title: 'Ganze, Halbe und Viertel', range: [0, 4], keys: ['C'], meters: ['4/4'],
+    explain: ['Eine Viertelnote dauert einen Schlag – so lange, wie der Ball von einer Zahl zur nächsten springt.',
+      'Eine Halbe (hohler Kopf mit Hals) dauert zwei Schläge, eine Ganze (hohler Kopf ohne Hals) vier.',
+      'Die Töne: c\' d\' e\' f\' g\'. Griffe: c\' 0 · d\' 1-3 · e\' 1-2 · f\' 1 · g\' 0.'],
+    example: { m: '4/4', k: 'C', abc: 'C16 | E8 G8 | C4 D4 E4 F4 | G16 |]' } },
+  { title: 'Pausen',
+    explain: ['Pausen sind Noten zum Stillsein. Die Viertelpause (die Zickzack-Linie) dauert einen Schlag.',
+      'Die halbe Pause sitzt wie ein kleiner Hut auf der mittleren Linie und dauert zwei Schläge.',
+      'In der Pause schnell einatmen – und im Kopf weiterzählen!'],
+    example: { m: '4/4', k: 'C', abc: 'C4 z4 E4 z4 | G8 z8 | E4 z4 C8 |]' } },
+  { title: 'Tiefe Töne: h, a und g', range: [-3, 4],
+    explain: ['Unter dem c\' geht es weiter nach unten: h, a und g.',
+      'Griffe: h 2 · a 1-2 · g 1-3.',
+      'Für tiefe Töne: Lippen locker lassen, Mund etwas weiter öffnen und warme Luft blasen.'],
+    example: { m: '4/4', k: 'C', abc: 'C4 B,4 A,4 G,4 | A,4 B,4 C8 |]' } },
+  { title: 'Achtelnoten',
+    explain: ['Eine Achtelnote dauert einen halben Schlag. Zwei Achtel sind mit einem Balken verbunden und passen zusammen in einen Schlag.',
+      'Zählen: „1 und 2 und 3 und 4 und“ – die erste Achtel auf der Zahl, die zweite auf dem „und“.'],
+    example: { m: '4/4', k: 'C', abc: 'C2D2 E2F2 G4 G4 | E2E2 D2D2 C8 |]' } },
+  { title: '3/4-Takt', meters: ['3/4'],
+    explain: ['Im 3/4-Takt hat jeder Takt nur drei Schläge – wie beim Walzer: EINS zwei drei.',
+      'Die punktierte Halbe (Halbe mit Punkt) dauert drei Schläge, also einen ganzen 3/4-Takt.'],
+    example: { m: '3/4', k: 'C', abc: 'C4 E4 G4 | G12 | E4 D4 C4 | C12 |]' } },
+  { title: 'Hohe Töne: a\' und h\'', range: [-3, 6],
+    explain: ['Über dem g\' kommen a\' (Griff 1-2) und h\' (Griff 2, auf der mittleren Linie).',
+      'Für hohe Töne: Luft schneller blasen und die Mundwinkel fest halten – nicht stärker aufs Mundstück drücken!'],
+    example: { m: '4/4', k: 'C', abc: 'G4 A4 B4 A4 | G4 A4 B8 | G16 |]' } },
+  { title: 'Das b: F-Dur', keys: ['F'],
+    explain: ['Steht am Anfang jeder Zeile ein ♭ auf der mittleren Linie, wird jedes h zum b – einen Halbton tiefer.',
+      'Das b\' greift man mit 1, das tiefe b auch mit 1. Diese Tonart heißt F-Dur.',
+      'Das Vorzeichen gilt für das ganze Stück, auch wenn es nicht bei jeder Note steht.'],
+    example: { m: '4/4', k: 'F', abc: 'F4 G4 A4 B4 | A4 G4 F8 |]' } },
+  { title: 'Punktierte Viertel',
+    explain: ['Ein Punkt hinter einer Note macht sie um die Hälfte länger.',
+      'Eine punktierte Viertel dauert anderthalb Schläge. Danach kommt meist eine Achtel – zusammen zwei Schläge.',
+      'Zählen: „1 (und) 2 und“ – lang … kurz.'],
+    example: { m: '4/4', k: 'C', abc: 'C6D2 E4 C4 | E6F2 G8 |]' } },
+  { title: 'Das Kreuz: G-Dur', keys: ['G'],
+    explain: ['Steht am Anfang ein ♯ auf der obersten Linie, wird jedes f zum fis – einen Halbton höher.',
+      'Das fis\' greift man mit 2. Diese Tonart heißt G-Dur.'],
+    example: { m: '4/4', k: 'G', abc: 'D4 E4 F4 G4 | F4 E4 D8 | G16 |]' } },
+  { title: 'Das hohe c\'\'', range: [-3, 7],
+    explain: ['Das c\'\' liegt im dritten Zwischenraum, eine Oktave über dem c\'.',
+      'Griff 0 (offen) – wie c\' und g\'. Nur Luft und Lippen entscheiden, welcher Ton kommt.'],
+    example: { m: '4/4', k: 'C', abc: 'G4 A4 B4 c4 | c16 |]' } },
+  { title: 'Sechzehntel',
+    explain: ['Eine Sechzehntel dauert einen Viertel-Schlag. Vier Sechzehntel mit zwei Balken passen in einen Schlag.',
+      'Zählen: „1 e und e“. Auch gemischt: eine Achtel und zwei Sechzehntel („1 und e“).',
+      'Locker bleiben und die Zunge leicht stoßen: „ta ta ta ta“.'],
+    example: { m: '4/4', k: 'C', abc: 'C4 CDEF G4 G4 | E2DC D4 C8 |]' } },
+  { title: 'Das d\'\'', range: [-3, 8],
+    explain: ['Das d\'\' sitzt auf der vierten Linie. Griff 1.',
+      'Je höher, desto wichtiger: viel Luft, schnelle Luft, Mundwinkel fest.'],
+    example: { m: '4/4', k: 'C', abc: 'B4 c4 d4 c4 | B16 |]' } },
+  { title: '6/8-Takt', meters: ['6/8'],
+    explain: ['Im 6/8-Takt hat ein Takt sechs Achtel. Man fühlt aber zwei große Schläge: EINS zwei drei VIER fünf sechs.',
+      'Der Ball springt hier zweimal pro Takt – jeder Sprung ist eine punktierte Viertel.'],
+    example: { m: '6/8', k: 'C', abc: 'C4D2 E4F2 | G6 G6 | E4D2 C4D2 | C12 |]' } },
+  { title: 'Zwei b: B-Dur', keys: ['Bb'],
+    explain: ['Zwei ♭ am Anfang: Jedes h wird zum b, jedes e wird zum es.',
+      'Das es\' greift man mit 2-3. Diese Tonart heißt B-Dur.'],
+    example: { m: '4/4', k: 'Bb', abc: 'B,4 C4 D4 E4 | F4 E4 D4 C4 | B,16 |]' } },
+  { title: 'Zwei Kreuze: D-Dur', keys: ['D'],
+    explain: ['Zwei ♯ am Anfang: Jedes f wird zum fis, jedes c wird zum cis.',
+      'Griffe: cis\' 1-2-3 · cis\'\' 1-2. Diese Tonart heißt D-Dur.'],
+    example: { m: '4/4', k: 'D', abc: 'D4 E4 F4 G4 | A4 B4 c4 d4 | d16 |]' } },
+  { title: 'Das e\'\'', range: [-3, 9],
+    explain: ['Das e\'\' liegt im vierten Zwischenraum, ganz oben im Notensystem. Griff 0 (offen).',
+      'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen ausschütteln.'],
+    example: { m: '4/4', k: 'C', abc: 'c4 d4 e4 d4 | c16 |]' } },
+];
+export const MAX_STAGE = STAGES.length;
+
+// Übungsarten. qpm = Zieltempo in Vierteln pro Minute
+export const TYPES = [
+  { id: 'blatt', title: 'Vom Blatt', icon: '👀', text: 'Jedes Mal neue Noten – lesen und spielen.',
+    tip: 'Erst anschauen: Welche Tonart, welcher Takt, wo sind schwierige Stellen? Dann ▶ Los.' },
+  { id: 'rhythmus', title: 'Rhythmus', icon: '🥁', text: 'Ein Ton – der Rhythmus ist die Aufgabe.',
+    tip: 'Alles auf dem g\' (Griff 0). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.' },
+  { id: 'tonleiter', title: 'Tonleiter', icon: '🪜', text: 'Auf und ab, danach der Dreiklang.',
+    tip: 'Gleichmäßig spielen, jeder Ton gleich lang. Auf die Vorzeichen am Anfang achten!' },
+  { id: 'ton', title: 'Lange Töne & Bindungen', icon: '🌬️', text: 'Zum Aufwärmen: Ton halten, Lippen bewegen.',
+    tip: 'Über den Noten steht der Griff. Lange Töne ruhig und gerade halten. Bei den Bindungen (Bogen) nicht neu stoßen – nur Lippen und Luft wechseln den Ton.' },
+];
+export const typeById = (id) => TYPES.find((t) => t.id === id);
+
+// Was in Stufe n bekannt ist und was neu ist
+export function stageConfig(n) {
+  n = Math.max(1, Math.min(MAX_STAGE, n));
+  let range = [0, 4], prevRange = [0, 4];
+  const keys = [], meters = [];
+  for (let s = 1; s <= n; s++) {
+    const st = STAGES[s - 1];
+    if (st.range) { if (s === n) prevRange = range; range = st.range; }
+    if (st.keys) keys.push(...st.keys);
+    if (st.meters) meters.push(...st.meters);
+  }
+  const st = STAGES[n - 1];
+  const newPitches = [];
+  if (n > 1 && st.range) for (let i = range[0]; i <= range[1]; i++) if (i < prevRange[0] || i > prevRange[1]) newPitches.push(i);
+  return {
+    n, range, keys, meters,
+    cells: CELLS.filter((c) => c.st <= n),
+    focus: {
+      cells: n > 1 ? CELLS.filter((c) => c.st === n).map((c) => c.id) : [],
+      pitches: newPitches,
+      key: n > 1 && st.keys ? st.keys[0] : null,
+      meter: n > 1 && st.meters ? st.meters[0] : null,
+    },
+  };
+}
+
+// ---------- Zufall mit Startwert ----------
+function rngFrom(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+function pickWeighted(rng, items, weight) {
+  const ws = items.map(weight);
+  let r = rng() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < items.length; i++) { r -= ws[i]; if (r <= 0) return items[i]; }
+  return items[items.length - 1];
+}
+
+// ---------- Rhythmus ----------
+const beatsPerBar = (meter) => (meter === '4/4' ? 4 : meter === '3/4' ? 3 : 2);
+function fits(c, pos, meter) {
+  if (c.b === 1) return true;
+  if (meter === '4/4') return c.b === 2 ? pos % 2 === 0 : c.b === 4 ? pos === 0 : false;
+  if (meter === '3/4') return c.b === 2 ? pos <= 1 : c.b === 3 ? pos === 0 : false;
+  return c.b === 2 && pos === 0;   // 6/8
+}
+
+// Takte aus Bausteinen würfeln. Ergebnis: Liste von Takten, jeder Takt = Liste von Bausteinen
+function rhythmBars(rng, cfg, meter, count) {
+  const kind = meter === '6/8' ? 'c' : 's';
+  const known = cfg.cells.filter((c) => c.k === kind);
+  const bpb = beatsPerBar(meter);
+  const bars = [];
+  for (let b = 0; b < count; b++) {
+    const bar = [];
+    let pos = 0;
+    while (pos < bpb) {
+      const cand = known.filter((c) => c.b <= bpb - pos && fits(c, pos, meter) && !(b === 0 && pos === 0 && c.d[0] < 0));
+      const c = pickWeighted(rng, cand, (x) => x.w * (cfg.focus.cells.includes(x.id) ? 3 : 1));
+      bar.push(c);
+      pos += c.b;
+    }
+    bars.push(bar);
+  }
+  return bars;
+}
+
+// Bausteine → Ereignisse { len, rest }
+function cellEvents(bars) {
+  const ev = [];
+  bars.forEach((bar) => bar.forEach((c) => c.d.forEach((d) => ev.push({ len: Math.abs(d), rest: d < 0, cell: c.id }))));
+  return ev;
+}
+
+// ---------- Melodie ----------
+function tonicsIn(range, key) {
+  const t = KEYS[key].tonic, out = [];
+  for (let i = range[0]; i <= range[1]; i++) if (mod7(i) === t) out.push(i);
+  return out;
+}
+const nearest = (list, x) => list.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+
+function melodyFor(rng, cfg, key, count) {
+  const [lo, hi] = cfg.range;
+  const altered = Object.keys(KEYS[key].acc).map(Number);
+  const focusKey = cfg.focus.key === key;
+  const isFocus = (i) => cfg.focus.pitches.includes(i) || (focusKey && altered.includes(mod7(i)));
+  const tonics = tonicsIn(cfg.range, key);
+  const steps = [[0, 1], [1, 5], [-1, 5], [2, 2.5], [-2, 2.5], [3, 1], [-3, 1]];
+  if (cfg.n >= 3) steps.push([4, 0.6], [-4, 0.6]);
+  let i = nearest(tonics, (lo + hi) / 2);
+  const out = [i];
+  for (let k = 1; k < count; k++) {
+    const cand = steps.map(([s, w]) => [i + s, w]).filter(([j]) => j >= lo && j <= hi);
+    i = pickWeighted(rng, cand, ([j, w]) => w * (isFocus(j) ? 3 : 1))[0];
+    out.push(i);
+  }
+  // Schluss: Grundton, davor ein Nachbarton (klingt nach „fertig“)
+  if (count >= 2) {
+    const last = nearest(tonics, out[count - 2]);
+    out[count - 1] = last;
+    if (count >= 3) {
+      const opts = [last + 1, last - 1].filter((j) => j >= lo && j <= hi);
+      if (opts.length) out[count - 2] = nearest(opts, out[count - 3]);
+    }
+  }
+  return { pitches: out, isFocus };
+}
+
+// ---------- ABC schreiben ----------
+const PIECES = [16, 12, 8, 6, 4, 3, 2, 1];
+function writeAbc(events, meter, key) {
+  const bar = meter === '4/4' ? 16 : 12;
+  const beat = meter === '6/8' ? 6 : 4;
+  let pos = 0, body = '', bars = 0, prev = null;
+  for (const ev of events) {
+    let left = ev.len, first = true;
+    while (left > 0) {
+      const room = bar - (pos % bar);
+      const len = PIECES.find((p) => p <= Math.min(left, room));
+      const more = left - len > 0;
+      const short = !ev.rest && len < 4;
+      const sameBeat = prev && prev.short && short && Math.floor(prev.pos / beat) === Math.floor(pos / beat);
+      if (body && !/\s$/.test(body) && !sameBeat) body += ' ';
+      let txt = '';
+      if (ev.rest) txt = 'z' + (len === 1 ? '' : len);
+      else {
+        if (first && ev.slurStart) txt += '(';
+        if (first && ev.ann) txt += `"^${ev.ann}"`;
+        txt += (ev.abc || abcName(ev.i)) + (len === 1 ? '' : len);
+        if (more) txt += '-';
+        if (!more && ev.slurEnd) txt += ')';
+      }
+      body += txt;
+      prev = { short, pos };
+      left -= len; pos += len; first = false;
+      if (pos % bar === 0) { bars++; body += bars % 4 === 0 ? ' |\n' : ' | '; prev = null; }
+    }
+  }
+  body = body.replace(/[\s|]+$/, '') + ' |]';
+  return `X:1\nM:${meter}\nL:1/16\nK:${KEYS[key].abc}\n${body}`;
+}
+
+// Bis zum Taktende mit einer Pause auffüllen (damit der Schlusston auf der Eins beginnt)
+function padToBar(events, meter) {
+  const bar = meter === '4/4' ? 16 : 12;
+  const used = events.reduce((s, e) => s + e.len, 0) % bar;
+  if (used) events.push({ len: bar - used, rest: true });
+}
+
+// ---------- Die vier Übungsarten ----------
+function chooseMeter(rng, cfg) {
+  if (cfg.focus.meter && rng() < 0.75) return cfg.focus.meter;
+  return pickWeighted(rng, cfg.meters, (m) => (m === '4/4' ? 2 : 1));
+}
+function chooseKey(rng, cfg) {
+  if (cfg.focus.key && rng() < 0.75) return cfg.focus.key;
+  return pick(rng, cfg.keys);
+}
+const countIf = (arr, fn) => arr.reduce((s, x) => s + (fn(x) ? 1 : 0), 0);
+
+function genBlatt(rng, cfg) {
+  let best = null;
+  for (let tries = 0; tries < 60; tries++) {
+    const meter = chooseMeter(rng, cfg);
+    const key = chooseKey(rng, cfg);
+    const ev = cellEvents(rhythmBars(rng, cfg, meter, 7));
+    ev.push({ len: FINAL[meter][0], rest: false, cell: 'final' });
+    const notes = ev.filter((e) => !e.rest);
+    const mel = melodyFor(rng, cfg, key, notes.length);
+    notes.forEach((e, k) => { e.i = mel.pitches[k]; });
+    const okCells = !cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 3;
+    const needPitch = cfg.focus.pitches.length > 0 || cfg.focus.key === key;
+    const okPitch = !needPitch || countIf(notes, (e) => mel.isFocus(e.i)) >= 2;
+    best = { events: ev, meter, key };
+    if (okCells && okPitch) break;
+  }
+  return best;
+}
+
+function genRhythmus(rng, cfg) {
+  let best = null;
+  for (let tries = 0; tries < 60; tries++) {
+    const meter = chooseMeter(rng, cfg);
+    const ev = cellEvents(rhythmBars(rng, cfg, meter, 7));
+    ev.push({ len: FINAL[meter][0], rest: false, cell: 'final' });
+    ev.forEach((e) => { if (!e.rest) e.i = 4; });   // alles auf g' (Griff 0)
+    best = { events: ev, meter, key: 'C' };
+    if (!cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 4) break;
+  }
+  return best;
+}
+
+function genTonleiter(rng, cfg) {
+  const key = cfg.focus.key || pick(rng, cfg.keys);
+  const [lo, hi] = cfg.range;
+  const tonics = tonicsIn(cfg.range, key);
+  // Eine ganze Oktave, wenn sie in den Tonumfang passt – sonst vom Grundton hinauf bis zum höchsten Ton,
+  // hinunter bis zum tiefsten und zurück zum Grundton.
+  const full = tonics.find((t) => t + 7 <= hi);
+  const path = [];
+  let t;
+  if (full !== undefined) {
+    t = full;
+    for (let i = t; i <= t + 7; i++) path.push(i);
+    for (let i = t + 6; i >= t; i--) path.push(i);
+  } else {
+    t = tonics[0];
+    for (let i = t; i <= hi; i++) path.push(i);
+    for (let i = hi - 1; i >= lo; i--) path.push(i);
+    for (let i = lo + 1; i <= t; i++) path.push(i);
+  }
+  const u = cfg.n >= 4 && rng() < 0.5 ? 2 : 4;   // Viertel oder (ab Stufe 4) Achtel
+  const ev = path.slice(0, -1).map((i) => ({ len: u, i }));
+  // Dreiklang (ab Stufe 3): alle Dreiklangstöne im Tonumfang hinauf, hinunter und zurück zum Grundton
+  if (cfg.n >= 3) {
+    padToBar(ev, '4/4');
+    const tonic = KEYS[key].tonic, chord = [];
+    for (let i = lo; i <= hi; i++) if ([0, 2, 4].includes(mod7(i - tonic))) chord.push(i);
+    const ti = chord.indexOf(t);
+    const arp = [...chord, ...chord.slice(0, -1).reverse(), ...chord.slice(1, ti + 1)];
+    arp.slice(0, -1).forEach((i) => ev.push({ len: 4, i }));
+  }
+  padToBar(ev, '4/4');
+  ev.push({ len: 16, i: t });
+  return { events: ev, meter: '4/4', key };
+}
+
+function knownMidis(cfg) {
+  const set = new Set();
+  cfg.keys.forEach((k) => { for (let i = cfg.range[0]; i <= cfg.range[1]; i++) set.add(midiOf(i, k)); });
+  return set;
+}
+
+function genTon(rng, cfg) {
+  const known = knownMidis(cfg);
+  // Neue Töne der Stufe (als MIDI) – die werden bevorzugt geübt
+  const focus = new Set(cfg.focus.pitches.map((i) => midiOf(i, 'C')));
+  if (cfg.focus.key) {
+    const acc = KEYS[cfg.focus.key].acc;
+    for (let i = cfg.range[0]; i <= cfg.range[1]; i++) if (acc[mod7(i)]) focus.add(midiOf(i, cfg.focus.key));
+  }
+  const std = [...known].filter((m) => GRIFF[m]);
+  // Lange Töne: c', dann die neuen Töne, dann zufällige bekannte – 4 verschiedene
+  const tones = [60];
+  [...focus].forEach((m) => { if (tones.length < 4 && known.has(m) && !tones.includes(m)) tones.push(m); });
+  while (tones.length < 4) {
+    const m = pick(rng, std);
+    if (!tones.includes(m)) tones.push(m);
+  }
+  const ev = [];
+  tones.forEach((m) => { ev.push({ len: 12, abc: abcMidi(m), midi: m, ann: GRIFF[m] }, { len: 4, rest: true }); });
+  // Lippenbindungen: zwei Nachbar-Naturtöne mit demselben Griff, beide bekannt
+  const pairs = [];
+  Object.entries(HARMONICS).forEach(([g, list]) => {
+    for (let k = 0; k + 1 < list.length; k++) {
+      const a = list[k], b = list[k + 1];
+      if (known.has(a) && known.has(b) && GRIFF[a] === g && GRIFF[b] === g) pairs.push([a, b, g]);
+    }
+  });
+  pairs.sort((p, q) => (focus.has(q[0]) || focus.has(q[1]) ? 1 : 0) - (focus.has(p[0]) || focus.has(p[1]) ? 1 : 0) || rng() - 0.5);
+  const chosen = pairs.slice(0, 2);
+  chosen.forEach(([a, b, g], k) => {
+    const A = abcMidi(a), B = abcMidi(b);
+    ev.push({ len: 8, abc: A, midi: a, ann: g, slurStart: true }, { len: 8, abc: B, midi: b, slurEnd: true });
+    ev.push({ len: 8, abc: B, midi: b, slurStart: true }, { len: 8, abc: A, midi: a, slurEnd: true });
+    ev.push({ len: 8, abc: A, midi: a, slurStart: true }, { len: 8, abc: B, midi: b, slurEnd: true });
+    ev.push({ len: k === chosen.length - 1 ? 16 : 12, abc: A, midi: a });
+    if (k < chosen.length - 1) ev.push({ len: 4, rest: true });
+  });
+  return { events: ev, meter: '4/4', key: 'C' };
+}
+
+const GEN = { blatt: genBlatt, rhythmus: genRhythmus, tonleiter: genTonleiter, ton: genTon };
+const QPM = { blatt: 84, rhythmus: 88, tonleiter: 92, ton: 72 };
+
+// ---------- Übung als „Lied“ für die Üben-Ansicht ----------
+export const exerciseId = (stage, type) => `ue-${stage}-${type}`;
+export function parseExerciseId(id) {
+  const m = /^ue-(\d+)-([a-z]+)$/.exec(id || '');
+  if (!m) return null;
+  const stage = Number(m[1]), type = typeById(m[2]);
+  return stage >= 1 && stage <= MAX_STAGE && type ? { stage, type } : null;
+}
+export function exerciseTitle(id) {
+  const p = parseExerciseId(id);
+  return p ? `${p.type.title} · Stufe ${p.stage}` : null;
+}
+
+// Erzeugt die Übung. Gleicher seed = gleiche Noten.
+export function makeExercise(id, seed) {
+  const p = parseExerciseId(id);
+  if (!p) return null;
+  const cfg = stageConfig(p.stage);
+  const rng = rngFrom(seed * 7919 + p.stage * 131 + p.type.id.length);
+  const g = GEN[p.type.id](rng, cfg);
+  let qpm = QPM[p.type.id];
+  if (p.type.id !== 'ton' && g.events.some((e) => e.len === 1)) qpm = 72;   // mit Sechzehnteln etwas ruhiger
+  if (p.type.id === 'tonleiter' && g.events.some((e) => e.len === 2)) qpm = 76;
+  const abc = writeAbc(g.events, g.meter, g.key);
+  const midis = g.events.filter((e) => !e.rest).map((e) => (e.midi !== undefined ? e.midi : midiOf(e.i, g.key)));
+  const lo = Math.min(...midis), hi = Math.max(...midis);
+  return {
+    id, title: exerciseTitle(id), group: 'uebung', qpm,
+    key: KEYS[g.key].name, signs: g.key === 'C' && p.type.id === 'ton' ? 'nach Bedarf' : KEYS[g.key].signs,
+    range: `${noteName(lo)} – ${noteName(hi)}`,
+    source: p.type.id === 'blatt' || p.type.id === 'rhythmus'
+      ? 'Übung von Notenfink – mit „🎲 Neue Noten“ jedes Mal anders'
+      : 'Übung von Notenfink',
+    check: false, abc,
+    exercise: { stage: p.stage, type: p.type.id, tip: p.type.tip },
+  };
+}
+
+// Beispiel einer Stufe als „Lied“ (nur zum Anhören auf der Erklär-Seite)
+export function stageExample(n) {
+  const ex = STAGES[n - 1].example;
+  return {
+    id: `beispiel-${n}`, title: STAGES[n - 1].title, group: 'beispiel', qpm: 80,
+    abc: `X:1\nM:${ex.m}\nL:1/16\nK:${KEYS[ex.k].abc}\n${ex.abc}`,
+  };
+}

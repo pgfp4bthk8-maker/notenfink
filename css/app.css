@@ -217,3 +217,26 @@ button.btn { cursor: pointer; }
   .bar-title { font-size: 21px; }
   .play { min-width: 140px; font-size: 22px; }
 }
+
+/* ---------- Übungen und Lernpfad (seit 0.8.0) ---------- */
+.stage-link { margin: -6px 0 12px; }
+.stage-link a { color: var(--blue); font-weight: 700; text-decoration: none; }
+.card.new-stage { background: #fff3d6; border-color: var(--orange); }
+.ex-tip { background: #eef3fd; border-left: 5px solid var(--blue); padding: 10px 14px; border-radius: 10px; margin: 0 0 10px; font-size: 16px; }
+.explain-head { display: flex; align-items: center; gap: 10px; }
+.explain p { font-size: 19px; }
+.sheet.example { margin: 8px 0; }
+.stage-progress, .stage-done { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 18px; margin: 0 0 14px; }
+.stage-done { color: var(--green); font-weight: 700; }
+.stage-progress .pdot { color: #e3d6bb; font-size: 20px; margin-left: 2px; }
+.stage-progress .pdot.on { color: var(--orange); }
+.stage.settings .cards { margin-bottom: 14px; }
+.stage-list { margin: 4px 0; padding-left: 22px; line-height: 1.9; }
+.stage-list a { color: var(--blue); text-decoration: none; font-weight: 700; }
+.stage-list .here a { color: var(--orange-dark); }
+.stage-list .locked { color: var(--muted); list-style: none; margin-left: -22px; }
+.unlock { font-size: 19px; margin: 0 0 16px; }
+.unlock[hidden] { display: none; }
+.unlock a { color: var(--blue); font-weight: 700; }
+.panel h3 { font-size: 18px; margin: 16px 0 4px; }
+.panel select { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 14px; border: 3px solid #eadbb9; background: #fff; max-width: 100%; }

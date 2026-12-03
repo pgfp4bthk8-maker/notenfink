@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.8.0 – 03.12.2026
+- **Übungen mit Lernpfad.** Auf der Startseite stehen jetzt über den Liedern die **Übungen** der aktuellen Stufe. Die App erzeugt sie selbst – es gibt also immer neuen Übestoff.
+  - **16 Stufen**, jede bringt genau eine neue Sache: neue Töne (tiefes g bis e''), Pausen, Achtel, punktierte Noten, Sechzehntel, 3/4- und 6/8-Takt, Tonarten mit ♭ und ♯ (F-, G-, B- und D-Dur).
+  - Zu jeder Stufe gibt es eine **Erklärung** mit kleinem Notenbeispiel zum Anhören („📖 Was ist neu?“).
+  - **Vier Übungsarten:** *Vom Blatt* (jedes Mal neue kurze Melodie), *Rhythmus* (alles auf einem Ton), *Tonleiter* mit Dreiklang, *Lange Töne & Bindungen* zum Aufwärmen (mit Griffen über den Noten).
+  - Mit **„🎲 Neue Noten“** gibt es sofort eine neue Übung derselben Art.
+  - **Nächste Stufe freischalten:** 3× „Vom Blatt“ mit mindestens 2 Sternen (Mikrofon hört zu). Dann zeigt der Fink „✨ Freigeschaltet“ – das Kind entscheidet selbst, wann es die neue Stufe ausprobiert. Frühere Stufen lassen sich jederzeit wiederholen.
+  - **Startwert für Eltern:** unter „👤 Wechseln“ → Profil ändern → Lernstufe. Alles darunter gilt als geschafft.
+
 ## 0.7.1 – 03.12.2026
 - **Klavier-Akkorde jetzt in der Tonart der Trompetennoten.** Vorher standen die Akkorde klingend da (einen Ganzton tiefer) und passten damit nicht zu den Noten, die man liest – das hat beim Mitlesen verwirrt.
   - Jetzt passen Akkorde und Noten zusammen: Stehen die Trompetennoten in C-Dur, steht auch der Akkord C da.

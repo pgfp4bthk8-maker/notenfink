@@ -7,7 +7,7 @@
 // - qpm = Zieltempo in Vierteln pro Minute. Der Tempo-Regler der App rechnet davon Prozent.
 // - check: Melodie wurde noch nicht von einem Menschen gegengehört.
 // - Akkorde ("C", "G7" …) für die Klavierbegleitung stehen in NOTIERTER Tonart, passend zu den Trompetennoten.
-//   Die App zeigt sie klingend fürs Klavier an (js/chords.js). Einfache Begleitakkorde von Claude Code,
+//   Die App zeigt sie ebenso notiert an, das Klavier transponiert selbst (seit 0.7.1). Einfache Begleitakkorde von Claude Code,
 //   keine Sätze aus Büchern (Stand 03.12.2026: noch nicht am Klavier geprüft).
 //
 // ABC kurz: C = c' (eingestrichenes c), c = c'', G, = g (eine Oktave tiefer), ^ = Kreuz, _ = b,

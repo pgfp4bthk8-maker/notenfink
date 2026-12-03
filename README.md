@@ -4,11 +4,13 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.7.1
+**Version:** 0.8.0
 
 ## Was die App kann
 
 - Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
+- **Übungen mit Lernpfad:** 16 Stufen mit Erklärungen; die App erzeugt Übungen selbst (vom Blatt, Rhythmus, Tonleiter, lange Töne und Bindungen) und schaltet die nächste Stufe frei
+- **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
 - **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl
 - Ein **Cursor** läuft im Takt über die Noten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos
@@ -21,7 +23,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert
 ## Als Nächstes geplant
 
 - Eigenes Spiel aufnehmen und anhören
-- Profile, Sterne und selbst erzeugte Übungen
+- Eigene Stücke eingeben (bleiben nur auf dem Gerät)
 
 ## Datenschutz
 
@@ -43,6 +45,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/app.js` | Oberfläche und Navigation |
 | `js/player.js` | Notenansicht mit Vorzähler, Cursor und Färben der Noten |
 | `js/metronome.js` | Einzählen und visuelles Metronom |
+| `js/exercises.js` | Lernpfad (Stufen mit Erklärungen) und erzeugte Übungen |
 | `js/chords.js` | Klavier-Akkorde: Schreibweise deutsch/englisch, ein-/ausblenden |
 | `js/store.js` | Profile, Sterne, Übe-Verlauf, Sicherung (IndexedDB) |
 | `js/pitch.js` | Tonhöhen-Erkennung (YIN-Verfahren) |

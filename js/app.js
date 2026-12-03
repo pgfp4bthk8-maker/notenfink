@@ -1,5 +1,6 @@
 // Notenfink – Oberfläche und Navigation.
-// Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben), #/einstellungen, #/profile (Wer übt?).
+// Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben – auch erzeugte Übungen ue-<stufe>-<art>),
+// #/stufe/<n> (Lernpfad: Erklärung und Übungen einer Stufe), #/einstellungen, #/profile (Wer übt?).
 // Ohne Profil zeigt die App zuerst die Begrüßung (Profil anlegen).
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
 
@@ -12,13 +13,15 @@ import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 import { chordsForDisplay } from './chords.js';
+import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
-  restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS,
+  restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
+  UNLOCK_RUNS,
 } from './store.js';
 
-export const APP_VERSION = '0.7.1';
+export const APP_VERSION = '0.8.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,6 +53,17 @@ async function updateProfile(patch) {
   if (!p) return;
   await mutate((d) => { const q = d.profiles.find((x) => x.id === p.id); if (q) Object.assign(q, patch); });
 }
+// Erzeugte Übungen: Startwert der Zufallsnoten je Übung, nur für diese Sitzung. „🎲 Neue Noten“ zählt ihn hoch.
+const seedOf = new Map();
+function songFor(id) {
+  const song = songById(id);
+  if (song) return song;
+  if (!parseExerciseId(id)) return null;
+  if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
+  return makeExercise(id, seedOf.get(id));
+}
+const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || id;
+
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
 
@@ -164,9 +178,108 @@ function viewHome() {
       <a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>
     </header>
     ${storageBanner()}
-    <main class="home">${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
+}
+
+// Übungen der aktuellen Stufe auf der Startseite. Ist eine höhere Stufe freigeschaltet, lädt ein Feld dazu ein –
+// das Kind entscheidet selbst, wann es sie ausprobiert.
+function exercisesHome(p, d) {
+  if (!p) return '';
+  const n = currentStage(p), u = unlockedStage(p);
+  const cards = TYPES.map((t) => {
+    const id = exerciseId(n, t.id);
+    return `<a class="card ex" href="#/lied/${esc(id)}">
+        <span class="card-title">${t.icon} ${esc(t.title)}</span>
+        <span class="card-meta">${esc(t.text)}</span>
+        ${starsHtml(songResult(d, p.id, id).stars || 0)}
+      </a>`;
+  }).join('');
+  const next = u > n ? `<a class="card new-stage" href="#/stufe/${u}">
+        <span class="card-title">✨ Freigeschaltet: Stufe ${u}</span>
+        <span class="card-meta">${esc(STAGES[u - 1].title)} – tippen zum Ausprobieren</span>
+      </a>` : '';
+  return `<section>
+      <h2>Übungen · Stufe ${n}: ${esc(STAGES[n - 1].title)}</h2>
+      <p class="stage-link"><a href="#/stufe/${n}">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
+      <div class="cards">${next}${cards}</div>
+    </section>`;
+}
+
+// ---------- Lernpfad: eine Stufe mit Erklärung, Beispiel und Übungen ----------
+async function viewStage(n) {
+  const p = currentProfile();
+  if (!p || !(n >= 1 && n <= MAX_STAGE)) { location.hash = '#/'; return; }
+  const u = unlockedStage(p);
+  // Eine freigeschaltete Stufe öffnen = an ihr üben (so wählt das Kind selbst)
+  if (n <= u && n !== currentStage(p)) { try { await updateProfile({ stage: n }); } catch (e) { /* Banner zeigt den Grund */ } }
+  const d = getState();
+  const st = STAGES[n - 1];
+  const locked = n > u;
+  const done = stageProgress(d, p.id, n);
+  const progress = locked ? '' : n < u ? '<p class="stage-done">✓ Diese Stufe hast du schon geschafft. Wiederholen schadet nie!</p>'
+    : n >= MAX_STAGE ? '<p class="muted">Das ist die höchste Stufe – bald kommen weitere dazu.</p>'
+    : `<p class="stage-progress">Nächste Stufe: ${Math.min(done, UNLOCK_RUNS)} von ${UNLOCK_RUNS} × „Vom Blatt“ mit mindestens 2 Sternen
+        ${'<span class="pdot on">●</span>'.repeat(Math.min(done, UNLOCK_RUNS))}${'<span class="pdot">●</span>'.repeat(Math.max(0, UNLOCK_RUNS - done))}
+        <br><span class="muted small">Zählt nur, wenn das Mikrofon zuhört. Neue Noten gibt es jedes Mal mit „🎲 Neue Noten“.</span></p>`;
+  const cards = TYPES.map((t) => {
+    const id = exerciseId(n, t.id);
+    return `<a class="card ex" href="#/lied/${esc(id)}">
+        <span class="card-title">${t.icon} ${esc(t.title)}</span>
+        <span class="card-meta">${esc(t.text)}</span>
+        ${starsHtml(songResult(d, p.id, id).stars || 0)}
+      </a>`;
+  }).join('');
+  const list = STAGES.map((s, k) => {
+    const m = k + 1;
+    return m <= u
+      ? `<li${m === n ? ' class="here"' : ''}><a href="#/stufe/${m}">Stufe ${m}: ${esc(s.title)}</a></li>`
+      : `<li class="locked">🔒 Stufe ${m}: ${esc(s.title)}</li>`;
+  }).join('');
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
+      <h1 class="bar-title">Stufe ${n}: ${esc(st.title)}</h1>
+    </header>
+    ${storageBanner()}
+    <main class="settings stage">
+      ${locked ? `<section class="panel"><p>🔒 Diese Stufe ist noch gesperrt. Sie wird frei, wenn du Stufe ${u} geschafft hast.</p>
+        <p class="muted small">Für Eltern: Den Startwert stellt man unter „👤 Wechseln“ → Profil ändern ein.</p></section>` : `
+      <section class="panel explain">
+        <div class="explain-head">${finchSvg(64, 'happy')}<h2>Neu in dieser Stufe</h2></div>
+        ${st.explain.map((t) => `<p>${esc(t)}</p>`).join('')}
+        <div class="metro" id="metro" hidden></div>
+        <div class="sheet example"><div id="notes"></div></div>
+        <p><button class="demo" id="demo" type="button">🔊 Anhören</button></p>
+      </section>
+      ${progress}
+      <div class="cards">${cards}</div>`}
+      <section class="panel">
+        <h2>Alle Stufen</h2>
+        <ol class="stage-list">${list}</ol>
+      </section>
+    </main>`;
+  if (locked) return;
+  const demoBtn = app.querySelector('#demo'), metroEl = app.querySelector('#metro');
+  let stopMetro = null;
+  cleanup.push(() => { if (stopMetro) stopMetro(); });
+  player = createPlayer(app.querySelector('#notes'), stageExample(n), {
+    onGrid(grid) {
+      if (stopMetro) { stopMetro(); stopMetro = null; }
+      metroEl.hidden = !grid;
+      if (grid) stopMetro = startMetro(metroEl, grid, { keepRunning: true });
+    },
+    onState(s) {
+      demoBtn.textContent = s === 'loading' ? '⏳ Lädt …' : s === 'play' ? '■ Stopp' : '🔊 Anhören';
+      if (s !== 'play' && s !== 'loading') metroEl.hidden = true;
+    },
+  }, { transpose: instrument.transpose });
+  if (!player) return;
+  demoBtn.addEventListener('click', async () => {
+    if (player.state === 'play' || player.state === 'loading') { player.stop(); return; }
+    try { await player.startDemo(100); } catch (e) { demoBtn.textContent = '🔊 Anhören'; }
+  });
 }
 
 // ---------- Begrüßung: erstes Profil anlegen ----------
@@ -212,7 +325,7 @@ function viewProfiles() {
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
   const weekSongs = w ? Object.entries(w.songs).sort((a, b) => b[1] - a[1])
-    .map(([id, n]) => `${esc((songById(id) || { title: id }).title)} (${n}×)`).join(', ') : '';
+    .map(([id, n]) => `${esc(titleOf(id))} (${n}×)`).join(', ') : '';
   app.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
@@ -244,6 +357,13 @@ function viewProfiles() {
           <input id="rename-name" type="text" maxlength="40" value="${esc(cur.name)}" aria-label="Neuer Name" required>
           <button class="btn" type="submit">Umbenennen</button>
         </form>
+        <h3>Lernstufe für die Übungen</h3>
+        <p class="muted">Startwert: die Stufe, an der ${esc(cur.name)} gerade steht. Alles darunter gilt als geschafft.
+          Höhere Stufen schaltet die App danach selbst frei. Jetzt freigeschaltet: bis Stufe ${unlockedStage(cur)}.</p>
+        <form id="stage-form" class="new-profile">
+          <select id="stage-sel" aria-label="Lernstufe">${STAGES.map((st, k) => `<option value="${k + 1}"${k + 1 === unlockedStage(cur) ? ' selected' : ''}>Stufe ${k + 1}: ${esc(st.title)}</option>`).join('')}</select>
+          <button class="btn" type="submit">Übernehmen</button>
+        </form>
         <p><button class="btn danger" id="delete" type="button">Profil „${esc(cur.name)}“ löschen …</button></p>
       </section>` : ''}
     </main>`;
@@ -268,6 +388,13 @@ function viewProfiles() {
     const name = app.querySelector('#rename-name').value.trim();
     if (!name) return;
     try { await updateProfile({ name: name.slice(0, 40) }); } catch (err) { /* Banner zeigt den Grund */ }
+    route();
+  });
+  app.querySelector('#stage-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = Number(app.querySelector('#stage-sel').value);
+    if (!(v >= 1 && v <= MAX_STAGE)) return;
+    try { await updateProfile({ stage: v, unlocked: v }); } catch (err) { /* Banner zeigt den Grund */ }
     route();
   });
   // Löschen nur nach Rückfrage: Sterne und Übe-Verlauf dieses Profils sind danach weg (außer in einer Sicherung)
@@ -297,8 +424,10 @@ const beatLabel = (len) => (len === 1.5 ? '♩.' : len === 2 ? 'Halbe' : len ===
 
 // ---------- Üben ----------
 function viewSong(id) {
-  const song = songById(id);
+  const song = songFor(id);
   if (!song) { location.hash = '#/'; return; }
+  const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
+  const hasChords = !ex && /"[A-H]/.test(song.abc);
   if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
   const settings = loadSettings();
   const pr = prefs();
@@ -306,13 +435,15 @@ function viewSong(id) {
 
   app.innerHTML = `
     <header class="bar">
-      <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
+      ${ex ? `<a class="back" href="#/stufe/${ex.stage}" aria-label="Zurück zur Stufe">‹ Stufe ${ex.stage}</a>`
+        : '<a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>'}
       <h1 class="bar-title">${esc(song.title)}</h1>
     </header>
     <div class="controls">
       <button class="play" id="play" type="button">▶ Los</button>
       <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
-      <button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>
+      ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
+      ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
@@ -324,9 +455,10 @@ function viewSong(id) {
       <div class="mic" id="mic" hidden></div>
     </div>
     <p class="note-msg" id="msg" hidden></p>
+    ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
-    ${settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
+    ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -337,9 +469,11 @@ function viewSong(id) {
         <p class="done-text" id="done-text">Geschafft!</p>
         <div id="done-stars"></div>
         <p class="done-detail" id="done-detail"></p>
+        <p class="unlock" id="done-unlock" hidden></p>
         <div class="done-buttons">
           <button class="play" id="again" type="button">↺ Nochmal</button>
-          <a class="btn" href="#/">Andere Lieder</a>
+          ${ex ? '<button class="btn" id="again-new" type="button">🎲 Neue Noten</button>' : ''}
+          ${ex ? `<a class="btn" href="#/stufe/${ex.stage}">Zur Stufe</a>` : '<a class="btn" href="#/">Andere Lieder</a>'}
         </div>
         <p class="diag-row"><button class="linkish" id="diag" type="button" hidden>Messdaten speichern (für die Fehlersuche)</button></p>
       </div>
@@ -350,6 +484,7 @@ function viewSong(id) {
   const msg = $('#msg'), metroEl = $('#metro');
   let result = null;
   let earned = null;          // { stars, best, record } nach dem Eintragen
+  let unlockedNow = null;     // neu freigeschaltete Stufe (nur bei „Vom Blatt“)
   let stopMetro = null;
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
@@ -363,8 +498,11 @@ function viewSong(id) {
     const entry = { song: song.id, tempo: Number(tempo.value), ms };
     if (r && r.total) Object.assign(entry, { ok: r.ok, total: r.total, level: pr.level });
     try {
-      await mutate((d) => { earned = recordPlay(d, profile.id, entry); });
-    } catch (e) { earned = null; }
+      await mutate((d) => {
+        earned = recordPlay(d, profile.id, entry);
+        unlockedNow = ex && ex.type === 'blatt' ? checkUnlock(d, profile.id, MAX_STAGE) : null;
+      });
+    } catch (e) { earned = null; unlockedNow = null; }
   }
 
   const showTempo = () => {
@@ -380,6 +518,19 @@ function viewSong(id) {
     const finch = $('#done-finch'), text = $('#done-text'), detail = $('#done-detail'), stars = $('#done-stars');
     stars.innerHTML = '';
     $('#diag').hidden = !(result && result.diag);
+    const un = $('#done-unlock');
+    un.hidden = !unlockedNow;
+    if (unlockedNow) {
+      un.innerHTML = `✨ <b>Stufe ${unlockedNow} ist frei:</b> ${esc(STAGES[unlockedNow - 1].title)}!<br>
+        <a href="#/stufe/${unlockedNow}">Jetzt ausprobieren ›</a>`;
+    } else if (ex && ex.type === 'blatt' && result && result.total && profile) {
+      const pr2 = currentProfile();
+      const u = unlockedStage(pr2);
+      if (ex.stage === u && u < MAX_STAGE) {
+        const left = UNLOCK_RUNS - stageProgress(getState(), pr2.id, u);
+        if (left > 0) { un.hidden = false; un.innerHTML = `<span class="muted">Noch ${left}× „Vom Blatt“ mit 2 Sternen bis Stufe ${u + 1}.</span>`; }
+      }
+    }
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!'; detail.textContent = '';
       return;
@@ -414,7 +565,7 @@ function viewSong(id) {
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
       [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
-      if (s === 'play' && mode !== 'demo') { result = null; earned = null; playStart = performance.now(); }
+      if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
       if (s === 'stop' && mode !== 'demo' && playStart !== null) {
         if (performance.now() - playStart >= 20000) record(null); else playStart = null;
@@ -432,11 +583,18 @@ function viewSong(id) {
   if (!player) return;
   const demoBtn = $('#demo');
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
-  $('#chords').addEventListener('click', () => {
+  if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     saveSettings({ chords: !loadSettings().chords });
     route();
   });
+  // Erzeugte Übung: neue Zufallsnoten (gleiche Stufe und Art)
+  const newNotes = () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    seedOf.set(id, (seedOf.get(id) || 0) + 1);
+    route();
+  };
+  if (ex) { $('#newnotes').addEventListener('click', newNotes); $('#again-new').addEventListener('click', newNotes); }
 
   async function go() {
     done.hidden = true;
@@ -753,6 +911,7 @@ async function route() {
   else if (noProfile) { keepAwake(false); viewWelcome(); }
   else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
   else if (parts[0] === 'profile') { keepAwake(false); viewProfiles(); }
+  else if (parts[0] === 'stufe' && parts[1]) { keepAwake(false); viewStage(Number(parts[1])); }
   else { keepAwake(false); viewHome(); }
 }
 window.addEventListener('hashchange', route);

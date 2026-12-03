@@ -165,6 +165,34 @@ export function addProfile(d, { name, level = 'locker', a4 = 440 }) {
   return p;
 }
 
+// ---------- Lernpfad (seit 0.8.0) ----------
+// Je Profil: stage = Stufe, an der gerade geübt wird; unlocked = höchste freigeschaltete Stufe.
+// Beide Felder dürfen fehlen (ältere Stände, Sicherungen) – dann gilt Stufe 1.
+// Freischalten (Nutzer-Entscheidung 03.12.2026): Die App schaltet die nächste Stufe frei, das Kind wählt selbst,
+// wann es sie ausprobiert. Bedingung: UNLOCK_RUNS Durchgänge „Vom Blatt“ der höchsten Stufe mit mindestens
+// UNLOCK_SHARE richtigen Noten (= mindestens 2 Sterne), egal in welchem Tempo.
+export const UNLOCK_RUNS = 3;
+export const UNLOCK_SHARE = 0.75;
+const posInt = (v) => (Number.isInteger(v) && v >= 1 ? v : 1);
+export const unlockedStage = (p) => Math.max(posInt(p && p.unlocked), posInt(p && p.stage));
+export const currentStage = (p) => Math.min(posInt(p && p.stage), unlockedStage(p));
+
+// Wie viele gute „Vom Blatt“-Durchgänge es auf dieser Stufe schon gibt
+export function stageProgress(d, profileId, stage) {
+  const id = `ue-${stage}-blatt`;
+  return d.log.filter((x) => x.p === profileId && x.song === id && x.total && x.ok / x.total >= UNLOCK_SHARE).length;
+}
+
+// Nach einem Durchgang aufrufen (innerhalb von mutate). Gibt die neu freigeschaltete Stufe zurück oder null.
+export function checkUnlock(d, profileId, maxStage) {
+  const p = d.profiles.find((x) => x.id === profileId);
+  if (!p) return null;
+  const u = unlockedStage(p);
+  if (u >= maxStage || stageProgress(d, profileId, u) < UNLOCK_RUNS) return null;
+  p.unlocked = u + 1;
+  return u + 1;
+}
+
 // ---------- Sterne, Übe-Verlauf, Serie ----------
 // Sterne (am 02.12.2026 mit dem Nutzer festgelegt): 1 ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % –
 // der dritte aber nur im Zieltempo (100 %). Je Lied zählt das beste Ergebnis.
