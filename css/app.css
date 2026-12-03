@@ -283,6 +283,34 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .ed-err { color: var(--red); font-weight: 700; }
 
 
+/* ---------- Gehör mit dem Fink (seit 0.13.0) ---------- */
+.home h2 .finch { vertical-align: -6px; margin-right: 2px; }
+.ear { max-width: 760px; margin: 0 auto; }
+.ear-stage { display: flex; align-items: center; gap: 16px; }
+.ear-finch { flex: none; }
+.ear-finch.singing .finch { animation: finch-sing .45s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes finch-sing { from { transform: rotate(-3deg) translateY(0); } to { transform: rotate(3deg) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ear-finch.singing .finch { animation: none; } }
+.ear-say { font-size: 22px; font-weight: 700; line-height: 1.35; margin: 0; }
+.ear-level { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 4px; font-size: 17px; text-align: center; }
+.ear-level .step:disabled { opacity: .35; }
+.ear-dots { text-align: center; font-size: 26px; letter-spacing: 6px; margin: 4px 0 10px; min-height: 1.2em; }
+.edot { color: var(--star-off); }
+.edot.now { color: var(--orange); }
+.edot.ok { color: var(--green); }
+.edot.bad { color: var(--red); }
+.ear-sheet { margin-bottom: 10px; }
+.ear-sheet[hidden] { display: none; }
+.ear-msg { text-align: center; font-size: 18px; min-height: 1.4em; margin: 6px 0 12px; }
+.ear-answers { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0 0 16px; }
+.ear-answers[hidden] { display: none; }
+.ear-answers .ans { min-height: 64px; min-width: 130px; font-size: 22px; }
+.ear-answers .ans:disabled { opacity: .55; }
+.ear-answers .ans.right { opacity: 1; border-color: var(--green); background: var(--green); color: #fff; }
+.ear-answers .ans.wrong { opacity: 1; border-color: var(--red); color: var(--red); }
+.ear-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 14px; }
+.ear-actions .demo[hidden] { display: none; }
+
 /* ---------- Aussehen je Profil (seit 0.10.0) ---------- */
 body[data-look="jugendlich"] {
   --bg: #151a22; --ink: #eef2f7; --muted: #9aa6b5;

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.13.0 – 03.12.2026
+- **Gehör mit dem Fink.** Neuer Bereich auf der Startseite: Der Fink pfeift vor, und dein Kind schult sein Gehör. Drei Übungen, jede mit eigenen Stufen:
+  - **🐦 Nachspielen:** Der Fink pfeift zwei bis sechs Töne, dann spielt man sie auf der Trompete nach. Der erste Ton steht in den Noten, mit Griff. Danach zeigt die App alle Töne – grün richtig, rot falsch, mit dem Ton, der zu hören war. Wer den richtigen Ton eine Oktave höher oder tiefer spielt, bekommt ihn trotzdem gezählt.
+  - **👂 Hör-Quiz:** Ohne Trompete, mit Knöpfen: Ist der zweite Ton höher, tiefer oder gleich? Klingt der Dreiklang nach Dur oder Moll? Welches Intervall ist das (Sekunde bis Oktave)?
+  - **🥁 Rhythmus-Echo:** Der Ball zählt ein, der Fink pfeift einen Rhythmus, der Ball zählt noch einmal – dann spielt man ihn nach. Danach steht der Rhythmus als Noten da.
+- Eine Runde hat 5 Aufgaben (Quiz: 8). Dafür gibt es Sterne; ab 80 % richtig ist die nächste Stufe frei, und man wählt selbst, wann man weitergeht. Mit − und + lässt sich die Stufe auch wieder leichter stellen.
+- Die Töne kommen nur aus dem Tonumfang und den Tonarten, die im Lernpfad schon dran waren.
+- Still beim Spielen: Der Fink pfeift nur vorher, während das Mikrofon zuhört, ist es ganz still.
+- Der Pfiff entsteht in der App selbst und klingt eine Oktave über der Trompete – er braucht kein Internet.
+
 ## 0.12.0 – 03.12.2026
 - **Takte prüfen beim Abtippen.** Neuer Knopf **„Taktstrich |“**: Wer ihn am Ende jedes Takts antippt – genau dort, wo im Heft der Taktstrich steht –, bekommt jeden Takt geprüft.
   - Stimmt ein Takt nicht, werden seine Noten **rot**, und unter den Noten steht, was nicht passt, z. B. „Takt 2 hat 5 Viertel – im 4/4-Takt sind es 4 Viertel.“ So fallen auch falsch gewählte Triolen sofort auf.

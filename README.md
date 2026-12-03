@@ -2,15 +2,16 @@
 
 Übe-App für Kinder, die ein Instrument lernen – zuerst für die **Trompete**.
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
-Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
+Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitschert.
 
-**Version:** 0.12.0
+**Version:** 0.13.0
 
 ## Was die App kann
 
 - Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
 - **Übungen mit Lernpfad:** 16 Stufen mit Erklärungen; die App erzeugt Übungen selbst (vom Blatt, Rhythmus, Tonleiter, lange Töne und Bindungen) und schaltet die nächste Stufe frei
-- **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst – die Stücke bleiben nur auf dem Gerät
+- **Gehör mit dem Fink:** Der Fink pfeift vor – Töne nachspielen, Hör-Quiz (höher/tiefer, Dur/Moll, Intervalle) und Rhythmus-Echo, jeweils mit eigenen Stufen
+- **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
 - **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
 - **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß
 - **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl
@@ -49,6 +50,8 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/pieces.js` | Eigene Stücke: Datenmodell und Umwandlung in Noten |
 | `js/editor.js` | Eingabe eigener Stücke mit Bildschirm-Klaviatur |
 | `js/exercises.js` | Lernpfad (Stufen mit Erklärungen) und erzeugte Übungen |
+| `js/ear.js` | Gehör-Übungen: Aufgaben, Stufen, Pfiff des Finken, Erkennen und Bewerten |
+| `js/ear-view.js` | Ansicht der Gehör-Übungen |
 | `js/chords.js` | Klavier-Akkorde: Schreibweise deutsch/englisch, ein-/ausblenden |
 | `js/store.js` | Profile, Sterne, Übe-Verlauf, Sicherung (IndexedDB) |
 | `js/pitch.js` | Tonhöhen-Erkennung (YIN-Verfahren) |

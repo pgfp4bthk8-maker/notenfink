@@ -1,7 +1,8 @@
 // Notenfink – Oberfläche und Navigation.
 // Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben – auch erzeugte Übungen ue-<stufe>-<art>),
 // #/stufe/<n> (Lernpfad: Erklärung und Übungen einer Stufe), #/stueck/neu und #/stueck/<id> (eigenes Stück abtippen,
-// Üben dann unter #/lied/st-<id>), #/einstellungen, #/profile (Wer übt?).
+// Üben dann unter #/lied/st-<id>), #/gehoer/<art> (Gehör mit dem Fink: nach, quiz, rhythmus), #/einstellungen,
+// #/profile (Wer übt?).
 // Ohne Profil zeigt die App zuerst die Begrüßung (Profil anlegen).
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
 
@@ -16,15 +17,17 @@ import { startMetro } from './metronome.js';
 import { chordsForDisplay } from './chords.js';
 import { pieceSong, newPiece, keyById } from './pieces.js';
 import { viewEditor } from './editor.js';
+import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
+import { viewEar } from './ear-view.js';
 import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
-  UNLOCK_RUNS, addPiece, LOOKS,
+  UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.12.0';
+export const APP_VERSION = '0.13.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,7 +86,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id)
+const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id)
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -133,7 +136,7 @@ async function keepAwake(on) {
   } catch (e) { /* nicht unterstützt → iPad: Automatische Sperre auf „Nie“ */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && location.hash.startsWith('#/lied/')) keepAwake(true);
+  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/'))) keepAwake(true);
   if (document.visibilityState === 'hidden') {
     if (player) player.stop();   // App verlassen → anhalten
     closeListener();             // und Mikrofon aus
@@ -200,7 +203,7 @@ function viewHome() {
       <a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>
     </header>
     ${storageBanner()}
-    <main class="home">${exercisesHome(p, d)}${piecesHome(p, d)}${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
 }
@@ -226,6 +229,23 @@ function exercisesHome(p, d) {
       <h2>Übungen · Stufe ${n}: ${esc(STAGES[n - 1].title)}</h2>
       <p class="stage-link"><a href="#/stufe/${n}">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
       <div class="cards">${next}${cards}</div>
+    </section>`;
+}
+
+// Gehör mit dem Fink (seit 0.13.0): drei Übungsarten mit eigenen Stufen
+function earHome(p, d) {
+  if (!p) return '';
+  const cards = EAR_TYPES.map((t) => {
+    const { level } = earState(p, t.id, earMax(t.id));
+    return `<a class="card ex ear-card" href="#/gehoer/${t.id}">
+        <span class="card-title">${t.icon} ${esc(t.title)}</span>
+        <span class="card-meta">Stufe ${level} · ${esc(earLevelText(t.id, level))}</span>
+        ${starsHtml(songResult(d, p.id, earSongId(t.id, level)).stars || 0)}
+      </a>`;
+  }).join('');
+  return `<section>
+      <h2>${finchSvg(30, 'sing')} Gehör mit dem Fink</h2>
+      <div class="cards">${cards}</div>
     </section>`;
 }
 
@@ -975,6 +995,14 @@ async function route() {
   else if (parts[0] === 'stufe' && parts[1]) { keepAwake(false); viewStage(Number(parts[1])); }
   else if (parts[0] === 'stueck' && parts[1] === 'neu') { keepAwake(false); createPiece(); }
   else if (parts[0] === 'stueck' && parts[1]) { keepAwake(false); cleanup.push(viewEditor(app, decodeURIComponent(parts[1]))); }
+  else if (parts[0] === 'gehoer' && parts[1]) {
+    keepAwake(true);
+    const p = currentProfile();
+    cleanup.push(viewEar(app, parts[1], {
+      profile: p, prefs: prefs(), transpose: instrument.transpose, stage: currentStage(p),
+      getListener, sim: simMode(), micError,
+    }));
+  }
   else { keepAwake(false); viewHome(); }
 }
 window.addEventListener('hashchange', route);

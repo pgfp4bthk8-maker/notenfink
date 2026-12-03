@@ -198,6 +198,40 @@ export function checkUnlock(d, profileId, maxStage) {
   return u + 1;
 }
 
+// ---------- Gehör mit dem Fink (seit 0.13.0) ----------
+// Je Profil: ear = { nach: { level, top }, quiz: {…}, rhythmus: {…} } – level = woran geübt wird, top = höchste
+// freigeschaltete Stufe. Darf fehlen (ältere Stände, Sicherungen) – dann Stufe 1. Ergebnisse laufen über
+// recordPlay() mit der Id ohr-<art>-<stufe> (Sterne, Übe-Zeit und Serie wie bei den Liedern).
+export function earState(p, type, max) {
+  const e = p && isObj(p.ear) && isObj(p.ear[type]) ? p.ear[type] : {};
+  const top = Math.min(max, posInt(e.top));
+  return { level: Math.min(top, posInt(e.level)), top };
+}
+function earEntry(d, profileId, type) {
+  const p = d.profiles.find((x) => x.id === profileId);
+  if (!p) return null;
+  if (!isObj(p.ear)) p.ear = {};
+  if (!isObj(p.ear[type])) p.ear[type] = {};
+  return p.ear[type];
+}
+// Stufe wählen (nur bis zur höchsten freigeschalteten)
+export function setEarLevel(d, profileId, type, level, max) {
+  const e = earEntry(d, profileId, type);
+  if (!e) return;
+  const top = Math.min(max, Math.max(posInt(e.top), posInt(e.level)));
+  e.top = top;
+  e.level = Math.max(1, Math.min(top, level));
+}
+// Nach einer guten Runde die nächste Stufe freischalten. Gibt die neue Stufe zurück oder null.
+export function earUnlock(d, profileId, type, level, max) {
+  const e = earEntry(d, profileId, type);
+  if (!e) return null;
+  const top = Math.max(posInt(e.top), posInt(e.level));
+  if (level !== top || top >= max) { e.top = top; return null; }
+  e.top = top + 1;
+  return top + 1;
+}
+
 // ---------- Eigene Stücke (seit 0.9.0) ----------
 // Vom Nutzer abgetippte Noten. Sie bleiben NUR auf diesem Gerät (und in Sicherungsdateien) – nie im Repository
 // (CLAUDE.md, Regel 1). Sie gehören dem Gerät, nicht einem Profil. Aufbau siehe js/pieces.js.

@@ -26,10 +26,10 @@ export const KEYS = {
   D: { name: 'D-Dur', abc: 'D', acc: { 3: 1, 0: 1 }, signs: '2 ♯ (fis, cis)', tonic: 1 },
 };
 
-const midiOf = (i, key) => 60 + 12 * oct(i) + STEP[mod7(i)] + (KEYS[key].acc[mod7(i)] || 0);
+export const midiOf = (i, key) => 60 + 12 * oct(i) + STEP[mod7(i)] + (KEYS[key].acc[mod7(i)] || 0);
 
 // ABC-Name eines Stufen-Index (ohne Vorzeichen – die stehen in K:): 0 → C, 7 → c, 14 → c', -3 → G,
-function abcName(i) {
+export function abcName(i) {
   const o = oct(i), L = LETTERS[mod7(i)];
   if (o === 0) return L;
   if (o > 0) return L.toLowerCase() + "'".repeat(o - 1);
@@ -38,7 +38,7 @@ function abcName(i) {
 
 // ABC-Name eines MIDI-Tons mit eigenem Vorzeichen (für K:C), z. B. 70 → _B, 66 → ^F
 const PC_ABC = [['C', ''], ['C', '^'], ['D', ''], ['E', '_'], ['E', ''], ['F', ''], ['F', '^'], ['G', ''], ['A', '_'], ['A', ''], ['B', '_'], ['B', '']];
-function abcMidi(m) {
+export function abcMidi(m) {
   const [L, acc] = PC_ABC[((m % 12) + 12) % 12];
   const o = Math.floor(m / 12) - 5;
   const name = o === 0 ? L : o > 0 ? L.toLowerCase() + "'".repeat(o - 1) : L + ','.repeat(-o);
@@ -195,7 +195,7 @@ export function stageConfig(n) {
 }
 
 // ---------- Zufall mit Startwert ----------
-function rngFrom(seed) {
+export function rngFrom(seed) {
   let a = (seed >>> 0) || 1;
   return () => {
     a = (a + 0x6D2B79F5) >>> 0;
@@ -205,8 +205,8 @@ function rngFrom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
-function pickWeighted(rng, items, weight) {
+export const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+export function pickWeighted(rng, items, weight) {
   const ws = items.map(weight);
   let r = rng() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < items.length; i++) { r -= ws[i]; if (r <= 0) return items[i]; }
