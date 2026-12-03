@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.15.0 – 03.12.2026
+- **Deutlicheres Metronom.** Die ganze Metronom-Leiste über den Noten blinkt jetzt auf jedem Schlag kurz auf – auf der Eins orange, auf den anderen Schlägen blau. So sieht man den Takt auch aus dem Augenwinkel, während man die Noten liest. Der Ball springt weiter von Zahl zu Zahl.
+  - Das Blinken ist lautlos, wie alles während des Spielens.
+  - Es gilt überall, wo der Ball läuft: beim Üben, beim Einzählen, beim Rhythmus-Echo und beim Einmessen.
+
 ## 0.14.0 – 03.12.2026
 - **Mitlaufende Bewertung auf „locker“.** Viele Kinder spielen richtig, sind aber insgesamt ein Stück hinter dem Ball – bisher wurde dann fast jede Note rot („zu spät“). Jetzt läuft die Bewertung auf „locker“ mit: Ein richtiger Ton ist grün, wenn der Rhythmus in sich stimmt, auch wenn das Kind etwas hinterher ist.
   - Einzelne Töne, die aus dem Rhythmus fallen, falsche Töne und zu kurze Töne werden weiter rot.

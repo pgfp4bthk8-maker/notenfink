@@ -67,14 +67,18 @@ export function startMetro(el, grid, opts = {}) {
       const y = -4 * f * (1 - f) * 26 * hop;   // Bogenhöhe in px – muss in den oberen Rand der Leiste passen (CSS)
       ball.style.transform = `translate(${x}px, ${y}px)`;
       ball.style.opacity = '1';
-      // Die Zahl leuchtet kurz auf, wenn der Ball landet
+      // Die Zahl leuchtet kurz auf, wenn der Ball landet – und die ganze Leiste blinkt mit
+      // (seit 0.15.0, Wunsch des Nutzers: das Metronom muss deutlicher sein). Eins orange, sonst blau.
       const flash = f < 0.28;
       if (beat !== lastBeat || !flash) {
         slots.forEach((s, i) => s.classList.toggle('hit', flash && i === beat));
+        el.classList.toggle('mt-flash', flash);
+        el.classList.toggle('mt-flash-one', flash && beat === 0);
         lastBeat = flash ? beat : -1;
       }
     } else {
       ball.style.opacity = '0';
+      el.classList.remove('mt-flash', 'mt-flash-one');
     }
     raf = requestAnimationFrame(frame);
   };

@@ -144,8 +144,16 @@ label.btn { cursor: pointer; }
   display: flex; align-items: flex-end; justify-content: center; gap: 18px;
   margin: 0 auto 8px; max-width: 900px; padding: 56px 16px 8px;   /* oben Platz für den Bogen des Balls */
   background: var(--metro-bg); border-radius: 0 0 var(--radius) var(--radius);
+  transition: background-color .2s ease-out;   /* nach dem Blinken kurz ausklingen */
 }
 .metro[hidden] { display: none; }
+/* Blinken im Takt (seit 0.15.0): sofort an, kurz aus. Eins orange, die anderen Schläge blau. */
+.metro.mt-flash { background: var(--blue); transition: none; }
+.metro.mt-flash-one { background: var(--orange); }
+.metro.mt-flash .mt-label { color: #fff; }
+.metro.mt-flash .mt-ball { background: #fff; box-shadow: 0 0 0 3px var(--blue-dark); }
+.metro.mt-flash .mt-slot.hit { background: #fff; color: var(--blue-dark); }   /* sonst gleiche Farbe wie die Leiste */
+.metro.mt-flash .mt-slot.one.hit { color: var(--orange-dark); }
 .mt-label { position: absolute; left: 18px; top: 14px; font-weight: 800; color: var(--orange-dark); font-size: 18px; }
 .mt-track { position: relative; display: flex; gap: 0; width: min(100%, 560px); justify-content: space-around; }
 .mt-slot {
