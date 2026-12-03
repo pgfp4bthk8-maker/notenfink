@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.12.0 – 03.12.2026
+- **Takte prüfen beim Abtippen.** Neuer Knopf **„Taktstrich |“**: Wer ihn am Ende jedes Takts antippt – genau dort, wo im Heft der Taktstrich steht –, bekommt jeden Takt geprüft.
+  - Stimmt ein Takt nicht, werden seine Noten **rot**, und unter den Noten steht, was nicht passt, z. B. „Takt 2 hat 5 Viertel – im 4/4-Takt sind es 4 Viertel.“ So fallen auch falsch gewählte Triolen sofort auf.
+  - Stimmen alle Takte, steht dort „alle Takte stimmen ✓“.
+  - Der erste Takt darf so kurz sein wie der eingestellte Auftakt, der letzte Takt darf kürzer sein. Ist der erste Takt kürzer, ohne dass ein Auftakt eingestellt ist, weist die App darauf hin.
+  - Ein Taktstrich lässt sich in der Vorschau antippen und dann löschen; Tasten fügen davor Noten ein.
+  - Der Knopf ist freiwillig: Ohne ihn setzt die App die Taktstriche weiter selbst, wie bisher.
+
 ## 0.11.0 – 03.12.2026
 - **Triolen beim Abtippen.** Neuer Knopf **„Triole ³“** in der Eingabe: einschalten, Länge wählen (meist Achtel) und drei Töne antippen – die App setzt die Triolenklammer mit der 3.
   - Möglich sind Achtel-, Viertel- und Sechzehntel-Triolen, auch gemischt (z. B. Viertel + Achtel als Triole).

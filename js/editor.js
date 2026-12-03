@@ -1,10 +1,11 @@
 // Eingabe eigener Stücke (seit 0.9.0): Noten am iPad abtippen – Notenlänge wählen, Ton auf der Klaviatur antippen.
 // Taktstriche, Haltebögen über den Taktstrich und Vorzeichen setzt die App selbst (js/pieces.js).
+// Seit 0.12.0 kann man Taktstriche auch selbst tippen („|“) – dann prüft die App jeden Takt und markiert falsche rot.
 // Gespeichert wird automatisch (kurz nach jeder Änderung und beim Verlassen), nur auf diesem Gerät.
 
 import { getState, mutate, updatePiece, deletePiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, KEY_RANGE, pickupChoices, normalizePiece, pieceAbc, durName,
+  PIECE_KEYS, METERS, DURATIONS, KEY_RANGE, pickupChoices, normalizePiece, pieceAbc, durName, isBar,
 } from './pieces.js';
 import { noteName } from './pitch.js';
 import { formatChord, chordFromInput } from './chords.js';
@@ -19,6 +20,7 @@ const RENDER = {
   wrap: { minSpacing: 1.6, maxSpacing: 2.6, preferredMeasuresPerLine: 4 },
   format: { gchordfont: 'Helvetica 15 bold' },
   selectionColor: '#3b6fd8',
+  selectTypes: ['note', 'bar'],   // auch Taktstriche antippbar (seit 0.12.0)
 };
 
 // Klaviatur von KEY_RANGE[0] bis KEY_RANGE[1]: weiße Tasten nebeneinander, schwarze darüber
@@ -73,6 +75,7 @@ export function viewEditor(root, id) {
           <button class="tool" id="ed-tri" type="button" title="Triole: drei Noten in der Zeit von zwei">Triole ³</button>
           <button class="tool" id="ed-rest" type="button">Pause</button>
           <button class="tool" id="ed-tie" type="button" title="Haltebogen zur nächsten Note">Bogen</button>
+          <button class="tool" id="ed-bar" type="button" title="Taktstrich wie im Heft – die App prüft dann, ob jeder Takt stimmt">Taktstrich |</button>
           <button class="tool" id="ed-enh" type="button" title="Schwarze Taste als ♯ oder ♭ schreiben">♯/♭</button>
           <button class="tool" id="ed-chord" type="button" title="Akkord für die Klavierbegleitung">Akkord</button>
           <button class="tool" id="ed-insert" type="button" title="Neue Noten vor der ausgewählten einfügen">Einfügen</button>
@@ -87,7 +90,8 @@ export function viewEditor(root, id) {
       </div>
       <p class="muted small ed-note">Wird automatisch gespeichert – nur auf diesem Gerät und in der Sicherung, nirgends sonst.
         Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
-        Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.</p>
+        Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.
+        Wer am Ende jedes Takts „Taktstrich |“ tippt, bekommt jeden Takt geprüft: Falsche Takte werden rot.</p>
     </main>`;
 
   const $ = (s) => root.querySelector(s);
@@ -97,7 +101,15 @@ export function viewEditor(root, id) {
   const curDur = () => (dotted && dur > 1 && !tri ? dur * 1.5 : dur);
   // Länge und Triole auf eine Note übertragen
   const applyDur = (x) => { x.d = curDur(); if (tri && dur <= 8) x.tri = true; else delete x.tri; };
-  const target = () => (sel !== null ? sel : piece.notes.length ? piece.notes.length - 1 : null);
+  // Note, auf die Bogen, ♯/♭ und Akkord wirken: die ausgewählte, sonst die letzte (Taktstriche zählen nicht)
+  const target = () => {
+    if (sel !== null) return isBar(piece.notes[sel]) ? null : sel;
+    for (let i = piece.notes.length - 1; i >= 0; i--) if (!isBar(piece.notes[i])) return i;
+    return null;
+  };
+  const selBar = () => sel !== null && isBar(piece.notes[sel]);
+  // Nummer einer Note ohne Taktstriche (für Anzeigen)
+  const noteNo = (i) => piece.notes.slice(0, i + 1).filter((x) => !isBar(x)).length;
 
   function save() {
     dirty = false;
@@ -138,12 +150,15 @@ export function viewEditor(root, id) {
         render();
       },
     })[0];
-    // ausgewählte Note blau markieren
-    if (sel !== null && map[sel] && visual) {
-      const el = visual.getElementFromChar(map[sel][0]);
+    const mark = (i, cls) => {
+      if (!map[i] || !visual) return;
+      const el = visual.getElementFromChar(map[i][0]);
       const set = el && el.abselem && el.abselem.elemset;
-      if (set) set.forEach((g) => g.classList.add('nf-sel'));
-    }
+      if (set) set.forEach((g) => g.classList.add(cls));
+    };
+    // Noten in falschen Takten rot, ausgewählte Note blau
+    out.bad.forEach((b) => b.notes.forEach((i) => mark(i, 'nf-barerr')));
+    if (sel !== null) mark(sel, 'nf-sel');
     // Knöpfe
     root.querySelectorAll('#ed-dur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === dur));
     $('#ed-dot').classList.toggle('on', dotted);
@@ -152,33 +167,52 @@ export function viewEditor(root, id) {
     $('#ed-insert').disabled = sel === null;
     const t = target();
     $('#ed-tie').classList.toggle('on', t !== null && !!piece.notes[t].tie);
+    $('#ed-bar').disabled = !canBar();
     $('#ed-undo').disabled = !history.length;
     // Zeile unter den Noten
-    const n = piece.notes.length;
+    const n = piece.notes.filter((x) => !isBar(x)).length;
     let txt;
-    if (sel !== null) {
+    if (selBar()) {
+      txt = `<b>Taktstrich ausgewählt.</b> ⌫ Löschen entfernt ihn, Tasten fügen davor Noten ein.
+        <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
+    } else if (sel !== null) {
       const x = piece.notes[sel];
-      txt = `<b>Note ${sel + 1} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d, x.tri))}${x.ch ? `, Akkord ${esc(formatChord(x.ch, 0, notation))}` : ''}).
+      txt = `<b>Note ${noteNo(sel)} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d, x.tri))}${x.ch ? `, Akkord ${esc(formatChord(x.ch, 0, notation))}` : ''}).
         ${insert ? 'Tasten fügen davor ein.' : 'Tasten ändern den Ton, Längen-Knöpfe die Länge.'}
         <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
     } else {
       txt = n ? `${n} ${n === 1 ? 'Note' : 'Noten'} · ${out.bars} ${out.bars === 1 ? 'Takt' : 'Takte'}` : 'Noch leer: Länge wählen, dann Töne auf der Klaviatur antippen.';
       if (out.open) txt += Number.isInteger(out.open) ? ` · im letzten Takt fehlen noch ${esc(fmtLen(out.open))}` : ' · der letzte Takt ist noch nicht voll';
       if (tri) txt += ' · <b>Triole an:</b> jeweils drei Noten antippen';
+      if (out.manual && !out.bad.length && n) txt += ' · alle Takte stimmen ✓';
     }
-    if (out.long.length) txt += `<br><b>Achtung:</b> Takt ${out.long.join(', ')} ist zu lang – eine Triole geht über den Taktstrich.`;
+    if (out.bad.length) {
+      const shown = out.bad.slice(0, 3).map((b) => `<br><span class="ed-err">${esc(b.text)}</span>`).join('');
+      txt += shown + (out.bad.length > 3 ? `<br><span class="ed-err">… und ${out.bad.length - 3} weitere rote Takte.</span>` : '');
+    }
+    if (out.long.length) txt += `<br><b>Achtung:</b> ${esc(out.long.join(', '))} ${out.long.length === 1 ? 'ist' : 'sind'} zu lang – eine Triole geht über den Taktstrich.`;
     if (out.loose) txt += '<br><b>Achtung:</b> Eine Triole ist noch nicht vollständig (meist fehlen Noten, z. B. drei Achtel).';
     status.innerHTML = txt;
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
-    $('#ed-play').classList.toggle('disabled', !piece.notes.some((x) => x.m !== null));
+    $('#ed-play').classList.toggle('disabled', !piece.notes.some((x) => !isBar(x) && x.m !== null));
+  }
+  // Taktstrich geht nur hinter einer Note (nicht am Anfang, nicht doppelt)
+  function barPos() {
+    if (sel !== null && insert) return sel;                 // vor der ausgewählten Note
+    if (sel !== null) return selBar() ? -1 : sel + 1;       // hinter der ausgewählten Note
+    return piece.notes.length;                               // am Ende
+  }
+  function canBar() {
+    const at = barPos();
+    return at > 0 && !isBar(piece.notes[at - 1]) && !isBar(piece.notes[at]);
   }
   const fmtLen = (d) => (d % 4 === 0 ? `${d / 4} Viertel` : d % 2 === 0 ? `${d / 2} Achtel` : `${d} Sechzehntel`);
 
   // Ton oder Pause eingeben: m = MIDI oder null
   function enter(m) {
     snapshot();
-    if (sel !== null && insert) {
+    if (selBar() || (sel !== null && insert)) {
       const x = { m }; applyDur(x);
       piece.notes.splice(sel, 0, x);
       sel += 1;
@@ -207,18 +241,18 @@ export function viewEditor(root, id) {
     dur = Number(b.dataset.d);
     if (dur === 1) dotted = false;
     if (dur === 16) tri = false;
-    if (sel !== null) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
+    if (sel !== null && !selBar()) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
   }));
   $('#ed-dot').addEventListener('click', () => {
     if (dur === 1) return;
     dotted = !dotted;
     if (dotted) tri = false;
-    if (sel !== null) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
+    if (sel !== null && !selBar()) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
   });
   $('#ed-tri').addEventListener('click', () => {
     tri = !tri;
     if (tri) { dotted = false; if (dur === 16) dur = 2; }
-    if (sel !== null) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
+    if (sel !== null && !selBar()) { snapshot(); applyDur(piece.notes[sel]); changed(); } else render();
   });
   $('#ed-rest').addEventListener('click', () => enter(null));
   $('#ed-tie').addEventListener('click', () => {
@@ -245,12 +279,21 @@ export function viewEditor(root, id) {
     const x = piece.notes[t];
     const shown = x.ch ? formatChord(x.ch, 0, notation) : '';
     const ex = notation === 'de' ? 'C, G7, Am, B (= B-Dur), F/A' : 'C, G7, Am, Bb, F/A';
-    const raw = prompt(`Akkord über Note ${t + 1}, wie im Heft (z. B. ${ex}).\nLeer lassen = kein Akkord.`, shown);
+    const raw = prompt(`Akkord über Note ${noteNo(t)}, wie im Heft (z. B. ${ex}).\nLeer lassen = kein Akkord.`, shown);
     if (raw === null) return;
     const ch = chordFromInput(raw, notation);
     if (ch === null) { alert(`„${raw}“ ist kein Akkord, den Notenfink lesen kann.`); return; }
     snapshot();
     if (ch) x.ch = ch; else delete x.ch;
+    changed();
+  });
+  $('#ed-bar').addEventListener('click', () => {
+    if (!canBar()) return;
+    snapshot();
+    const at = barPos();
+    piece.notes.splice(at, 0, { bar: true });
+    if (sel !== null && insert) sel += 1;
+    else if (sel !== null) sel = at + 1 < piece.notes.length ? at + 1 : null;   // weiter mit der Note danach
     changed();
   });
   $('#ed-insert').addEventListener('click', () => { if (sel !== null) { insert = !insert; render(); } });
@@ -283,7 +326,7 @@ export function viewEditor(root, id) {
     changed();
   });
   $('#ed-play').addEventListener('click', (e) => {
-    if (!piece.notes.some((x) => x.m !== null)) { e.preventDefault(); return; }
+    if (!piece.notes.some((x) => !isBar(x) && x.m !== null)) { e.preventDefault(); return; }
     if (dirty) save();
   });
   // Löschen nur nach Rückfrage – die Noten sind danach weg (außer in einer Sicherung)

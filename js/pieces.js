@@ -12,6 +12,7 @@
 //          d  = Länge in Sechzehnteln (16 Ganze, 12 punktierte Halbe, 8 Halbe, 6, 4 Viertel, 3, 2 Achtel, 1)
 //          tie = Haltebogen zur nächsten Note, sp = 'sharp' | 'flat' (Schreibweise schwarzer Tasten),
 //          ch = Akkordsymbol (notiert, z. B. 'G7'), tri = Triolen-Note (seit 0.11.0, siehe tripletGroups)
+//          { bar: true } = Taktstrich, vom Nutzer gesetzt (seit 0.12.0, freiwillig; siehe pieceAbc)
 // Alle Felder werden robust gelesen: Fehlendes bekommt einen Standardwert (Regel 4).
 
 import { noteName } from './pitch.js';
@@ -62,9 +63,23 @@ export function normalizePiece(p) {
   if (!PIECE_KEYS.some((k) => k.id === out.key)) out.key = n.key;
   out.qpm = Number.isFinite(out.qpm) ? Math.min(200, Math.max(30, Math.round(out.qpm))) : n.qpm;
   out.pickup = pickupChoices(out.meter).some((c) => c.d === out.pickup) ? out.pickup : 0;
-  out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => x && Number.isFinite(x.d) && x.d > 0)
-    .map((x) => ({ ...x, m: Number.isFinite(x.m) ? x.m : null, tri: x.tri === true && [1, 2, 4, 8].includes(x.d) })) : [];
+  out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => isBar(x) || (x && Number.isFinite(x.d) && x.d > 0))
+    .map((x) => (isBar(x) ? { bar: true }
+      : { ...x, m: Number.isFinite(x.m) ? x.m : null, tri: x.tri === true && [1, 2, 4, 8].includes(x.d) })) : [];
   return out;
+}
+
+// Taktstrich-Eintrag (seit 0.12.0). Ältere Versionen lassen ihn beim Lesen einfach weg (er hat keine Länge).
+export const isBar = (x) => !!x && x.bar === true;
+
+// Länge für Meldungen: in Vierteln (6/8: in Achteln), Bruchteile als ½, ⅓ …
+const FRACS = [[1 / 2, '½'], [1 / 4, '¼'], [3 / 4, '¾'], [1 / 3, '⅓'], [2 / 3, '⅔'], [1 / 6, '⅙'], [5 / 6, '⅚']];
+function amountText(len48, unit48) {
+  const x = len48 / unit48, whole = Math.floor(x + 1e-9), rest = x - whole;
+  if (rest < 1e-9) return String(whole);
+  const f = FRACS.find(([v]) => Math.abs(v - rest) < 1e-9);
+  if (f) return (whole ? whole : '') + f[1];
+  return `etwa ${x.toFixed(1).replace('.', ',')}`;
 }
 
 // Schreibweise eines Tons in einer Tonart: { L (Buchstabe 0–6), a (-1, 0, 1) }
@@ -112,9 +127,34 @@ function tripletGroups(notes) {
   return groups;
 }
 
-// Stück → ABC. Taktstriche setzt die App selbst; Noten über den Taktstrich werden mit Haltebogen geteilt.
-// Ergebnis: { abc, map (je Note [Anfang, Ende] im ABC-Text), bars, open (fehlende Sechzehntel im letzten Takt),
-// long (Nummern zu langer Takte), loose (true, wenn eine Triole unvollständig ist) }
+// Taktstriche vom Nutzer (seit 0.12.0, freiwillig): Er tippt „|“ dort, wo im Heft ein Taktstrich steht. Dann wird
+// jeder Abschnitt zwischen zwei Strichen geprüft: Er muss genau einen Takt lang sein (oder mehrere – dann fehlten nur
+// Striche, die setzt die App selbst). Der erste darf so lang sein wie der eingestellte Auftakt, der letzte kürzer.
+// Ein falscher Abschnitt wird als ein Takt gezeichnet, so wie getippt (nichts geteilt), und landet in bad.
+function barSegments(p, bar48) {
+  const segs = [];
+  let cur = { from: 0, len: 0, notes: 0, closed: false };
+  p.notes.forEach((n, i) => {
+    if (isBar(n)) {
+      if (cur.notes) { cur.closed = true; cur.to = i; segs.push(cur); }
+      cur = { from: i + 1, len: 0, notes: 0, closed: false };
+    } else { cur.len += realLen48(n); cur.notes++; }
+  });
+  if (cur.notes) { cur.to = p.notes.length; segs.push(cur); }
+  const first = (p.pickup || barLength(p.meter)) * 3;
+  segs.forEach((s, k) => {
+    const lastClosed = s.closed && k === segs.length - 1;
+    if (!s.closed) s.ok = true;                                   // wird gerade getippt
+    else if (k === 0) s.ok = s.len >= first && (s.len - first) % bar48 === 0;
+    else s.ok = s.len % bar48 === 0 || (lastClosed && s.len < bar48);   // Schlusstakt darf kürzer sein
+  });
+  return segs;
+}
+
+// Stück → ABC. Ohne Taktstriche vom Nutzer setzt die App sie selbst; Noten über den Taktstrich werden mit
+// Haltebogen geteilt. Ergebnis: { abc, map (je Eintrag [Anfang, Ende] im ABC-Text), bars, open (fehlende
+// Sechzehntel im letzten Takt), long (Namen zu langer Takte), loose (true, wenn eine Triole unvollständig ist),
+// manual (Taktstriche vom Nutzer), bad ([{ label, text, notes }] falsche Takte mit Erklärung und Noten-Indizes) }
 export function pieceAbc(piece) {
   const p = normalizePiece(piece);
   const key = keyById(p.key);
@@ -122,15 +162,33 @@ export function pieceAbc(piece) {
   const beam = (p.meter === '6/8' ? 6 : 4) * 3;
   const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}\n`;
   const groups = tripletGroups(p.notes);
+  const manual = p.notes.some(isBar);
+  const segs = manual ? barSegments(p, bar * 3) : [];
+  const segAt = new Map(segs.map((s) => [s.from, s]));
+  const unit48 = p.meter.endsWith('/8') ? 6 : 12, unitName = unit48 === 6 ? 'Achtel' : 'Viertel';
+  const amount = (len48) => `${amountText(len48, unit48)} ${unitName}`;
+  // Name eines gezeichneten Takts: Mit Auftakt heißt der erste „Auftakt“, gezählt wird ab dem ersten vollen Takt
+  const label = (n) => (p.pickup ? (n === 1 ? 'Der Auftakt' : `Takt ${n - 1}`) : `Takt ${n}`);
+  const bad = [];
   let body = '';
   const map = [], long = [];
   let loose = false;
   let barLen = (p.pickup || bar) * 3, pos = 0, bars = 0, acc = new Map(), prev = null, inGroup = 0;
   const endBar = () => {
     bars++;
-    if (pos > barLen) long.push(bars);
+    if (pos > barLen) long.push(label(bars));
     body += bars % 4 === 0 ? ' |\n' : ' | ';
     pos = 0; barLen = bar * 3; acc = new Map(); prev = null;
+  };
+  // Meldung zu einem falschen Abschnitt
+  const badText = (s, n) => {
+    const want = n === 1 && p.pickup ? p.pickup * 3 : bar * 3;
+    const name = label(n);
+    if (n === 1 && p.pickup) return `${name} hat ${amount(s.len)} – eingestellt ${amount(want) === '1 ' + unitName ? 'ist' : 'sind'} ${amount(want)}.`;
+    let t = `${name} hat ${s.len < want ? 'nur ' : ''}${amount(s.len)} – im ${p.meter}-Takt sind es ${amount(want)}.`;
+    if (n === 1 && s.len < want) t += ' Ist es ein Auftakt? Dann oben bei „Auftakt“ einstellen.';
+    else if (s.len > want * 1.5) t += ' Fehlt dort ein Taktstrich?';
+    return t;
   };
   // Text einer Note (oder eines Teils davon) mit Akkord, Vorzeichen, Länge und Haltebogen
   const noteText = (n, len, first, tieOut) => {
@@ -148,9 +206,26 @@ export function pieceAbc(piece) {
     }
     return txt + abcLetter(n.m, s) + (len === 1 ? '' : len) + (tieOut ? '-' : '');
   };
+  let lastNote = -1;
+  p.notes.forEach((n, i) => { if (!isBar(n)) lastNote = i; });
+  let curSeg = null;
   p.notes.forEach((n, idx) => {
-    const hasNext = idx < p.notes.length - 1;
+    const hasNext = idx < lastNote;
     let start = -1;
+    if (isBar(n)) {
+      // Taktstrich vom Nutzer: Takt schließen (bei einem richtigen Abschnitt hat die App ihn schon geschlossen)
+      if (pos > 0) endBar();
+      const at = body.lastIndexOf('|');
+      if (at >= 0) map[idx] = [header.length + at, header.length + at + 1];
+      curSeg = null;
+      return;
+    }
+    if (segAt.has(idx)) {
+      curSeg = segAt.get(idx);
+      // Falscher Abschnitt: als ein Takt zeichnen, nichts teilen
+      if (!curSeg.ok) { barLen = Infinity; bad.push({ label: label(bars + 1), text: badText(curSeg, bars + 1), notes: [] }); }
+    }
+    if (curSeg && !curSeg.ok) bad[bad.length - 1].notes.push(idx);
     if (n.tri) {
       // Triole: ganz schreiben, Gruppe mit (3:2:n beginnen
       const g = groups.get(idx);
@@ -192,14 +267,14 @@ export function pieceAbc(piece) {
   if (pos > 0) bars++;
   body = body.replace(/[\s|]+$/, '');
   if (!p.notes.length) body = `x${p.pickup || bar}`;   // leeres Notensystem
-  return { abc: `${header}${body} |]`, map, bars, open, long, loose };
+  return { abc: `${header}${body} |]`, map, bars, open, long, loose, manual, bad };
 }
 
 // Stück → „Lied“ für die Üben-Ansicht
 export function pieceSong(piece) {
   const p = normalizePiece(piece);
   const key = keyById(p.key);
-  const midis = p.notes.filter((n) => n.m !== null).map((n) => n.m);
+  const midis = p.notes.filter((n) => !isBar(n) && n.m !== null).map((n) => n.m);
   return {
     id: `st-${p.id}`, title: p.title.trim() || 'Ohne Titel', group: 'eigene', qpm: p.qpm,
     key: key.name, signs: key.signs,

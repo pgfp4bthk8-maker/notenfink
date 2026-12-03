@@ -278,6 +278,9 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .key.down { background: var(--orange) !important; }
 .ed-foot { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 16px 0 6px; }
 #ed-notes .nf-sel, #ed-notes .nf-sel path { fill: var(--blue); stroke: var(--blue); }
+/* Takt stimmt nicht (seit 0.12.0) – im Notenblatt immer dasselbe Rot, unabhängig vom Aussehen */
+#ed-notes .nf-barerr, #ed-notes .nf-barerr path { fill: #d43c3c; stroke: #d43c3c; }
+.ed-err { color: var(--red); font-weight: 700; }
 
 
 /* ---------- Aussehen je Profil (seit 0.10.0) ---------- */
