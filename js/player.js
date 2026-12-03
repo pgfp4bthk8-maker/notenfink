@@ -3,7 +3,7 @@
 // Still: Die App macht dabei keinen Ton (CLAUDE.md, Regel 2). Den Takt zeigen Vorzähler und Cursor.
 
 import { meterBeats } from './songs.js';
-import { buildTargets, judgeNote, LEVELS } from './judge.js';
+import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -131,21 +131,30 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const scoreTime = (t) => t - run.latency - run.musicStart;
 
   function evaluate(i) {
-    const tg = run.targets[i];
+    const orig = run.targets[i];
     const L = LEVELS[run.level];
+    // Mitlaufend („locker“): die Note um den Abstand verschoben bewerten, den das Kind gerade hinter dem Ball liegt
+    const lag = L.follow ? run.lag : 0;
+    const tg = lag ? { ...orig, start: orig.start + lag, end: orig.end + lag, prevStart: orig.prevStart == null ? null : orig.prevStart + lag } : orig;
     const lo = tg.start - L.onsetMs - 60, hi = tg.end + L.onsetMs + 60;
     const frames = [];
     for (const f of run.frames) { const t = scoreTime(f.t); if (t >= lo - 300 && t <= hi) frames.push({ t, midi: f.midi, rms: f.rms }); }
     const r = judgeNote(tg, frames, run.level);
+    r.lag = lag;
     run.results[i] = r;
-    tg.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : 'nf-bad'));
+    // Abstand Einsatz − Notenbeginn nach der Uhr merken (für das Mitlaufen und den Hinweis im Ergebnis)
+    if (orig.midi != null && r.onset != null) {
+      run.offsets.push(r.onset - orig.start);
+      if (L.follow) run.lag = followLag(run.offsets, run.lag);
+    }
+    orig.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : 'nf-bad'));
   }
 
   function evaluateDue(final) {
     if (!run || run.musicStart == null) return;
     const now = scoreTime(performance.now());
     const L = LEVELS[run.level];
-    while (run.next < run.targets.length && (final || now > run.targets[run.next].end + L.onsetMs + 40)) evaluate(run.next++);
+    while (run.next < run.targets.length && (final || now > run.targets[run.next].end + (L.follow ? run.lag : 0) + L.onsetMs + 40)) evaluate(run.next++);
   }
 
   function endOfMusic() {
@@ -161,20 +170,25 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       const notes = run.targets.map((t, i) => ({ t, r: run.results[i] })).filter((x) => x.r && x.t.midi != null);
       const reasons = {};
       run.results.forEach((r) => { if (r && !r.ok) reasons[r.reason] = (reasons[r.reason] || 0) + 1; });
-      const summary = { total: notes.length, ok: notes.filter((x) => x.r.ok).length, all: results.length, allOk: results.filter((r) => r.ok).length, reasons };
+      // lagMs: wie weit das Kind im Schnitt hinter dem Ball lag (Median, ms; negativ = davor; null = zu wenig gehört)
+      const summary = { total: notes.length, ok: notes.filter((x) => x.r.ok).length, all: results.length, allOk: results.filter((r) => r.ok).length, reasons, lagMs: averageLag(run.offsets), follow: !!L.follow };
       // Messdaten zur Fehlersuche (z. B. Hall im Zimmer): was das Mikrofon wann gehört hat und wie jede Note bewertet wurde.
       // Zeiten in ms ab Musikbeginn, Verzögerung schon abgezogen; Tonhöhe notiert (MIDI, 60 = c').
       const r2 = (x, n) => (x == null ? null : Math.round(x * n) / n);
       summary.diag = {
         app: 'notenfink', type: 'messdaten', song: song.id, level: run.level, latencyMs: run.latency,
-        gate: r2(run.listener.gate, 10000), tempo: run.percent,
-        notes: run.targets.map((t, i) => ({ start: Math.round(t.start), end: Math.round(t.end), midi: t.midi, ok: run.results[i] ? run.results[i].ok : null, reason: run.results[i] ? run.results[i].reason : null })),
+        gate: r2(run.listener.gate, 10000), tempo: run.percent, lagMs: summary.lagMs,
+        notes: run.targets.map((t, i) => {
+          const r = run.results[i];
+          return { start: Math.round(t.start), end: Math.round(t.end), midi: t.midi, ok: r ? r.ok : null, reason: r ? r.reason : null,
+            onset: r && r.onset != null ? Math.round(r.onset) : null, lag: r ? Math.round(r.lag || 0) : null };
+        }),
         frames: run.frames.map((f) => [Math.round(scoreTime(f.t)), r2(f.midi, 100), r2(f.rms, 10000)]),
       };
       stopTimer(true);
       setState('done');
       if (hooks.onResult) hooks.onResult(summary);
-    }, run.latency + L.onsetMs + 120);
+    }, run.latency + (L.follow ? run.lag : 0) + L.onsetMs + 120);
   }
 
   function stopTimer(keepMarks) {
@@ -217,6 +231,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       run = {
         listener: listen.listener, level: LEVELS[listen.level] ? listen.level : 'locker', latency: listen.latencyMs || 0,
         targets: buildTargets(timer.noteTimings, targetOpts), frames: [], next: 0, results: [], musicStart: null, percent,
+        lag: 0, offsets: [],   // mitlaufende Bewertung („locker“): Abstand hinter dem Ball
       };
       const r = run;
       r.unsub = r.listener.onFrame((f) => { r.frames.push(f); evaluateDue(false); });
@@ -271,10 +286,14 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
 // Simulation zum Testen: spielt die Noten genau nach Plan. simErrors = true baut absichtlich Fehler ein
 // (jede 5. Note einen Halbton zu hoch, jede 7. Note 300 ms zu spät, jede 11. gar nicht).
+// simErrors = 'spaet': hinkt hinterher wie in den Messdaten vom 03.12.2026 – zuerst 260 ms, am Ende 560 ms,
+// dazu ± 40 ms Schwankung; Töne und Rhythmus in sich richtig.
 function simPlan(targets, musicAt, simErrors) {
+  const last = targets.length ? targets[targets.length - 1].end : 1;
   return targets.map((tg, i) => {
     const n = { at: musicAt + tg.start, dur: tg.end - tg.start, midi: tg.midi };
-    if (simErrors && tg.midi != null) {
+    if (simErrors === 'spaet') { n.at += 260 + 300 * tg.start / last + (i % 3 - 1) * 40; n.dur = Math.max(60, n.dur - 60); }
+    else if (simErrors && tg.midi != null) {
       if (i % 5 === 4) n.midi = tg.midi + 1;
       else if (i % 7 === 6) { n.at += 300; n.dur -= 300; }
       else if (i % 11 === 10) n.midi = null;

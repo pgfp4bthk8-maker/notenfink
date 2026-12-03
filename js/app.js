@@ -5,6 +5,7 @@
 // #/profile (Wer übt?).
 // Ohne Profil zeigt die App zuerst die Begrüßung (Profil anlegen).
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
+// (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
 import { createPlayer } from './player.js';
@@ -27,7 +28,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.13.1';
+export const APP_VERSION = '0.14.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -500,6 +501,18 @@ const timeSig = (abc) => {
 // Tempo-Anzeige im Schlag der Taktart: ♩ (Viertel), ♩. (punktierte Viertel bei 6/8), Halbe (2/2)
 const beatLabel = (len) => (len === 1.5 ? '♩.' : len === 2 ? 'Halbe' : len === 0.5 ? '♪' : '♩');
 
+// Hinweis im Ergebnis, wenn das Kind im Schnitt deutlich hinter (oder vor) dem Ball lag (seit 0.14.0).
+// Auf „locker“ läuft die Bewertung mit – so erfährt das Kind trotzdem, dass es auf den Ball achten soll.
+const LAG_TIP_MS = 150;
+function lagTip(lagMs, percent) {
+  if (lagMs == null || Math.abs(lagMs) < LAG_TIP_MS) return '';
+  const sec = (Math.round(Math.abs(lagMs) / 100) / 10).toFixed(1).replace('.', ',');
+  const text = lagMs > 0
+    ? `Du warst im Schnitt ${sec} s hinter dem Ball – achte auf den Ball${percent > TEMPO_MIN ? ' oder stell das Tempo langsamer' : ''}.`
+    : `Du warst im Schnitt ${sec} s vor dem Ball – warte auf den Ball.`;
+  return `<span class="lag-tip">${text}</span>`;
+}
+
 // ---------- Üben ----------
 function viewSong(id) {
   const song = songFor(id);
@@ -625,7 +638,7 @@ function viewSong(id) {
     text.textContent = share >= 0.9 ? 'Super!' : share >= 0.7 ? 'Gut gemacht!' : 'Weiter üben!';
     const top = Object.entries(result.reasons).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([k, n]) => `${n}× ${REASON_TEXT[k] || k}`).join(', ');
-    detail.innerHTML = `<b>${result.ok} von ${result.total}</b> Noten richtig${top ? `<br><span class="muted">${esc(top)}</span>` : ''}`;
+    detail.innerHTML = `<b>${result.ok} von ${result.total}</b> Noten richtig${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}`;
   };
 
   player = createPlayer($('#notes'), song, {
@@ -687,7 +700,7 @@ function viewSong(id) {
         const l = await getListener();
         l.setA4(pr.a4);
         if (first) mountMicBadge($('#mic'), l);
-        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: simMode() === 'fehler' };
+        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: simMode() === 'fehler' || simMode() === 'spaet' ? simMode() : false };
         msg.hidden = true;
       } catch (e) {
         msg.textContent = micError(e);

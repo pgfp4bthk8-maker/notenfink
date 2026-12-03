@@ -193,6 +193,7 @@ label.btn { cursor: pointer; }
 .done-text { font-size: 34px; font-weight: 800; margin: 6px 0 8px; }
 .done-detail { font-size: 20px; margin: 0 0 18px; }
 .done-detail:empty { display: none; }
+.lag-tip { display: block; margin: 12px auto 0; max-width: 30em; padding: 10px 14px; border-radius: 12px; background: var(--well); font-size: 17px; line-height: 1.35; }
 .diag-row { margin: 14px 0 0; }
 .linkish { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; }
 

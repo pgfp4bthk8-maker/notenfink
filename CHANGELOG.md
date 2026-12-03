@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.14.0 – 03.12.2026
+- **Mitlaufende Bewertung auf „locker“.** Viele Kinder spielen richtig, sind aber insgesamt ein Stück hinter dem Ball – bisher wurde dann fast jede Note rot („zu spät“). Jetzt läuft die Bewertung auf „locker“ mit: Ein richtiger Ton ist grün, wenn der Rhythmus in sich stimmt, auch wenn das Kind etwas hinterher ist.
+  - Einzelne Töne, die aus dem Rhythmus fallen, falsche Töne und zu kurze Töne werden weiter rot.
+  - Im Ergebnis steht ein Hinweis, z. B. „Du warst im Schnitt 0,4 s hinter dem Ball – achte auf den Ball oder stell das Tempo langsamer.“ So lernt man trotzdem, im Takt zu bleiben.
+  - Auf „normal“ und „streng“ bewertet die App wie bisher genau nach dem Ball. Den Hinweis gibt es dort auch.
+  - Grundlage waren die Messdaten eines echten Durchgangs: Statt 2 von 27 wären dort jetzt 21 von 25 Noten grün gewesen.
+
 ## 0.13.1 – 03.12.2026
 - **Fehler behoben: Nach dem Vorspielen wurde falsch bewertet.** Wer zuerst auf „🔊 Vorspielen“ getippt und danach im selben Lied „▶ Los“ gespielt hat, bekam fast alles rot angezeigt – die App erwartete jeden Ton einen Ganzton zu tief. Richtig gespielte Töne galten so als „zu hoch“. Jetzt bewertet die App immer nach den Noten, die zu sehen sind, egal ob vorher vorgespielt wurde.
   - Gefunden mit den Messdaten eines echten Durchgangs mit Trompete. Danke fürs Speichern!

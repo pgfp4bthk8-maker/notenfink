@@ -4,9 +4,11 @@
 // - cents:   wie weit der Ton daneben liegen darf (50 = Hauptsache der richtige Halbton)
 // - onsetMs: wie viel zu früh oder zu spät der Einsatz sein darf
 // - cover:   welcher Anteil der Notenlänge der richtige Ton klingen muss (Länge; bei Pausen: Stille)
+// - follow:  mitlaufend bewerten (seit 0.14.0, nur „locker“): Ist das Kind insgesamt etwas hinter dem Ball,
+//            rückt die Bewertung mit (siehe followLag). Es zählt, ob der Rhythmus in sich stimmt.
 
 export const LEVELS = {
-  locker: { name: 'locker', cents: 50, onsetMs: 220, cover: 0.5 },
+  locker: { name: 'locker', cents: 50, onsetMs: 220, cover: 0.5, follow: true },
   normal: { name: 'normal', cents: 35, onsetMs: 140, cover: 0.65 },
   streng: { name: 'streng', cents: 25, onsetMs: 90, cover: 0.8 },
 };
@@ -47,7 +49,8 @@ export function buildTargets(noteTimings, opts = {}) {
 
 // Eine Note bewerten.
 // frames: Messpunkte mit t bereits auf die Zeitachse der Noten umgerechnet (ms ab Musikbeginn, Verzögerung abgezogen).
-// Ergebnis: { ok, reason } – reason: 'ok' | 'nicht-gehoert' | 'zu-hoch' | 'zu-tief' | 'zu-frueh' | 'zu-spaet' | 'zu-kurz' | 'nicht-still'
+// Ergebnis: { ok, reason, onset? } – onset = Zeitpunkt, an dem der richtige Ton einsetzte (auch bei „zu spät“/„zu früh“);
+// reason:'ok' | 'nicht-gehoert' | 'zu-hoch' | 'zu-tief' | 'zu-frueh' | 'zu-spaet' | 'zu-kurz' | 'nicht-still'
 export function judgeNote(target, frames, level) {
   const L = LEVELS[level] || LEVELS.locker;
   const dur = target.end - target.start;
@@ -81,7 +84,7 @@ export function judgeNote(target, frames, level) {
     // Warum nicht? Später gekommen, falscher Ton oder gar nichts
     const all = frames.filter((f) => f.t >= target.start - early && f.t <= target.end + L.onsetMs);
     const firstRight = all.find((f, i) => match(f) && all[i + 1] && match(all[i + 1]));
-    if (firstRight) return { ok: false, reason: firstRight.t > target.start ? 'zu-spaet' : 'zu-frueh' };
+    if (firstRight) return { ok: false, reason: firstRight.t > target.start ? 'zu-spaet' : 'zu-frueh', onset: firstRight.t };
     const voiced = all.filter((f) => f.midi != null && f.t >= target.start && f.t <= target.end);
     if (voiced.length < 2) return { ok: false, reason: 'nicht-gehoert' };
     const dev = median(voiced.map((f) => f.midi - target.midi));
@@ -92,18 +95,36 @@ export function judgeNote(target, frames, level) {
   // Am Ende etwas Luft lassen: Vor der nächsten Note setzt man kurz ab (Zunge).
   const from = Math.max(onset, target.start - early);
   const span = frames.filter((f) => f.t >= from && f.t <= from + dur * 0.85);
-  if (span.length < 2) return { ok: true, reason: 'ok' };
+  if (span.length < 2) return { ok: true, reason: 'ok', onset };
   const cover = span.filter(match).length / span.length;
   // Sehr kurze Noten (Sechzehntel): Das Messfenster des Mikrofons (≈ 43 ms) verwischt Anfang und Ende,
   // deshalb unter 300 ms weniger Anteil verlangen (höchstens bis zur Hälfte).
   const need = L.cover * Math.min(1, Math.max(0.5, dur / 300));
-  if (cover >= need) return { ok: true, reason: 'ok' };
+  if (cover >= need) return { ok: true, reason: 'ok', onset };
   const voiced = span.filter((f) => f.midi != null);
   if (voiced.length >= span.length * need) {
     const dev = median(voiced.map((f) => f.midi - target.midi));
-    if (Math.abs(dev) * 100 > L.cents) return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
+    if (Math.abs(dev) * 100 > L.cents) return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief', onset };
   }
-  return { ok: false, reason: 'zu-kurz' };
+  return { ok: false, reason: 'zu-kurz', onset };
+}
+
+// Mitlaufende Bewertung („locker“): Um wie viel ms liegt das Kind gerade hinter dem Ball?
+// offsets: bisherige Abstände Einsatz − Notenbeginn (ms, positiv = später), lag: bisheriger Wert.
+// Neuer Wert = Median der letzten vier Abstände, die zum bisherigen Wert passen (Ausreißer über 400 ms
+// zählen nicht – das ist ein falscher Einsatz, kein Hinterherhinken). Begrenzt auf 0 … 800 ms.
+// Warum: Messdaten vom 03.12.2026 – Einsätze zuerst ≈ 260 ms spät, später 450–600 ms. Nach der Uhr nur
+// 1 von 25 Einsätzen im Fenster, mitlaufend 22 von 25. So zählt, ob der Rhythmus in sich stimmt.
+export const FOLLOW_MAX = 800;
+export function followLag(offsets, lag) {
+  const fit = offsets.filter((o) => Math.abs(o - lag) <= 400).slice(-4);
+  if (!fit.length) return lag;
+  return Math.max(0, Math.min(FOLLOW_MAX, median(fit)));
+}
+
+// Wie weit lag das Kind im Schnitt hinter dem Ball (ms, Median aller Einsätze)? null bei zu wenigen Einsätzen.
+export function averageLag(offsets) {
+  return offsets.length >= 4 ? Math.round(median(offsets)) : null;
 }
 
 // Einsätze finden (zum Einmessen): ein Ton beginnt, wenn ein erkannter Ton deutlich lauter ist als kurz davor

@@ -4,7 +4,7 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitschert.
 
-**Version:** 0.13.1
+**Version:** 0.14.0
 
 ## Was die App kann
 
@@ -20,6 +20,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Vorspielen** mit Trompetenklang, im eingestellten Tempo
 - **Klavier-Akkorde** über den Noten, in der Tonart der Trompetennoten – das Klavier transponiert selbst (deutsche oder englische Schreibweise)
 - **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
+- **Mitlaufende Bewertung auf „locker“:** Wer insgesamt etwas hinter dem Ball ist, bekommt richtige Töne trotzdem grün, solange der Rhythmus in sich stimmt – mit einem Hinweis, um wie viel man hinterher war
 - **Einstellungen:** Strenge (locker / normal / streng), Kammerton 440/442 Hz, Verzögerung einmessen, Mikrofon testen
 - Ganz still beim Spielen, Bildschirm bleibt an, läuft offline
 
