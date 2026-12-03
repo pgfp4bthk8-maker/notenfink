@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.13.1 – 03.12.2026
+- **Fehler behoben: Nach dem Vorspielen wurde falsch bewertet.** Wer zuerst auf „🔊 Vorspielen“ getippt und danach im selben Lied „▶ Los“ gespielt hat, bekam fast alles rot angezeigt – die App erwartete jeden Ton einen Ganzton zu tief. Richtig gespielte Töne galten so als „zu hoch“. Jetzt bewertet die App immer nach den Noten, die zu sehen sind, egal ob vorher vorgespielt wurde.
+  - Gefunden mit den Messdaten eines echten Durchgangs mit Trompete. Danke fürs Speichern!
+  - Der Fehler steckte seit Version 0.4.0 drin. Sterne, die deswegen gefehlt haben, lassen sich jetzt nachholen.
+
 ## 0.13.0 – 03.12.2026
 - **Gehör mit dem Fink.** Neuer Bereich auf der Startseite: Der Fink pfeift vor, und dein Kind schult sein Gehör. Drei Übungen, jede mit eigenen Stufen:
   - **🐦 Nachspielen:** Der Fink pfeift zwei bis sechs Töne, dann spielt man sie auf der Trompete nach. Der erste Ton steht in den Noten, mit Griff. Danach zeigt die App alle Töne – grün richtig, rot falsch, mit dem Ton, der zu hören war. Wer den richtigen Ton eine Oktave höher oder tiefer spielt, bekommt ihn trotzdem gezählt.

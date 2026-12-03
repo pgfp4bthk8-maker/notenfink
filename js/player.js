@@ -202,6 +202,10 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const bpm = song.qpm * percent / 100 / beats.len;
     const beatMs = 60000 / bpm;
     const quarterMs = beatMs / beats.len;
+    // Tonhöhen für die Bewertung immer frisch aus den Noten rechnen: Das Vorspielen (synth.init mit midiTranspose)
+    // schreibt seine Verschiebung in die Noten hinein – danach stand jede erwartete Note einen Ganzton zu tief
+    // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).
+    if (!synth) visual.setUpAudio({ chordsOff: true });
     timer = new ABCJS.TimingCallbacks(visual, { qpm: bpm, eventCallback: onEvent });
     setState('play');
 
