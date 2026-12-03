@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.16.0 – 03.12.2026
+- **Klick beim Einzählen.** Neuer Schalter unter Einstellungen → „Klick beim Einzählen“: Dann klickt es beim Einzählen hörbar im Takt, die Eins etwas heller. Sobald der erste Ton dran ist, ist es wieder still – den Takt zeigen dann Ball und Blinken.
+  - Hat ein Lied einen Auftakt, hört der Klick vor dem ersten Ton auf.
+  - Der Klick stört die Tonerkennung nicht: Er hat keine Tonhöhe, und beim Messen des Raumgeräuschs lässt die App die Klicks aus.
+  - Der Schalter ist zuerst aus. Kein Klick zu hören? Am iPad die Stummschaltung ausschalten und lauter stellen.
+
 ## 0.15.0 – 03.12.2026
 - **Deutlicheres Metronom.** Die ganze Metronom-Leiste über den Noten blinkt jetzt auf jedem Schlag kurz auf – auf der Eins orange, auf den anderen Schlägen blau. So sieht man den Takt auch aus dem Augenwinkel, während man die Noten liest. Der Ball springt weiter von Zahl zu Zahl.
   - Das Blinken ist lautlos, wie alles während des Spielens.

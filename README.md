@@ -4,7 +4,7 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitschert.
 
-**Version:** 0.15.0
+**Version:** 0.16.0
 
 ## Was die App kann
 
@@ -14,7 +14,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
 - **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
 - **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß
-- **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl, und die ganze Leiste blinkt auf jedem Schlag (die Eins orange)
+- **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl, und die ganze Leiste blinkt auf jedem Schlag (die Eins orange); auf Wunsch klickt es beim Einzählen hörbar
 - Ein **Cursor** läuft im Takt über die Noten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos
 - **Vorspielen** mit Trompetenklang, im eingestellten Tempo
@@ -48,6 +48,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/app.js` | Oberfläche und Navigation |
 | `js/player.js` | Notenansicht mit Vorzähler, Cursor und Färben der Noten |
 | `js/metronome.js` | Einzählen und visuelles Metronom |
+| `js/click.js` | Klick beim Einzählen |
 | `js/pieces.js` | Eigene Stücke: Datenmodell und Umwandlung in Noten |
 | `js/editor.js` | Eingabe eigener Stücke mit Bildschirm-Klaviatur |
 | `js/exercises.js` | Lernpfad (Stufen mit Erklärungen) und erzeugte Übungen |

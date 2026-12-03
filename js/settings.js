@@ -6,6 +6,7 @@ const KEY = 'notenfink-geraet';
 export const DEFAULTS = {
   listen: true,        // Mikrofon hört beim Üben zu
   metro: true,         // visuelles Metronom läuft beim Spielen weiter (eingezählt wird immer)
+  countClick: false,   // hörbarer Klick beim Einzählen, nur vor dem ersten Ton (seit 0.16.0)
   level: 'locker',     // Strenge der Bewertung: 'locker' | 'normal' | 'streng'
   a4: 440,             // Kammerton in Hz (440 oder 442) – gilt für Bewertung und Anzeige
   latencyMs: 80,       // Verzögerung des Mikrofons (eingemessen), in Millisekunden
@@ -23,6 +24,7 @@ export function loadSettings() {
   if (raw && typeof raw === 'object') {
     if (typeof raw.listen === 'boolean') s.listen = raw.listen;
     if (typeof raw.metro === 'boolean') s.metro = raw.metro;
+    if (typeof raw.countClick === 'boolean') s.countClick = raw.countClick;
     if (['locker', 'normal', 'streng'].includes(raw.level)) s.level = raw.level;
     if (raw.a4 === 440 || raw.a4 === 442) s.a4 = raw.a4;
     if (Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 && raw.latencyMs <= 500) s.latencyMs = Math.round(raw.latencyMs);

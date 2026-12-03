@@ -235,17 +235,21 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       };
       const r = run;
       r.unsub = r.listener.onFrame((f) => { r.frames.push(f); evaluateDue(false); });
-      // Raumgeräusch während der ersten Vorzähl-Schläge messen (da spielt noch niemand)
+      // Raumgeräusch während der ersten Vorzähl-Schläge messen (da spielt noch niemand).
+      // Kurz nach jedem Schlag nicht messen: Dort kann der Klick beim Einzählen klingen (seit 0.16.0).
+      const skip = Math.min(beatMs * 0.6, 180 + r.latency);
+      const nearBeat = (t) => (((t - t0) % beatMs) + beatMs) % beatMs < skip;
       setTimeout(() => {
         if (run !== r) return;
-        const quiet = r.frames.filter((f) => f.t < t0 + beatMs * Math.max(1, beats.count - 1) - 50).map((f) => f.rms).sort((a, b) => a - b);
+        const quiet = r.frames.filter((f) => f.t < t0 + beatMs * Math.max(1, beats.count - 1) - 50 && !nearBeat(f.t)).map((f) => f.rms).sort((a, b) => a - b);
         if (quiet.length > 5) r.listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
       }, Math.max(0, beatMs * Math.max(1, beats.count - 1) - 40));
       if (r.listener.sim) r.listener.sim.play(simPlan(r.targets, musicAt, listen.simErrors));
     }
 
-    // Taktraster für Einzählen und Metronom: Schlag n liegt bei t0 + n × beatMs, die Eins von Takt 1 bei n = count
-    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count });
+    // Taktraster für Einzählen und Metronom: Schlag n liegt bei t0 + n × beatMs, die Eins von Takt 1 bei n = count.
+    // musicAt = erster Ton (bei Auftakt noch im Zähl-Takt) – bis dahin darf beim Einzählen geklickt werden.
+    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt });
 
     // Musik (Cursor, Bewertung) genau zu musicAt starten; setTimeout kommt manchmal etwas früh → nachfassen
     const go = () => {

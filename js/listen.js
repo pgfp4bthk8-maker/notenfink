@@ -3,6 +3,7 @@
 // Zum Testen ohne Trompete gibt es eine Simulation (sim), die Töne nur in den Analyser schickt – nie in den Lautsprecher.
 
 import { yin, rms, midiFromHz } from './pitch.js';
+import { playClick } from './click.js';
 
 const FFT = 2048;   // bei 48 kHz ≈ 43 ms Signal pro Messung
 
@@ -118,6 +119,10 @@ function createSim(ctx, analyser, opts) {
         const off = setTimeout(() => gain.gain.setTargetAtTime(0, ctx.currentTime, 0.008), Math.max(0, n.at + n.dur * 0.9 - performance.now()));
         timers.push(on, off);
       });
+    },
+    // Klick beim Einzählen, wie ihn das Mikrofon im Zimmer hören würde (zum Prüfen, dass er nicht stört)
+    click(at, one) {
+      timers.push(setTimeout(() => playClick(ctx, analyser, ctx.currentTime, one), Math.max(0, at - performance.now())));
     },
     cancel() { timers.forEach(clearTimeout); timers.length = 0; gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setValueAtTime(0, ctx.currentTime); },
     stop() { this.cancel(); try { osc.stop(); } catch (e) { /* schon aus */ } },

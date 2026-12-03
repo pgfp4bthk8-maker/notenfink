@@ -15,6 +15,7 @@ import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
+import { createClicker, countInClicks } from './click.js';
 import { chordsForDisplay } from './chords.js';
 import { pieceSong, newPiece, keyById } from './pieces.js';
 import { viewEditor } from './editor.js';
@@ -28,7 +29,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.15.0';
+export const APP_VERSION = '0.16.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -582,6 +583,8 @@ function viewSong(id) {
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
   cleanup.push(() => { if (stopMetro) stopMetro(); });
+  const clicker = createClicker();   // Klick beim Einzählen (Einstellung countClick)
+  cleanup.push(() => clicker.close());
 
   // Durchgang eintragen: Übe-Zeit, Serie und – wenn zugehört wurde – Sterne
   async function record(r) {
@@ -645,7 +648,17 @@ function viewSong(id) {
     // Einzählen und Metronom in einer Leiste über den Noten (bleibt beim Scrollen oben stehen)
     onGrid(grid) {
       if (stopMetro) { stopMetro(); stopMetro = null; }
-      if (grid) stopMetro = startMetro(metroEl, grid, { keepRunning: loadSettings().metro });
+      clicker.cancel();
+      if (!grid) return;
+      const st = loadSettings();
+      stopMetro = startMetro(metroEl, grid, { keepRunning: st.metro });
+      // Klick beim Einzählen – nur vor dem ersten Ton, danach ist es still (Regel 2)
+      if (st.countClick) {
+        const clicks = countInClicks(grid);
+        clicker.schedule(clicks);
+        // Simulation: Das Mikrofon würde den Klick im Zimmer mithören – also auch in den Analyser
+        if (listener && listener.sim && player.mode === 'play') clicks.forEach((c) => listener.sim.click(c.at, c.one));
+      }
     },
     onState(s, mode) {
       const busy = s === 'play' || s === 'loading';
@@ -693,6 +706,7 @@ function viewSong(id) {
     done.hidden = true;
     window.scrollTo({ top: 0 });
     const s = loadSettings();
+    if (s.countClick) clicker.unlock();   // Ton-Kanal im Fingertipp holen (Safari)
     let listen = null;
     if (s.listen) {
       try {
@@ -722,6 +736,7 @@ function viewSong(id) {
     done.hidden = true;
     msg.hidden = true;
     window.scrollTo({ top: 0 });
+    if (loadSettings().countClick) clicker.unlock();
     try { await player.startDemo(Number(tempo.value)); } catch (e) {
       msg.textContent = 'Vorspielen geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
       msg.hidden = false;
@@ -784,6 +799,12 @@ function viewSettings() {
         ${seg('metro', s.metro, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
+        <h2>Klick beim Einzählen</h2>
+        <p class="muted">Beim Einzählen klickt es hörbar im Takt, die Eins etwas heller. Sobald der erste Ton dran ist, ist es still –
+          dann zeigen Ball und Blinken den Takt. Kein Klick zu hören? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
+        ${seg('countClick', s.countClick, [[true, 'An'], [false, 'Aus']])}
+      </section>
+      <section class="panel">
         <h2>Klavier-Akkorde</h2>
         <p class="muted">Akkordsymbole über den Noten für die Begleitung am Klavier. Sie stehen in <b>derselben Tonart wie die
           Trompetennoten</b> und passen so zu dem, was man liest. ${esc(pianoTransposeText())}
@@ -837,7 +858,7 @@ function viewSettings() {
   app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
-    if (key === 'listen' || key === 'metro' || key === 'chords') val = val === 'true';
+    if (key === 'listen' || key === 'metro' || key === 'chords' || key === 'countClick') val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     if (key === 'level') levelHelp(val);
