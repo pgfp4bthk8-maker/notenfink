@@ -4,7 +4,7 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.9.0
+**Version:** 0.10.0
 
 ## Was die App kann
 
@@ -12,6 +12,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert
 - **Übungen mit Lernpfad:** 16 Stufen mit Erklärungen; die App erzeugt Übungen selbst (vom Blatt, Rhythmus, Tonleiter, lange Töne und Bindungen) und schaltet die nächste Stufe frei
 - **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst – die Stücke bleiben nur auf dem Gerät
 - **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
+- **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß
 - **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl
 - Ein **Cursor** läuft im Takt über die Noten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos

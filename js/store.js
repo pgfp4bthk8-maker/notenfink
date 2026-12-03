@@ -14,6 +14,8 @@ const DB_NAME = 'notenfink';
 const DB_VERSION = 1;
 const STORE = 'daten';           // Schlüssel: 'stand' (aktuell), 'vorher' (vor dem letzten Einspielen), 'unlesbar' (Rettung)
 export const SCHEMA = 1;
+// Aussehen je Profil (CLAUDE.md: verspielt / jugendlich / schlicht). Das Notenblatt bleibt immer schwarz auf weiß.
+export const LOOKS = ['verspielt', 'jugendlich', 'schlicht'];
 const LOG_MAX = 3000;            // so viele Übe-Einträge werden aufgehoben (reicht für Jahre)
 const META = 'notenfink-sicherung';   // Stand der Sicherung (localStorage, gehört zum Gerät)
 export const BACKUP_DUE_DAYS = 7;
@@ -34,6 +36,7 @@ function migrate(d) {
   d.profiles.forEach((p) => {
     if (!p.instrument) p.instrument = 'trompete';
     if (!['locker', 'normal', 'streng'].includes(p.level)) p.level = 'locker';
+    if (!LOOKS.includes(p.look)) p.look = 'verspielt';
     if (p.a4 !== 440 && p.a4 !== 442) p.a4 = 440;
   });
   d.schema = SCHEMA;

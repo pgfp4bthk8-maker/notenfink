@@ -21,10 +21,10 @@ import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
-  UNLOCK_RUNS, addPiece,
+  UNLOCK_RUNS, addPiece, LOOKS,
 } from './store.js';
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.10.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,6 +46,20 @@ function currentProfile() {
   const s = getState();
   return profileById(loadSettings().profileId) || s.profiles[0] || null;
 }
+// Aussehen des Profils anwenden: Farben über CSS-Variablen (body[data-look]), dazu die Farbe der Statusleiste
+const LOOK_INFO = {
+  verspielt: { name: 'Verspielt', text: 'warm und bunt, mit großem Fink', colors: ['#fff8e7', '#f2a33a', '#3b6fd8'], bar: '#f2a33a' },
+  jugendlich: { name: 'Jugendlich', text: 'dunkel, mit Türkis', colors: ['#151a22', '#16b8a6', '#7d8bff'], bar: '#151a22' },
+  schlicht: { name: 'Schlicht', text: 'hell und ruhig', colors: ['#f4f5f7', '#2f6fb3', '#4b5563'], bar: '#f4f5f7' },
+};
+function applyLook() {
+  const p = currentProfile();
+  const look = p && LOOKS.includes(p.look) ? p.look : 'verspielt';
+  if (document.body.dataset.look !== look) document.body.dataset.look = look;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
+}
+
 // Strenge und Kammerton gehören zum Profil; ohne Profil gelten die Geräte-Werte
 function prefs() {
   const p = currentProfile(), s = loadSettings();
@@ -399,6 +413,11 @@ function viewProfiles() {
           <select id="stage-sel" aria-label="Lernstufe">${STAGES.map((st, k) => `<option value="${k + 1}"${k + 1 === unlockedStage(cur) ? ' selected' : ''}>Stufe ${k + 1}: ${esc(st.title)}</option>`).join('')}</select>
           <button class="btn" type="submit">Übernehmen</button>
         </form>
+        <h3>Aussehen</h3>
+        <p class="muted">Gilt nur für ${esc(cur.name)}. Die Noten bleiben immer schwarz auf weiß.</p>
+        <div class="looks">${LOOKS.map((l) => `<button class="look-pick${cur.look === l || (!LOOKS.includes(cur.look) && l === 'verspielt') ? ' on' : ''}" data-look="${l}" type="button">
+          <span class="swatch">${LOOK_INFO[l].colors.map((c) => `<span style="background:${c}"></span>`).join('')}</span>
+          ${esc(LOOK_INFO[l].name)}<span class="muted small">${esc(LOOK_INFO[l].text)}</span></button>`).join('')}</div>
         <p><button class="btn danger" id="delete" type="button">Profil „${esc(cur.name)}“ löschen …</button></p>
       </section>` : ''}
     </main>`;
@@ -425,6 +444,10 @@ function viewProfiles() {
     try { await updateProfile({ name: name.slice(0, 40) }); } catch (err) { /* Banner zeigt den Grund */ }
     route();
   });
+  app.querySelectorAll('.look-pick').forEach((b) => b.addEventListener('click', async () => {
+    try { await updateProfile({ look: b.dataset.look }); } catch (err) { /* Banner zeigt den Grund */ }
+    route();
+  }));
   app.querySelector('#stage-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = Number(app.querySelector('#stage-sel').value);
@@ -944,6 +967,7 @@ async function route() {
   const parts = path.split('/');
   window.scrollTo({ top: 0 });
   const noProfile = !getState().profiles.length && !storageProblem();
+  applyLook();
   if (parts[0] === 'einstellungen') { keepAwake(false); viewSettings(); }
   else if (noProfile) { keepAwake(false); viewWelcome(); }
   else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));

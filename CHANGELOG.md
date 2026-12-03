@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.10.0 – 03.12.2026
+- **Aussehen je Profil.** Unter „👤 Wechseln“ → Profil ändern → **Aussehen** lässt sich für jedes Kind wählen:
+  - **Verspielt** – warm und bunt, mit großem Fink (wie bisher),
+  - **Jugendlich** – dunkel, mit Türkis und Violett,
+  - **Schlicht** – hell und ruhig, in Grau und Blau.
+  - Die Noten bleiben in jedem Aussehen schwarz auf weiß und gut lesbar, nur die Rückmeldung ist farbig.
+  - Beim Wechsel des Profils wechselt das Aussehen mit.
+
 ## 0.9.0 – 03.12.2026
 - **Eigene Stücke abtippen.** Auf der Startseite gibt es den neuen Bereich **„Meine Stücke“**. Mit „＋ Stück abtippen“ lassen sich Noten aus dem Heft oder vom Orchester eingeben – danach übt man sie wie die Lieder: mit Cursor, Metronom, Zuhören, Sternen und Vorspielen.
   - **Eingabe am iPad:** Notenlänge wählen (Ganze bis 16tel, Punkt), dann den Ton auf der **Klaviatur** antippen. Dazu Pause, Haltebogen, ♯/♭ tauschen, Akkord fürs Klavier, Löschen und Zurück.
