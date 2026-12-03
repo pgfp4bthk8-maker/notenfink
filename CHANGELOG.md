@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.7.1 – 03.12.2026
+- **Klavier-Akkorde jetzt in der Tonart der Trompetennoten.** Vorher standen die Akkorde klingend da (einen Ganzton tiefer) und passten damit nicht zu den Noten, die man liest – das hat beim Mitlesen verwirrt.
+  - Jetzt passen Akkorde und Noten zusammen: Stehen die Trompetennoten in C-Dur, steht auch der Akkord C da.
+  - Damit Klavier und B-Trompete zusammen klingen, am Klavier **„Transpose −2“** einstellen (einen Ganzton tiefer). Der Hinweis steht unter den Noten und in den Einstellungen.
+
 ## 0.7.0 – 03.12.2026
 - **Klavier-Akkorde für die Begleitung.** Mit dem neuen Knopf **„🎹 Akkorde“** in der Lied-Ansicht stehen Akkordsymbole über den Noten – gut lesbar fürs Klavier.
   - Die Akkorde stehen **klingend** da, also einen Ganzton tiefer als die Trompetennoten (notiert C-Dur = klingend B-Dur). So passen Klavier und Trompete zusammen.

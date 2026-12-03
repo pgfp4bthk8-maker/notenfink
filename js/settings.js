@@ -11,7 +11,7 @@ export const DEFAULTS = {
   latencyMs: 80,       // Verzögerung des Mikrofons (eingemessen), in Millisekunden
   calibrated: false,   // wurde schon eingemessen?
   profileId: null,     // zuletzt benutztes Profil (die App öffnet direkt darin)
-  chords: false,       // Klavier-Akkorde über den Noten (klingend), seit 0.7.0
+  chords: false,       // Klavier-Akkorde über den Noten (notierte Tonart), seit 0.7.0
   notation: 'de',      // Akkord-Schreibweise: 'de' (B = Bb, H = B) oder 'en'
 };
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.

@@ -4,7 +4,7 @@
 Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert.
 
-**Version:** 0.7.0
+**Version:** 0.7.1
 
 ## Was die App kann
 
@@ -13,7 +13,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorsingt und bei Erfolgen zwitschert
 - Ein **Cursor** läuft im Takt über die Noten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos
 - **Vorspielen** mit Trompetenklang, im eingestellten Tempo
-- **Klavier-Akkorde** über den Noten, klingend fürs Klavier (deutsche oder englische Schreibweise)
+- **Klavier-Akkorde** über den Noten, in der Tonart der Trompetennoten – das Klavier transponiert selbst (deutsche oder englische Schreibweise)
 - **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
 - **Einstellungen:** Strenge (locker / normal / streng), Kammerton 440/442 Hz, Verzögerung einmessen, Mikrofon testen
 - Ganz still beim Spielen, Bildschirm bleibt an, läuft offline
@@ -43,7 +43,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/app.js` | Oberfläche und Navigation |
 | `js/player.js` | Notenansicht mit Vorzähler, Cursor und Färben der Noten |
 | `js/metronome.js` | Einzählen und visuelles Metronom |
-| `js/chords.js` | Klavier-Akkorde: transponieren, deutsche/englische Schreibweise |
+| `js/chords.js` | Klavier-Akkorde: Schreibweise deutsch/englisch, ein-/ausblenden |
 | `js/store.js` | Profile, Sterne, Übe-Verlauf, Sicherung (IndexedDB) |
 | `js/pitch.js` | Tonhöhen-Erkennung (YIN-Verfahren) |
 | `js/listen.js` | Mikrofon und Simulation zum Testen |

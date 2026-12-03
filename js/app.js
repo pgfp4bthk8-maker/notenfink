@@ -18,11 +18,21 @@ import {
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS,
 } from './store.js';
 
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.7.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const instrument = INSTRUMENTS.trompete;
+
+// Akkorde stehen in der Tonart der Trompetennoten (notiert). Damit das Klavier passt,
+// stellt der Klavierspieler am Instrument „Transpose“ ein – das sagt dieser Hinweis.
+function pianoTransposeText() {
+  const t = instrument.transpose;
+  if (!t) return 'Das Klavier spielt ohne Transponieren mit.';
+  const how = { '-2': 'einen Ganzton tiefer', '2': 'einen Ganzton höher', '-1': 'einen Halbton tiefer', '1': 'einen Halbton höher' }[t]
+    || `${Math.abs(t)} Halbtöne ${t < 0 ? 'tiefer' : 'höher'}`;
+  return `Am Klavier „Transpose ${t > 0 ? '+' : '−'}${Math.abs(t)}“ einstellen (${how}), dann passt es zur ${instrument.name}.`;
+}
 
 // ---------- Profil ----------
 // Die App öffnet im zuletzt benutzten Profil (am 02.12.2026 so entschieden), Wechsel über „Wer übt?“.
@@ -302,7 +312,7 @@ function viewSong(id) {
     <div class="controls">
       <button class="play" id="play" type="button">▶ Los</button>
       <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
-      <button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier (klingend)">🎹 Akkorde</button>
+      <button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
@@ -316,7 +326,7 @@ function viewSong(id) {
     <p class="note-msg" id="msg" hidden></p>
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
-    ${settings.chords ? `<p class="info hint">🎹 Akkorde klingend fürs Klavier (einen Ganzton tiefer als die Trompetennoten).${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
+    ${settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -415,8 +425,9 @@ function viewSong(id) {
     async onResult(r) { result = r; await record(r); showDone(); },
   }, {
     transpose: instrument.transpose,
-    // Klavier-Akkorde: klingend (Trompete in B → einen Ganzton tiefer), Schreibweise wie eingestellt
-    abc: chordsForDisplay(song.abc, { show: settings.chords, steps: instrument.transpose, notation: settings.notation }),
+    // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
+    // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
+    abc: chordsForDisplay(song.abc, { show: settings.chords, steps: 0, notation: settings.notation }),
   });
   if (!player) return;
   const demoBtn = $('#demo');
@@ -523,8 +534,9 @@ function viewSettings() {
       </section>
       <section class="panel">
         <h2>Klavier-Akkorde</h2>
-        <p class="muted">Akkordsymbole über den Noten für die Begleitung am Klavier. Sie stehen <b>klingend</b> da, also einen Ganzton
-          tiefer als die Trompetennoten (notiert C-Dur = klingend B-Dur). Schnell umschalten geht auch beim Lied mit „🎹 Akkorde“.
+        <p class="muted">Akkordsymbole über den Noten für die Begleitung am Klavier. Sie stehen in <b>derselben Tonart wie die
+          Trompetennoten</b> und passen so zu dem, was man liest. ${esc(pianoTransposeText())}
+          Schnell umschalten geht auch beim Lied mit „🎹 Akkorde“.
           Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann „Zuhören“ ausschalten.</p>
         ${seg('chords', s.chords, [[true, 'An'], [false, 'Aus']])}
         <p class="muted">Schreibweise:</p>
