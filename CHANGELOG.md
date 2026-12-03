@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.7.0 – 03.12.2026
+- **Klavier-Akkorde für die Begleitung.** Mit dem neuen Knopf **„🎹 Akkorde“** in der Lied-Ansicht stehen Akkordsymbole über den Noten – gut lesbar fürs Klavier.
+  - Die Akkorde stehen **klingend** da, also einen Ganzton tiefer als die Trompetennoten (notiert C-Dur = klingend B-Dur). So passen Klavier und Trompete zusammen.
+  - Alle acht Weihnachtslieder haben einfache Begleitakkorde.
+  - Schreibweise unter Einstellungen → Klavier-Akkorde: **deutsch** (B = B-Dur, H = H-Dur) oder englisch (Bb, B).
+  - Spielt das Klavier mit, hört das Mikrofon beide Instrumente. Dann am besten „Zuhören“ ausschalten – ein Hinweis steht unter den Noten.
+  - Beim Vorspielen spielt die App weiterhin nur die Trompetenstimme.
+
 ## 0.6.0 – 03.12.2026
 - **Einmessen neu**, nach dem ersten Test mit echter Trompete:
   - Statt auf aufleuchtende Punkte zu reagieren, spielt man jetzt **mit dem Metronom-Ball** mit: Er zählt einen Takt ein, danach 6 kurze Töne genau mit dem Ball. Vorher hat die Reaktionszeit (etwa 0,2 Sekunden) das Ergebnis verfälscht.

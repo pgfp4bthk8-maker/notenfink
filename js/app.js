@@ -11,13 +11,14 @@ import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
+import { chordsForDisplay } from './chords.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS,
 } from './store.js';
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -301,6 +302,7 @@ function viewSong(id) {
     <div class="controls">
       <button class="play" id="play" type="button">▶ Los</button>
       <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
+      <button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier (klingend)">🎹 Akkorde</button>
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
@@ -314,6 +316,7 @@ function viewSong(id) {
     <p class="note-msg" id="msg" hidden></p>
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
+    ${settings.chords ? `<p class="info hint">🎹 Akkorde klingend fürs Klavier (einen Ganzton tiefer als die Trompetennoten).${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -410,9 +413,19 @@ function viewSong(id) {
       done.hidden = s !== 'done';
     },
     async onResult(r) { result = r; await record(r); showDone(); },
-  }, { transpose: instrument.transpose });
+  }, {
+    transpose: instrument.transpose,
+    // Klavier-Akkorde: klingend (Trompete in B → einen Ganzton tiefer), Schreibweise wie eingestellt
+    abc: chordsForDisplay(song.abc, { show: settings.chords, steps: instrument.transpose, notation: settings.notation }),
+  });
   if (!player) return;
   const demoBtn = $('#demo');
+  // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
+  $('#chords').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    saveSettings({ chords: !loadSettings().chords });
+    route();
+  });
 
   async function go() {
     done.hidden = true;
@@ -509,6 +522,15 @@ function viewSettings() {
         ${seg('metro', s.metro, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
+        <h2>Klavier-Akkorde</h2>
+        <p class="muted">Akkordsymbole über den Noten für die Begleitung am Klavier. Sie stehen <b>klingend</b> da, also einen Ganzton
+          tiefer als die Trompetennoten (notiert C-Dur = klingend B-Dur). Schnell umschalten geht auch beim Lied mit „🎹 Akkorde“.
+          Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann „Zuhören“ ausschalten.</p>
+        ${seg('chords', s.chords, [[true, 'An'], [false, 'Aus']])}
+        <p class="muted">Schreibweise:</p>
+        ${seg('notation', s.notation, [['de', 'Deutsch (B, H)'], ['en', 'Englisch (Bb, B)']])}
+      </section>
+      <section class="panel">
         <h2>Wie streng?${prof ? ` <span class="muted small">(für ${esc(prof.name)})</span>` : ''}</h2>
         ${seg('level', pr.level, [['locker', 'Locker'], ['normal', 'Normal'], ['streng', 'Streng']])}
         <p class="muted" id="level-help"></p>
@@ -552,7 +574,7 @@ function viewSettings() {
   app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
-    if (key === 'listen' || key === 'metro') val = val === 'true';
+    if (key === 'listen' || key === 'metro' || key === 'chords') val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     if (key === 'level') levelHelp(val);

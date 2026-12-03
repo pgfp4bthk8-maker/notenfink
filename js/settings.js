@@ -11,6 +11,8 @@ export const DEFAULTS = {
   latencyMs: 80,       // Verzögerung des Mikrofons (eingemessen), in Millisekunden
   calibrated: false,   // wurde schon eingemessen?
   profileId: null,     // zuletzt benutztes Profil (die App öffnet direkt darin)
+  chords: false,       // Klavier-Akkorde über den Noten (klingend), seit 0.7.0
+  notation: 'de',      // Akkord-Schreibweise: 'de' (B = Bb, H = B) oder 'en'
 };
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
 
@@ -26,6 +28,8 @@ export function loadSettings() {
     if (Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 && raw.latencyMs <= 500) s.latencyMs = Math.round(raw.latencyMs);
     if (typeof raw.calibrated === 'boolean') s.calibrated = raw.calibrated;
     if (typeof raw.profileId === 'string') s.profileId = raw.profileId;
+    if (typeof raw.chords === 'boolean') s.chords = raw.chords;
+    if (raw.notation === 'de' || raw.notation === 'en') s.notation = raw.notation;
   }
   return s;
 }

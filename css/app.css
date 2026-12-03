@@ -110,6 +110,11 @@ label.btn { cursor: pointer; }
   box-shadow: var(--shadow);
 }
 .demo.stop { background: var(--blue); color: #fff; }
+.chip {
+  min-height: 52px; padding: 0 16px; border-radius: 26px; cursor: pointer;
+  background: #fff; color: var(--muted); border: 3px solid #eadbb9; font-size: 17px; font-weight: 800; box-shadow: var(--shadow);
+}
+.chip.on { border-color: var(--orange); color: var(--orange-dark); background: #fff3d6; }
 .hint { font-size: 14px; margin-top: 10px; }
 
 .tempo { flex: 1 1 280px; max-width: 520px; }

@@ -17,6 +17,7 @@ const RENDER = {
   paddingleft: 10,
   paddingright: 10,
   wrap: { minSpacing: 1.6, maxSpacing: 2.6, preferredMeasuresPerLine: 4 },
+  format: { gchordfont: 'Helvetica 15 bold' },   // Klavier-Akkorde gut lesbar
 };
 
 // Länge des Auftakts in Vierteln (0 = kein Auftakt): Dauer bis zum ersten Taktstrich, wenn sie kürzer als ein Takt ist.
@@ -46,10 +47,14 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const ABCJS = window.ABCJS;
   if (!ABCJS) { el.textContent = 'Die Noten-Bibliothek fehlt (lib/abcjs-basic-min.js).'; return null; }
 
-  const visual = ABCJS.renderAbc(el, song.abc, RENDER)[0];
-  visual.setUpAudio();   // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab
+  // opts.abc: das Lied so, wie es angezeigt wird (z. B. mit klingenden Klavier-Akkorden, js/chords.js)
+  const abc = opts.abc || song.abc;
+  const visual = ABCJS.renderAbc(el, abc, RENDER)[0];
+  // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab.
+  // chordsOff: Akkorde dürfen nicht als Töne in die Bewertung rutschen.
+  visual.setUpAudio({ chordsOff: true });
   const svg = el.querySelector('svg');
-  const beats = meterBeats(song.abc);
+  const beats = meterBeats(abc);
   const pickup = pickupQuarters(visual);
   const meter = visual.getMeterFraction();
   const elemAt = (e) => visual.getElementFromChar(e.startChar);
