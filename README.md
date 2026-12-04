@@ -51,6 +51,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/metronome.js` | Einzählen und visuelles Metronom |
 | `js/click.js` | Klick beim Einzählen |
 | `js/beatmarks.js` | Zählzeiten unter den Takten |
+| `js/intervals.js` | Intervalle erklären (Klaviatur, Zählen) |
 | `js/pieces.js` | Eigene Stücke: Datenmodell und Umwandlung in Noten |
 | `js/editor.js` | Eingabe eigener Stücke mit Bildschirm-Klaviatur |
 | `js/exercises.js` | Lernpfad (Stufen mit Erklärungen) und erzeugte Übungen |

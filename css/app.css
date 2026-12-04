@@ -361,3 +361,26 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .look-pick.on { border-color: var(--orange); }
 .look-pick .swatch { display: flex; width: 96px; height: 40px; border-radius: 8px; overflow: hidden; }
 .look-pick .swatch span { flex: 1; }
+
+/* Intervalle erklären (js/intervals.js, Hör-Quiz ab Stufe 5). Klaviatur mit festen Farben wie die Tasten im Editor. */
+.iv-explain h2 { margin-top: 0; }
+.iv-rules { margin: 6px 0 8px; padding-left: 24px; font-size: 17px; line-height: 1.5; }
+.iv-cards { display: grid; gap: 14px; margin: 12px 0; }
+.iv-card { background: var(--well); border-radius: 14px; padding: 12px 14px; }
+.iv-card h3 { margin: 0 0 8px; font-size: 22px; }
+.iv-num { font-weight: 600; color: var(--muted); font-size: 17px; }
+.iv-card .muted { margin: 4px 0 10px; }
+.iv-count { font-weight: 800; font-size: 18px; margin: 8px 0 4px; }
+.iv-go { font-size: 18px; margin: 4px 0 0; }
+.iv-answer { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; margin: 0 0 12px; text-align: center; }
+.iv-answer[hidden], .iv-explain[hidden] { display: none; }
+.kb { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+.kb-w { fill: #fff; stroke: #555; stroke-width: 1.5; }
+.kb-w.cnt { fill: #e6eefc; }
+.kb-w.hl { fill: #ffd79a; }
+.kb-b { fill: #2b2b2b; }
+.kb-b.hl { fill: #e08a12; }
+.kb-n { fill: #3b6fd8; }
+.kb-n.hl { fill: #c9781a; }
+.kb-t { fill: #fff; font: 800 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.kb-c { fill: #888; font: 600 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }

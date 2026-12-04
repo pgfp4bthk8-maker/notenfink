@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.18.0 – 04.12.2026
+- **Intervalle werden erklärt.** Im Hör-Quiz ab Stufe 5 steht vor dem Start „Was ist ein Intervall?“: Man zählt die Notennamen vom unteren bis zum oberen Ton, beide mitgezählt – 3 Töne sind eine Terz, 5 eine Quinte, 8 eine Oktave. Zu jedem Intervall gibt es eine Klaviatur mit nummerierten Tasten, einen Knopf zum Anhören und eine Merkhilfe (z. B. „O Tan-nen-baum“ für die Quarte).
+- Nach jeder Antwort zeigt die Klaviatur das gerade gepfiffene Intervall und zählt es vor, z. B. „c' – d' – es' = 3 Töne → Terz“.
+- Die Töne im Intervall-Quiz sind jetzt so geschrieben, dass das Zählen immer aufgeht (c – es statt c – dis).
+
 ## 0.17.0 – 04.12.2026
 - **Schläge unter den Noten.** Unter jedem Takt stehen jetzt die Zählzeiten 1 2 3 4 – genau dort, wo der Schlag in den Noten liegt. Beim Spielen und Vorspielen leuchtet die Zahl, bei der der Ball gerade ist (die Eins orange, die anderen blau). So sieht man, dass eine halbe Note zwei Schläge dauert und wo die Achtel zwischen den Zahlen liegen.
   - Beim Auftakt stehen nur die Zahlen, die im Auftakt vorkommen (z. B. nur die „4“).

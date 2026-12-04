@@ -6,7 +6,7 @@
 // wann es weitergeht. Still während das Kind spielt (Regel 2): Solange das Mikrofon zuhört, pfeift niemand.
 
 import {
-  earType, earMax, earLevelText, earSongId, makeEarTask, createWhistle, segmentTones, compareTones, judgeRhythm,
+  earType, earMax, earLevel, earLevelText, earSongId, makeEarTask, createWhistle, segmentTones, compareTones, judgeRhythm,
   ANSWERS, EAR_SHARE,
 } from './ear.js';
 import { finchSvg } from './finch.js';
@@ -15,6 +15,7 @@ import { startMetro } from './metronome.js';
 import { findOnsets, LEVELS } from './judge.js';
 import { loadSettings } from './settings.js';
 import { noteName } from './pitch.js';
+import { INTERVALS, spellInterval, intervalKeyboard, countLine } from './intervals.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const starsHtml = (n) => `<span class="stars big" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -51,8 +52,10 @@ export function viewEar(root, typeId, env) {
         <button class="step" id="ear-up" type="button" aria-label="Schwerer">+</button>
       </div>
       <p class="ear-dots" id="ear-dots"></p>
+      <section class="panel iv-explain" id="ear-explain" hidden></section>
       <div class="metro" id="metro" hidden></div>
       <div class="sheet ear-sheet" id="ear-sheet" hidden><div id="ear-notes"></div></div>
+      <div class="iv-answer" id="ear-kb" hidden></div>
       <p class="ear-msg" id="ear-msg"></p>
       <div class="ear-answers" id="ear-answers" hidden></div>
       <div class="ear-actions">
@@ -103,7 +106,53 @@ export function viewEar(root, typeId, env) {
     if (listener && listener.sim) listener.sim.cancel();
   }
 
+  // Intervalle (Hör-Quiz ab Stufe 5): vor dem Start erklären – mit Klaviatur, Zählen und Anhören (seit 0.18.0)
+  const explainEl = $('#ear-explain'), kbEl = $('#ear-kb');
+  let explainedLevel = null;
+  function showExplain() {
+    const lv = earLevel(type.id, level);
+    const want = !!(lv && lv.explain);
+    explainEl.hidden = !want || !!round;
+    if (!want || explainedLevel === level) return;
+    explainedLevel = level;
+    const cards = lv.opts.map((id) => {
+      const info = INTERVALS[id];
+      const iv = spellInterval(60, info.num, info.semis);
+      return `<div class="iv-card">
+        <h3>${esc(info.name)} <span class="iv-num">= ${info.num} Töne</span></h3>
+        ${intervalKeyboard(iv)}
+        <p class="iv-count">${esc(countLine(iv, info.name))}</p>
+        <p class="muted">${esc(info.ex)}</p>
+        <button class="btn iv-play" type="button" data-iv="${id}">🔊 ${esc(info.name)} anhören</button>
+      </div>`;
+    }).join('');
+    explainEl.innerHTML = `
+      <h2>Was ist ein Intervall?</h2>
+      <p>Ein <b>Intervall</b> ist der Abstand zwischen zwei Tönen. So findest du heraus, wie er heißt:</p>
+      <ol class="iv-rules">
+        <li>Fang beim unteren Ton an – das ist die <b>1</b>.</li>
+        <li>Zähl jeden Notennamen bis zum oberen Ton mit: c, d, e, f, g … (auf dem Klavier die weißen Tasten).</li>
+        <li>Die Zahl beim oberen Ton sagt den Namen: 2 = Sekunde, 3 = Terz, 4 = Quarte, 5 = Quinte, 8 = Oktave.</li>
+      </ol>
+      <p class="muted">Ein ♯ oder ♭ ändert nichts am Zählen: c – es ist auch eine Terz.</p>
+      <div class="iv-cards">${cards}</div>
+      <p class="iv-go">Hör dir alle einmal an – dann <b>▶ Los</b>!</p>`;
+    explainEl.querySelectorAll('.iv-play').forEach((b) => b.addEventListener('click', async () => {
+      if (round) return;
+      try { await ensureAudio(); } catch (e) { msgEl.textContent = 'Der Ton ließ sich nicht starten. Bitte die Seite neu laden.'; return; }
+      abort();
+      const info = INTERVALS[b.dataset.iv];
+      const iv = spellInterval(60, info.num, info.semis);
+      const ms = [iv.low.midi, iv.high.midi];
+      setFinch('sing');
+      const { end } = whistle.play([{ m: ms[0], at: 0, dur: 700 }, { m: ms[1], at: 900, dur: 700 }]
+        .concat(ms.map((m) => ({ m, at: 1900, dur: 1000, vol: 0.55 }))), 100);
+      later(() => setFinch('normal'), end - performance.now() + 100);
+    }));
+  }
+
   function showLevel() {
+    showExplain();
     const st = earState(me(), type.id, max);
     $('#ear-lvl').innerHTML = `<b>Stufe ${level}</b> von ${max} · ${esc(earLevelText(type.id, level))}`;
     $('#ear-down').disabled = level <= 1 || !!round;
@@ -128,7 +177,7 @@ export function viewEar(root, typeId, env) {
       if (set && flags[i] != null) set.forEach((g) => g.classList.add(flags[i] ? 'nf-ok' : 'nf-bad'));
     });
   }
-  const hideSheet = () => { sheetBox.hidden = true; notesEl.innerHTML = ''; };
+  const hideSheet = () => { sheetBox.hidden = true; notesEl.innerHTML = ''; kbEl.hidden = true; };
 
   // Ton und Mikrofon holen – muss direkt im Fingertipp passieren (Safari), deshalb beide gleichzeitig
   async function ensureAudio() {
@@ -257,6 +306,7 @@ export function viewEar(root, typeId, env) {
   // ---------- Hör-Quiz ----------
   function presentQuiz() {
     hideSheet();
+    kbEl.hidden = true;
     say(esc(task.ask));
     answersEl.innerHTML = task.opts.map((o) => `<button class="btn ans" type="button" data-a="${o}">${esc(ANSWERS[o].label)}</button>`).join('');
     answersEl.hidden = false;
@@ -288,6 +338,12 @@ export function viewEar(root, typeId, env) {
     setFinch(ok ? 'happy' : 'normal');
     say(`${ok ? 'Richtig! ' : 'Nicht ganz. '}${esc(ANSWERS[task.answer].say)}`);
     showSheet(task.abc);
+    // Intervall nachzählen: dieselbe Klaviatur wie in der Erklärung, mit den Tönen dieser Aufgabe
+    if (task.iv) {
+      const name = ANSWERS[task.answer].label;
+      kbEl.innerHTML = `${intervalKeyboard(task.iv)}<p class="iv-count">Zähl mit: ${esc(countLine(task.iv, name))}</p>`;
+      kbEl.hidden = false;
+    }
     afterTask('↺ Nochmal anhören', playQuiz);
   }
 

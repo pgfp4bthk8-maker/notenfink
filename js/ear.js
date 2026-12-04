@@ -17,6 +17,7 @@
 import { stageConfig, midiOf, abcName, abcMidi, GRIFF, rngFrom, pick, pickWeighted } from './exercises.js';
 import { hzFromMidi } from './pitch.js';
 import { findOnsets } from './judge.js';
+import { INTERVALS, spellInterval, isWhite } from './intervals.js';
 
 export const EAR_TYPES = [
   { id: 'nach', title: 'Nachspielen', icon: '🐦', text: 'Der Fink pfeift vor – du spielst nach.', round: 5, mic: true,
@@ -51,9 +52,10 @@ const QUIZ = [
     ask: 'Ganz genau hinhören: höher, tiefer oder gleich?' },
   { kind: 'dur', opts: ['dur', 'moll'], text: 'Dur oder Moll?',
     ask: 'Der Fink pfeift einen Dreiklang – erst nacheinander, dann zusammen. Klingt er fröhlich (Dur) oder traurig (Moll)?' },
-  { kind: 'int', opts: ['terz', 'quinte', 'oktave'], text: 'Intervalle: Terz, Quinte, Oktave',
+  // Intervalle: vor dem Start erklärt die Ansicht sie mit einer Klaviatur (explain), nach jeder Antwort wird gezählt
+  { kind: 'int', opts: ['terz', 'quinte', 'oktave'], text: 'Intervalle: Terz, Quinte, Oktave', explain: true,
     ask: 'Wie weit liegen die zwei Töne auseinander?' },
-  { kind: 'int', opts: ['sekunde', 'terz', 'quarte', 'quinte', 'oktave'], text: 'Alle Intervalle bis zur Oktave',
+  { kind: 'int', opts: ['sekunde', 'terz', 'quarte', 'quinte', 'oktave'], text: 'Alle Intervalle bis zur Oktave', explain: true,
     ask: 'Welches Intervall ist das?' },
 ];
 export const ANSWERS = {
@@ -87,6 +89,7 @@ const RHY = [
 const LEVELS_OF = { nach: NACH, quiz: QUIZ, rhythmus: RHY };
 export const earLevels = (type) => LEVELS_OF[type] || [];
 export const earMax = (type) => earLevels(type).length;
+export const earLevel = (type, n) => earLevels(type)[n - 1] || null;
 export const earLevelText = (type, n) => (earLevels(type)[n - 1] || {}).text || '';
 export const earSongId = (type, n) => `ohr-${type}-${n}`;
 export function earTitle(id) {
@@ -144,13 +147,18 @@ function quizTask(rng, lv) {
       .concat(ms.map((m) => ({ m, at: 1600, dur: 1200, vol: 0.45 })));
     return { notes, answer, opts: lv.opts, ask: lv.ask, abc: abcOf(ms, true) };
   }
+  // Intervalle: unterer Ton immer eine weiße Taste (c' … a', Oktave bis f'), der obere passend geschrieben (c – es,
+  // nicht c – dis) – so geht das Zählen der Notennamen immer auf (js/intervals.js, seit 0.18.0)
   const answer = pick(rng, lv.opts);
   const s = pick(rng, ANSWERS[answer].semis);
-  const r = 60 + Math.floor(rng() * (answer === 'oktave' ? 7 : 10));
-  const ms = [r, r + s];
+  const roots = [];
+  for (let m = 60; m <= (answer === 'oktave' ? 65 : 69); m++) if (isWhite(m)) roots.push(m);
+  const iv = spellInterval(pick(rng, roots), INTERVALS[answer].num, s);
+  const ms = [iv.low.midi, iv.high.midi];
   const notes = [{ m: ms[0], at: 0, dur: 700 }, { m: ms[1], at: 900, dur: 700 }]
     .concat(ms.map((m) => ({ m, at: 1900, dur: 1000, vol: 0.55 })));
-  return { notes, answer, opts: lv.opts, ask: lv.ask, abc: abcOf(ms, true) };
+  const abc = `X:1\nM:none\nL:1/4\nK:C\n${iv.low.abc} ${iv.high.abc} [${iv.low.abc}${iv.high.abc}]2 |]`;
+  return { notes, answer, opts: lv.opts, ask: lv.ask, abc, iv };
 }
 
 function rhythmTask(rng, lv, level) {
