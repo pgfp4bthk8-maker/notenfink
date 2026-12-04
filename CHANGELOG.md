@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.17.0 – 04.12.2026
+- **Schläge unter den Noten.** Unter jedem Takt stehen jetzt die Zählzeiten 1 2 3 4 – genau dort, wo der Schlag in den Noten liegt. Beim Spielen und Vorspielen leuchtet die Zahl, bei der der Ball gerade ist (die Eins orange, die anderen blau). So sieht man, dass eine halbe Note zwei Schläge dauert und wo die Achtel zwischen den Zahlen liegen.
+  - Beim Auftakt stehen nur die Zahlen, die im Auftakt vorkommen (z. B. nur die „4“).
+  - Auch auf den Erklär-Seiten des Lernpfads beim Anhören.
+  - Abschalten unter Einstellungen → „Schläge unter den Noten“.
+- **Tempo startet bei 85 %** statt bei 60 %. Langsamer geht es weiter mit dem Regler.
+
 ## 0.16.0 – 03.12.2026
 - **Klick beim Einzählen.** Neuer Schalter unter Einstellungen → „Klick beim Einzählen“: Dann klickt es beim Einzählen hörbar im Takt, die Eins etwas heller. Sobald der erste Ton dran ist, ist es wieder still – den Takt zeigen dann Ball und Blinken.
   - Hat ein Lied einen Auftakt, hört der Klick vor dem ersten Ton auf.

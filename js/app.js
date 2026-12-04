@@ -29,7 +29,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.16.0';
+export const APP_VERSION = '0.17.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -120,7 +120,7 @@ function downloadText(name, text) {
 const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] })); } catch (e) { return false; } };
 
 // Tempo je Lied in Prozent, nur für diese Sitzung (dauerhaftes Speichern kommt mit den Profilen)
-const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 60;
+const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tempoOf = new Map();
 
 let player = null;
@@ -345,7 +345,7 @@ async function viewStage(n) {
       demoBtn.textContent = s === 'loading' ? '⏳ Lädt …' : s === 'play' ? '■ Stopp' : '🔊 Anhören';
       if (s !== 'play' && s !== 'loading') metroEl.hidden = true;
     },
-  }, { transpose: instrument.transpose });
+  }, { transpose: instrument.transpose, beatMarks: loadSettings().beatMarks });
   if (!player) return;
   demoBtn.addEventListener('click', async () => {
     if (player.state === 'play' || player.state === 'loading') { player.stop(); return; }
@@ -682,6 +682,7 @@ function viewSong(id) {
     async onResult(r) { result = r; await record(r); showDone(); },
   }, {
     transpose: instrument.transpose,
+    beatMarks: settings.beatMarks,   // Zählzeiten unter den Takten (seit 0.17.0)
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
     abc: chordsForDisplay(song.abc, { show: settings.chords, steps: 0, notation: settings.notation }),
@@ -805,6 +806,12 @@ function viewSettings() {
         ${seg('countClick', s.countClick, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
+        <h2>Schläge unter den Noten</h2>
+        <p class="muted">Unter jedem Takt stehen die Zählzeiten 1 2 3 4 – genau dort, wo der Schlag in den Noten liegt.
+          Beim Spielen leuchtet die Zahl, bei der der Ball gerade ist. So sieht man, wie lange eine Note dauert.</p>
+        ${seg('beatMarks', s.beatMarks, [[true, 'An'], [false, 'Aus']])}
+      </section>
+      <section class="panel">
         <h2>Klavier-Akkorde</h2>
         <p class="muted">Akkordsymbole über den Noten für die Begleitung am Klavier. Sie stehen in <b>derselben Tonart wie die
           Trompetennoten</b> und passen so zu dem, was man liest. ${esc(pianoTransposeText())}
@@ -858,7 +865,7 @@ function viewSettings() {
   app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
-    if (key === 'listen' || key === 'metro' || key === 'chords' || key === 'countClick') val = val === 'true';
+    if (key === 'listen' || key === 'metro' || key === 'chords' || key === 'countClick' || key === 'beatMarks') val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     if (key === 'level') levelHelp(val);

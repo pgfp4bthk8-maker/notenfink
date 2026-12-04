@@ -4,6 +4,7 @@
 
 import { meterBeats } from './songs.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
+import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -43,13 +44,21 @@ function pickupQuarters(visual) {
 const SYNTH_OPTIONS = { soundFontUrl: './sounds/', soundFontVolumeMultiplier: 3, program: 56, chordsOff: true };
 
 // opts.transpose: Instrument (Trompete in B: -2) – beim Vorspielen klingt jede Note so, wie die echte Trompete sie spielt.
+// opts.beatMarks: Zählzeiten unter jedem Takt, die im Takt aufleuchten (js/beatmarks.js, seit 0.17.0).
 export function createPlayer(el, song, hooks = {}, opts = {}) {
   const ABCJS = window.ABCJS;
   if (!ABCJS) { el.textContent = 'Die Noten-Bibliothek fehlt (lib/abcjs-basic-min.js).'; return null; }
 
   // opts.abc: das Lied so, wie es angezeigt wird (z. B. mit klingenden Klavier-Akkorden, js/chords.js)
   const abc = opts.abc || song.abc;
-  const visual = ABCJS.renderAbc(el, abc, RENDER)[0];
+  // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
+  const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...RENDER, paddingbottom: BEAT_PADDING })[0];
+  let visual;
+  if (opts.beatMarks) {
+    visual = draw(0);
+    const miss = beatSpaceMissing(el.querySelector('svg'));
+    if (miss > 0) visual = draw(miss);
+  } else visual = ABCJS.renderAbc(el, abc, RENDER)[0];
   // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab.
   // chordsOff: Akkorde dürfen nicht als Töne in die Bewertung rutschen.
   visual.setUpAudio({ chordsOff: true });
@@ -71,6 +80,16 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   cursor.setAttribute('width', '22');
   cursor.style.display = 'none';
   svg.insertBefore(cursor, svg.firstChild);
+
+  // Zählzeiten unter den Takten; leuchten beim Spielen und Vorspielen im Takt (Position aus der Uhr, wie das Metronom)
+  const beatMarks = opts.beatMarks ? createBeatMarks(svg, visual, beats) : null;
+  let beatRaf = 0;
+  const stopBeats = () => { cancelAnimationFrame(beatRaf); beatRaf = 0; if (beatMarks) beatMarks.clear(); };
+  const runBeats = (musicAt, beatMs) => {
+    if (!beatMarks) return;
+    const frame = () => { beatMarks.show((performance.now() - musicAt) / beatMs); beatRaf = requestAnimationFrame(frame); };
+    beatRaf = requestAnimationFrame(frame);
+  };
 
   let timer = null;
   let countTimeout = null;
@@ -159,6 +178,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
   function endOfMusic() {
     cursor.style.display = 'none';
+    stopBeats();
     if (demo) { const s = demo; setTimeout(() => { if (demo === s) { stopTimer(); setState('stop'); } }, 600); return; }   // Ton ausklingen lassen
     if (!run) { stopTimer(); setState('done'); return; }
     // noch kurz weiter zuhören, damit die letzte Note fertig bewertet werden kann
@@ -198,6 +218,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     if (run) { if (run.unsub) run.unsub(); if (run.listener.sim) run.listener.sim.cancel(); run = null; }
     if (demo) { try { demo.stop(); } catch (e) { /* schon aus */ } demo = null; }
     cursor.style.display = 'none';
+    stopBeats();
     lastTop = null;
     if (!keepMarks) clearMarks();
     if (hooks.onGrid) hooks.onGrid(null);   // Metronom aus
@@ -250,6 +271,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // Taktraster für Einzählen und Metronom: Schlag n liegt bei t0 + n × beatMs, die Eins von Takt 1 bei n = count.
     // musicAt = erster Ton (bei Auftakt noch im Zähl-Takt) – bis dahin darf beim Einzählen geklickt werden.
     if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt });
+    runBeats(musicAt, beatMs);
 
     // Musik (Cursor, Bewertung) genau zu musicAt starten; setTimeout kommt manchmal etwas früh → nachfassen
     const go = () => {

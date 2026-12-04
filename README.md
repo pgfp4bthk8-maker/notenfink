@@ -16,7 +16,8 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß
 - **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl, und die ganze Leiste blinkt auf jedem Schlag (die Eins orange); auf Wunsch klickt es beim Einzählen hörbar
 - Ein **Cursor** läuft im Takt über die Noten
-- **Tempo-Regler** von 40 % bis 100 % des Zieltempos
+- **Schläge unter den Noten**: Zählzeiten unter jedem Takt, die im Takt aufleuchten
+- **Tempo-Regler** von 40 % bis 100 % des Zieltempos (Start 85 %)
 - **Vorspielen** mit Trompetenklang, im eingestellten Tempo
 - **Klavier-Akkorde** über den Noten, in der Tonart der Trompetennoten – das Klavier transponiert selbst (deutsche oder englische Schreibweise)
 - **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
@@ -49,6 +50,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/player.js` | Notenansicht mit Vorzähler, Cursor und Färben der Noten |
 | `js/metronome.js` | Einzählen und visuelles Metronom |
 | `js/click.js` | Klick beim Einzählen |
+| `js/beatmarks.js` | Zählzeiten unter den Takten |
 | `js/pieces.js` | Eigene Stücke: Datenmodell und Umwandlung in Noten |
 | `js/editor.js` | Eingabe eigener Stücke mit Bildschirm-Klaviatur |
 | `js/exercises.js` | Lernpfad (Stufen mit Erklärungen) und erzeugte Übungen |
