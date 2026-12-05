@@ -41,7 +41,7 @@ import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { createTapListener } from './tap.js';
 
-export const APP_VERSION = '0.30.0';
+export const APP_VERSION = '0.30.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -137,7 +137,16 @@ const canShareFiles = () => { try { return !!(navigator.canShare && navigator.ca
 const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tempoOf = new Map();
 const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
-const waitOf = new Map();   // Warte-Modus je Lied an/aus (seit 0.22.0, nur in dieser Sitzung)
+// Warte-Modus je Lied an/aus (seit 0.22.0). Seit 0.30.1 auf dem Gerät gemerkt (Einstellung waitSongs):
+// Das iPad beendet Web-Apps oft im Hintergrund – danach war der Warte-Modus aus und „Los“ lief im Tempo durch.
+const waitOf = {
+  get: (id) => loadSettings().waitSongs.includes(id),
+  set: (id, on) => {
+    const list = loadSettings().waitSongs.filter((x) => x !== id);
+    if (on) list.push(id);
+    saveSettings({ waitSongs: list });
+  },
+};
 
 let player = null;
 let listener = null;     // Mikrofon (oder Simulation), lebt so lange wie die aktuelle Ansicht

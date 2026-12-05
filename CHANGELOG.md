@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.30.1 – 05.12.2026
+- **Warte-Modus bleibt an.** Die App merkt sich jetzt für jedes Lied und jede Übung, ob der Warte-Modus eingeschaltet ist – auch wenn die App geschlossen war. Bisher war er danach wieder aus, und „Los“ lief ganz normal im Tempo durch.
+
 ## 0.30.0 – 05.12.2026
 - **Bericht für die Lehrkraft.** Unter „Wer übt?“ → „Diese Woche“ gibt es den Knopf „📄 Bericht für die Lehrkraft“: eine Seite zum Drucken oder als PDF (am iPad: Drucken → Teilen → als PDF sichern oder per Mail schicken).
   - Inhalt: Übe-Zeit je Woche, geübte Stücke und Übungen mit dem besten Ergebnis, schwierige Töne mit dem häufigsten Fehler und der Lernstand (Lernpfad, Gehör).

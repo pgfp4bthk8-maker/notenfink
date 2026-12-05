@@ -18,7 +18,9 @@ export const DEFAULTS = {
   noteMarks: '',       // unter den Noten: '' | 'griff' | 'name' | 'beide' (seit 0.21.0)
   record: true,        // Durchgänge mit Mikrofon aufnehmen, nur auf dem Gerät (seit 0.25.0)
   recBackup: false,    // Aufnahmen in die Sicherung (seit 0.25.0, CLAUDE.md: abwählbar)
+  waitSongs: [],       // Lieder/Übungen mit eingeschaltetem Warte-Modus (Ids, seit 0.30.1 – vorher nur in der Sitzung)
 };
+const WAIT_MAX = 300;   // so viele Ids werden höchstens gemerkt
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
 
 export function loadSettings() {
@@ -33,6 +35,7 @@ export function loadSettings() {
     if (['', 'griff', 'name', 'beide'].includes(raw.noteMarks)) s.noteMarks = raw.noteMarks;
     if (typeof raw.record === 'boolean') s.record = raw.record;
     if (typeof raw.recBackup === 'boolean') s.recBackup = raw.recBackup;
+    if (Array.isArray(raw.waitSongs)) s.waitSongs = raw.waitSongs.filter((x) => typeof x === 'string' && x.length < 200).slice(-WAIT_MAX);
     if (['locker', 'normal', 'streng'].includes(raw.level)) s.level = raw.level;
     if (raw.a4 === 440 || raw.a4 === 442) s.a4 = raw.a4;
     if (Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 && raw.latencyMs <= 500) s.latencyMs = Math.round(raw.latencyMs);
