@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.19.0 – 05.12.2026
+- **Note antippen: Name und Griff.** Kennst du einen Ton nicht, tippe ihn im Notenblatt an. Ein Kärtchen zeigt den Namen der Note (z. B. „fis'“) und die drei Ventile – die gedrückten sind blau, Ventil 1 ist das beim Mundstück. Dazu klingt der Ton kurz mit dem Trompetenklang. „Nochmal hören“ spielt ihn noch einmal, × schließt das Kärtchen.
+  - Bei Vorzeichen steht dabei, was sie bedeuten und woher sie kommen: vorne bei den Vorzeichen, direkt vor der Note, weiter vorne im Takt oder ein Auflösungszeichen ♮.
+  - Geht beim Üben, wenn gerade nichts läuft, und auf den Erklär-Seiten des Lernpfads. Während des Spielens und Vorspielens bleibt die App still – dann passiert beim Antippen nichts.
+
 ## 0.18.0 – 04.12.2026
 - **Intervalle werden erklärt.** Im Hör-Quiz ab Stufe 5 steht vor dem Start „Was ist ein Intervall?“: Man zählt die Notennamen vom unteren bis zum oberen Ton, beide mitgezählt – 3 Töne sind eine Terz, 5 eine Quinte, 8 eine Oktave. Zu jedem Intervall gibt es eine Klaviatur mit nummerierten Tasten, einen Knopf zum Anhören und eine Merkhilfe (z. B. „O Tan-nen-baum“ für die Quarte).
 - Nach jeder Antwort zeigt die Klaviatur das gerade gepfiffene Intervall und zählt es vor, z. B. „c' – d' – es' = 3 Töne → Terz“.

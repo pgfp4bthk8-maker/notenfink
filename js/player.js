@@ -63,6 +63,43 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // chordsOff: Akkorde dürfen nicht als Töne in die Bewertung rutschen.
   visual.setUpAudio({ chordsOff: true });
   const svg = el.querySelector('svg');
+
+  // Noten zum Antippen (js/notehelp.js): Stammton (abcjs-Stufe, 0 = c'), notierte Tonhöhe und SVG-Gruppen.
+  // Jetzt sammeln – synth.init beim Vorspielen verschiebt midiPitches später um die Transposition.
+  // Übergebundene Noten haben keine eigenen midiPitches: Tonhöhe der Note davor auf derselben Linie.
+  // Dazu, woher ein Vorzeichen kommt: written = direkt vor der Note ('sharp', 'flat', 'natural' …),
+  // keyAcc = Vorzeichen der Tonart für diesen Stammton (+1 ♯, -1 ♭, 0), tie = Ende eines Haltebogens.
+  const tapNotes = [];
+  const tiedFrom = new Map();
+  const LETTERS = 'cdefgab';
+  visual.lines.forEach((line) => (line.staff || []).forEach((st) => st.voices.forEach((voice) => {
+    let key = st.key;
+    voice.forEach((e) => {
+      if (e.el_type === 'keySignature') key = e;   // Tonartwechsel mitten in der Zeile
+      if (e.el_type !== 'note' || e.rest || !e.pitches || !e.pitches.length || !e.abselem) return;
+      const p = e.pitches[0];
+      const step = p.pitch;
+      const midi = e.midiPitches && e.midiPitches.length ? e.midiPitches[0].pitch : tiedFrom.get(step);
+      if (midi === undefined) return;
+      tiedFrom.set(step, midi);
+      const letter = LETTERS[((step % 7) + 7) % 7];
+      const ka = ((key && key.accidentals) || []).find((a) => a.note.toLowerCase() === letter);
+      const keyAcc = !ka ? 0 : ka.acc === 'sharp' ? 1 : ka.acc === 'flat' ? -1 : 0;
+      tapNotes.push({ step, midi, written: p.accidental || null, keyAcc, tie: !!p.endTie, els: e.abselem.elemset || [] });
+    });
+  })));
+  // Note unter dem Finger (Bildschirm-Koordinaten); nimmt die nächste bis maxDist Pixel Abstand – Finger sind breit
+  function noteAt(x, y, maxDist = 30) {
+    let best = null, bestD = Infinity, bestC = Infinity;
+    tapNotes.forEach((n) => n.els.forEach((g) => {
+      const r = g.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+      const c = Math.hypot((r.left + r.right) / 2 - x, (r.top + r.bottom) / 2 - y);
+      if (d < bestD || (d === bestD && c < bestC)) { best = n; bestD = d; bestC = c; }
+    }));
+    return best && bestD <= maxDist ? best : null;
+  }
   const beats = meterBeats(abc);
   const pickup = pickupQuarters(visual);
   const meter = visual.getMeterFraction();
@@ -307,7 +344,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     setState('stop');
   }
 
-  return { start, startDemo, stop, destroy, get state() { return state; }, get mode() { return mode; }, beats };
+  return { start, startDemo, stop, destroy, noteAt, get state() { return state; }, get mode() { return mode; }, beats };
 }
 
 // Simulation zum Testen: spielt die Noten genau nach Plan. simErrors = true baut absichtlich Fehler ein

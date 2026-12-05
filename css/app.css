@@ -384,3 +384,22 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .kb-n.hl { fill: #c9781a; }
 .kb-t { fill: #fff; font: 800 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
 .kb-c { fill: #888; font: 600 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+
+/* Note antippen → Name und Griff (js/notehelp.js, seit 0.19.0). Kärtchen unten in der Mitte, über den Noten. */
+#notes svg { cursor: pointer; }
+.nf-tap, .nf-tap * { fill: var(--blue); stroke: var(--blue); }
+.nh-card { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9;
+  width: min(340px, calc(100vw - 28px)); background: var(--card); color: var(--ink); border-radius: var(--radius); box-shadow: var(--shadow), 0 0 0 2px var(--blue);
+  padding: 14px 18px 16px; text-align: center; }
+.nh-card[hidden] { display: none; }
+.nh-close { position: absolute; top: 6px; right: 8px; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); font-size: 28px; line-height: 1; cursor: pointer; }
+.nh-name { font-size: 44px; font-weight: 800; line-height: 1.1; }
+.nh-acc { color: var(--muted); font-size: 16px; margin-top: 2px; }
+.nh-valves { display: block; width: 230px; max-width: 100%; height: auto; margin: 8px auto 0; }
+.nh-valve circle { fill: var(--card); stroke: var(--muted); stroke-width: 3; }
+.nh-valve text { font: 800 24px var(--font); fill: var(--muted); }
+.nh-valve.on circle { fill: var(--blue); stroke: var(--blue-dark); }
+.nh-valve.on text { fill: #fff; }
+.nh-mouth { font: 18px var(--font); fill: var(--muted); }
+.nh-cap { font: 600 12px var(--font); fill: var(--muted); }
+.nh-grip { font-size: 20px; margin: 4px 0 10px; }

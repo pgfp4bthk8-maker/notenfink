@@ -16,6 +16,7 @@ import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 import { createClicker, countInClicks } from './click.js';
+import { attachNoteHelp } from './notehelp.js';
 import { chordsForDisplay } from './chords.js';
 import { pieceSong, newPiece, keyById } from './pieces.js';
 import { viewEditor } from './editor.js';
@@ -29,7 +30,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.18.0';
+export const APP_VERSION = '0.19.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -323,6 +324,7 @@ async function viewStage(n) {
         <div class="metro" id="metro" hidden></div>
         <div class="sheet example"><div id="notes"></div></div>
         <p><button class="demo" id="demo" type="button">🔊 Anhören</button></p>
+        <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den Griff.</p>
       </section>
       ${progress}
       <div class="cards">${cards}</div>`}
@@ -344,9 +346,14 @@ async function viewStage(n) {
     onState(s) {
       demoBtn.textContent = s === 'loading' ? '⏳ Lädt …' : s === 'play' ? '■ Stopp' : '🔊 Anhören';
       if (s !== 'play' && s !== 'loading') metroEl.hidden = true;
+      else if (help) help.hide();
     },
   }, { transpose: instrument.transpose, beatMarks: loadSettings().beatMarks });
   if (!player) return;
+  // Note antippen → Name und Griff (seit 0.19.0)
+  const help = attachNoteHelp(app.querySelector('#notes'), player, {
+    transpose: instrument.transpose, canTap: () => player.state !== 'play' && player.state !== 'loading' });
+  cleanup.push(() => help.close());
   demoBtn.addEventListener('click', async () => {
     if (player.state === 'play' || player.state === 'loading') { player.stop(); return; }
     try { await player.startDemo(100); } catch (e) { demoBtn.textContent = '🔊 Anhören'; }
@@ -553,6 +560,7 @@ function viewSong(id) {
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
+    <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den Griff.</p>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -582,6 +590,7 @@ function viewSong(id) {
   let stopMetro = null;
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
+  let help = null;            // Note antippen → Name und Griff (js/notehelp.js, seit 0.19.0)
   cleanup.push(() => { if (stopMetro) stopMetro(); });
   const clicker = createClicker();   // Klick beim Einzählen (Einstellung countClick)
   cleanup.push(() => clicker.close());
@@ -671,6 +680,7 @@ function viewSong(id) {
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
       [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
+      if (busy && help) help.hide();   // still beim Spielen (Regel 2): Kärtchen weg, Ton aus
       if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
       if (s === 'stop' && mode !== 'demo' && playStart !== null) {
@@ -689,6 +699,9 @@ function viewSong(id) {
   });
   if (!player) return;
   const demoBtn = $('#demo');
+  help = attachNoteHelp($('#notes'), player, {
+    transpose: instrument.transpose, canTap: () => player.state !== 'play' && player.state !== 'loading' });
+  cleanup.push(() => help.close());
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
