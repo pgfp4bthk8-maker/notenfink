@@ -2,11 +2,11 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.27.0';
+const CACHE = 'notenfink-v0.28.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
-  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js',
+  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js',
   './lib/abcjs-basic-min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];

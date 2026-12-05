@@ -9,7 +9,8 @@
 
 import { SONGS, GROUPS, songById } from './songs.js';
 import { createPlayer } from './player.js';
-import { finchSvg } from './finch.js';
+import { finchSvg, setFinchWear } from './finch.js';
+import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
@@ -39,7 +40,7 @@ import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { createTapListener } from './tap.js';
 
-export const APP_VERSION = '0.27.0';
+export const APP_VERSION = '0.28.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,6 +74,7 @@ function applyLook() {
   if (document.body.dataset.look !== look) document.body.dataset.look = look;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
+  setFinchWear(finchState(p).wear);   // was der Fink trägt (Fink-Album, seit 0.28.0)
 }
 
 // Strenge und Kammerton gehören zum Profil; ohne Profil gelten die Geräte-Werte
@@ -189,7 +191,20 @@ function mountMicBadge(box, l) {
 }
 
 // ---------- Liederliste ----------
-function viewHome() {
+// Fink-Album (seit 0.28.0): verdiente Sachen zählen, neue auf der Startseite zeigen
+const albumCount = (p) => { const got = finchState(p).got; return ALBUM_ITEMS.filter((it) => got[it.id]).length; };
+function albumGift(p) {
+  const list = unseenItems(p);
+  return list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '';
+}
+// Nachholen, was außerhalb der Übe-Ansicht verdient wurde (Gehör, Noten-Blitz, Aufwärmen, Sicherung)
+async function earnOnHome(p) {
+  let fresh = [];
+  try { await mutate((d) => { fresh = earnItems(d, p.id); }); } catch (e) { return; }
+  if (fresh.length && (location.hash || '#/') === '#/') viewHome(false);
+}
+
+function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
   const groups = GROUPS.map((g) => {
@@ -205,22 +220,25 @@ function viewHome() {
   const b = backupStatus();
   app.innerHTML = `
     <header class="home-head">
-      ${finchSvg(96)}
+      ${p ? `<a class="home-finch" href="#/album" aria-label="Fink-Album">${finchSvg(96)}</a>` : finchSvg(96)}
       <div class="home-titles">
         <h1>${p ? `Hallo ${esc(p.name)}!` : 'Notenfink'}</h1>
         <p class="lead">Was möchtest du heute spielen?</p>
         ${p ? `<p class="badges">
           <span class="badge">⭐ ${totalStars(d, p.id)} Sterne</span>
           <span class="badge${st.today ? ' hot' : ''}">${st.days ? `🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge` : '🗓 Heute schon geübt?'}</span>
+          <a class="badge link" href="#/album">🐦 Album ${albumCount(p)}/${ALBUM_ITEMS.length}</a>
           <a class="badge link" href="#/profile">👤 Wechseln</a>
         </p>` : ''}
       </div>
       <a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>
     </header>
     ${storageBanner()}
+    <div id="album-gift">${p ? albumGift(p) : ''}</div>
     <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
+  if (p && earn && !storageProblem()) earnOnHome(p);
 }
 
 // Übungen der aktuellen Stufe auf der Startseite. Ist eine höhere Stufe freigeschaltet, lädt ein Feld dazu ein –
@@ -629,6 +647,7 @@ function viewSong(id) {
   let result = null;
   let earned = null;          // { stars, best, record } nach dem Eintragen
   let unlockedNow = null;     // neu freigeschaltete Stufe (nur bei „Vom Blatt“)
+  let albumNew = null;        // neu verdiente Sachen fürs Fink-Album (seit 0.28.0)
   let stopMetro = null;
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
@@ -663,8 +682,9 @@ function viewSong(id) {
       await mutate((d) => {
         earned = recordPlay(d, profile.id, entry);
         unlockedNow = ex && ex.type === 'blatt' ? checkUnlock(d, profile.id, MAX_STAGE) : null;
+        albumNew = earnItems(d, profile.id);
       });
-    } catch (e) { earned = null; unlockedNow = null; }
+    } catch (e) { earned = null; unlockedNow = null; albumNew = null; }
   }
 
   const showTempo = () => {
@@ -692,6 +712,11 @@ function viewSong(id) {
         const left = UNLOCK_RUNS - stageProgress(getState(), pr2.id, u);
         if (left > 0) { un.hidden = false; un.innerHTML = `<span class="muted">Noch ${left}× „Vom Blatt“ mit 2 Sternen bis Stufe ${u + 1}.</span>`; }
       }
+    }
+    if (albumNew && albumNew.length) {
+      const gift = `🎁 <b>Neu für deinen Fink:</b> ${albumNew.map((x) => esc(x.name)).join(', ')}! <a href="#/album">Ins Album ›</a>`;
+      un.innerHTML = un.hidden ? gift : `${un.innerHTML}<br>${gift}`;
+      un.hidden = false;
     }
     if (result && result.wait) {
       const share = result.total ? result.ok / result.total : 0;
@@ -753,7 +778,7 @@ function viewSong(id) {
       else if ($('#recs').innerHTML) $('#recs').hidden = false;
       if (s === 'stop' && rec) { rec.cancel(); rec = null; }
       if (s === 'done' && rec) { recPending = rec.stop(); rec = null; }
-      if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; playStart = performance.now(); }
+      if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; albumNew = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
       if (s === 'stop' && mode !== 'demo' && playStart !== null) {
         if (performance.now() - playStart >= 20000) record(null); else playStart = null;
@@ -1322,6 +1347,10 @@ async function route() {
     }));
   }
   else if (parts[0] === 'problemtoene') { keepAwake(false); viewProblems(); }
+  else if (parts[0] === 'album') {
+    keepAwake(false);
+    cleanup.push(viewAlbum(app, { profile: currentProfile(), mutate, getState, onWear: (w) => setFinchWear(w) }));
+  }
   else if (parts[0] === 'aufwaermen') {
     keepAwake(true);
     const p = currentProfile();

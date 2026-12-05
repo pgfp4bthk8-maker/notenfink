@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.28.0 – 05.12.2026
+- **Fink-Sammelalbum.** Dein Fink kann sich jetzt verkleiden! Wer übt, bekommt nach und nach 12 Sachen für ihn: Pudelmütze, Zylinder, Krone, Kopfhörer, Brille, Sonnenbrille, Fliege, Schal, Medaille, Mini-Trompete, Sternen-Stab und Pokal.
+  - Verdient werden sie mit Sternen, Übe-Tagen, neuen Lernstufen, Gehör, Noten-Blitz und Aufwärmen. Im Album steht bei jeder Sache, was noch fehlt („5 von 10 Sternen“).
+  - Antippen zieht sie an (je eine auf dem Kopf, auf der Nase, um den Hals und zum Festhalten), nochmal antippen zieht sie aus. Der Fink trägt sie dann überall in der App.
+  - Neue Sachen zeigt die Startseite und das Ergebnis-Fenster – nie während des Spielens. Das Album öffnest du über „🐦 Album“ oder den Fink oben auf der Startseite.
+  - Einmal verdient bleibt verdient. Alte Sicherungen lassen sich weiter einspielen.
+
 ## 0.27.0 – 05.12.2026
 - **Rhythmus tippen.** Neuer Knopf „👆 Tippen“ in der Übe-Ansicht: Statt zu spielen tippst du auf die große Fläche unten und hältst den Finger so lange, wie die Note dauert. Die App prüft Einsatz, Notenlänge und Pausen wie beim Spielen – nur ohne Ton. Gut zum leisen Üben (z. B. abends) und um schwierige Rhythmen erst einmal zu verstehen.
   - Tippen zählt als Übe-Zeit, gibt aber keine Sterne – die gibt es nur fürs Spielen.

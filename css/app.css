@@ -462,3 +462,26 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .tap-pad[hidden] { display: none; }
 .tap-pad.on { background: var(--blue); color: #fff; border-style: solid; }
 body.tapping { padding-bottom: 160px; }
+
+/* ---------- Fink-Album (seit 0.28.0) ---------- */
+.home-finch { display: block; line-height: 0; border-radius: 50%; }
+.album-gift { display: block; margin: -8px 0 18px; padding: 12px 16px; background: var(--soft); border-radius: var(--radius);
+  box-shadow: var(--shadow); color: var(--ink); text-decoration: none; font-size: 18px; }
+.album-gift b { color: var(--orange-dark); }
+.alb-head { display: flex; align-items: center; gap: 18px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px; margin-bottom: 10px; }
+.alb-head .lead { margin: 0 0 6px; }
+.alb-big { line-height: 0; flex: none; }
+.album h2 { margin: 22px 0 10px; font-size: 20px; }
+.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.alb-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 10px 12px;
+  background: var(--card); color: var(--ink); border: 3px solid transparent; border-radius: var(--radius); box-shadow: var(--shadow);
+  font: inherit; text-align: center; cursor: pointer; }
+.alb-item.on { border-color: var(--orange); background: var(--soft); }
+.alb-item.locked { cursor: default; }
+.alb-item.locked .alb-pic { filter: grayscale(1); opacity: .35; }
+.alb-pic { line-height: 0; }
+.alb-name { font-weight: 800; font-size: 17px; }
+.alb-meta { font-size: 13px; color: var(--muted); line-height: 1.3; }
+.alb-bar { width: 80%; height: 6px; background: var(--well); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+.alb-bar i { display: block; height: 100%; background: var(--orange); }
+.alb-new { position: absolute; top: 6px; right: 6px; background: var(--orange); color: #fff; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 10px; }
