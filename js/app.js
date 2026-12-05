@@ -37,8 +37,9 @@ import { problemSong, problemTitle, problemId, PROBLEM_TIPS } from './problems.j
 import { fingering } from './notehelp.js';
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
+import { createTapListener } from './tap.js';
 
-export const APP_VERSION = '0.26.0';
+export const APP_VERSION = '0.27.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -132,6 +133,7 @@ const canShareFiles = () => { try { return !!(navigator.canShare && navigator.ca
 // Tempo je Lied in Prozent, nur für diese Sitzung (dauerhaftes Speichern kommt mit den Profilen)
 const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tempoOf = new Map();
+const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
 const waitOf = new Map();   // Warte-Modus je Lied an/aus (seit 0.22.0, nur in dieser Sitzung)
 
 let player = null;
@@ -578,6 +580,7 @@ function viewSong(id) {
       <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton">🐢 Warte-Modus</button>
       <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
       ${loop ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
+      <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen">👆 Tippen</button>
       ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="Griffe oder Notennamen unter den Noten">🎺 ${esc(MARK_LABEL[settings.noteMarks] === 'aus' ? 'Griffe' : MARK_LABEL[settings.noteMarks] || 'Griffe')}</button>`}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
@@ -596,6 +599,7 @@ function viewSong(id) {
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
     <section class="panel recs" id="recs" hidden></section>
+    <button class="tap-pad" id="tap-pad" type="button" ${tapOf.get(id) ? '' : 'hidden'}>👆 Hier tippen – und so lange halten, wie die Note dauert</button>
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den Griff.</p>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
@@ -630,6 +634,10 @@ function viewSong(id) {
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
   let help = null;            // Note antippen → Name und Griff (js/notehelp.js, seit 0.19.0)
   let rec = null, recPending = null, newBest = false;   // Aufnahme des laufenden Durchgangs (seit 0.25.0)
+  let tapL = null;            // Rhythmus tippen: „Mikrofon“ aus der Tipp-Fläche (seit 0.27.0)
+  let tapRun = false;         // läuft/lief der Durchgang mit Tippen?
+  cleanup.push(() => { if (tapL) tapL.close(); document.body.classList.remove('tapping'); });
+  if (tapOf.get(id)) document.body.classList.add('tapping');
   let recCleanup = [];
   const showRecs = async () => {
     recCleanup.forEach((f) => f()); recCleanup = [];
@@ -757,11 +765,11 @@ function viewSong(id) {
     async onResult(r) {
       result = r;
       // Problem-Töne (seit 0.24.0): jede bewertete Note merken – auch beim Üben einer Stelle
-      if (!r.wait && r.diag && profile) {
+      if (!r.wait && !tapRun && r.diag && profile) {
         const list = r.diag.notes.filter((n) => n.midi != null).map((n) => ({ midi: n.midi, ok: n.ok, reason: n.reason }));
         try { await mutate((d) => recordNotes(d, profile.id, list)); } catch (e) { /* Banner auf der Startseite zeigt den Grund */ }
       }
-      await record(r.wait || loop ? null : r);
+      await record(r.wait || loop || tapRun ? null : r);
       newBest = false;
       if (recPending) {
         const got = await recPending;
@@ -876,6 +884,16 @@ function viewSong(id) {
     playBtn.textContent = on ? '▶ Los (Warte-Modus)' : '▶ Los';
   });
   $('#skip').addEventListener('click', () => player.skipWait());
+  // Rhythmus tippen an/aus
+  $('#tapmode').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    tapOf.set(id, !tapOf.get(id));
+    const on = !!tapOf.get(id);
+    $('#tapmode').classList.toggle('on', on);
+    $('#tapmode').setAttribute('aria-pressed', String(on));
+    $('#tap-pad').hidden = !on;
+    document.body.classList.toggle('tapping', on);
+  });
   // Erzeugte Übung: neue Zufallsnoten (gleiche Stufe und Art)
   const newNotes = () => {
     if (player.state === 'play' || player.state === 'loading') return;
@@ -890,6 +908,15 @@ function viewSong(id) {
     const s = loadSettings();
     if (s.countClick) clicker.unlock();   // Ton-Kanal im Fingertipp holen (Safari)
     let listen = null;
+    tapRun = !!tapOf.get(id);
+    if (tapRun) {
+      // Tippen statt spielen: kein Mikrofon, keine Aufnahme, kein Warte-Modus
+      if (!tapL) tapL = createTapListener($('#tap-pad'));
+      expectResult = true;
+      msg.hidden = true;
+      player.start(Number(tempo.value), { listener: tapL, level: pr.level, latencyMs: 0, simErrors: false });
+      return;
+    }
     if (s.listen) {
       try {
         const first = !listener;

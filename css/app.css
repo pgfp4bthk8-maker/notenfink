@@ -454,3 +454,11 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .tone-bar { flex: 1; height: 14px; border-radius: 7px; background: #eee; overflow: hidden; }
 .tone-bar span { display: block; height: 100%; width: 0; background: #4caf50; }
 .tone-row .muted { color: #777; }
+
+/* Rhythmus tippen (seit 0.27.0) */
+.tap-pad { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 130px; z-index: 8;
+  border: 3px dashed var(--blue); border-radius: 26px; background: var(--card); color: var(--blue-dark); font: 800 20px var(--font);
+  box-shadow: var(--shadow); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.tap-pad[hidden] { display: none; }
+.tap-pad.on { background: var(--blue); color: #fff; border-style: solid; }
+body.tapping { padding-bottom: 160px; }

@@ -201,7 +201,10 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const tg = lag ? { ...orig, start: orig.start + lag, end: orig.end + lag, prevStart: orig.prevStart == null ? null : orig.prevStart + lag } : orig;
     const lo = tg.start - L.onsetMs - 60, hi = tg.end + L.onsetMs + 60;
     const frames = [];
-    for (const f of run.frames) { const t = scoreTime(f.t); if (t >= lo - 300 && t <= hi) frames.push({ t, midi: f.midi, rms: f.rms }); }
+    for (const f of run.frames) {
+      const t = scoreTime(f.t);
+      if (t >= lo - 300 && t <= hi) frames.push(f.pressAt == null ? { t, midi: f.midi, rms: f.rms } : { t, midi: f.midi, rms: f.rms, pressAt: scoreTime(f.pressAt) });
+    }
     const r = judgeNote(tg, frames, run.level);
     r.lag = lag;
     run.results[i] = r;
@@ -300,6 +303,16 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
         lag: 0, offsets: [],   // mitlaufende Bewertung („locker“): Abstand hinter dem Ball
       };
       const r = run;
+      // Rhythmus tippen (js/tap.js, seit 0.27.0): Der Finger „spielt“ den Ton der Note, die am nächsten liegt
+      if (r.listener.tap) {
+        const pitched = r.targets.filter((t) => t.midi != null);
+        r.listener.pitchAt = (t) => {
+          const st = t - musicAt;
+          let best = null, bd = Infinity;
+          pitched.forEach((tg) => { const d = Math.abs(st - tg.start); if (d < bd) { bd = d; best = tg; } });
+          return best ? best.midi : null;
+        };
+      }
       r.unsub = r.listener.onFrame((f) => { r.frames.push(f); evaluateDue(false); });
       // Raumgeräusch während der ersten Vorzähl-Schläge messen (da spielt noch niemand).
       // Kurz nach jedem Schlag nicht messen: Dort kann der Klick beim Einzählen klingen (seit 0.16.0).

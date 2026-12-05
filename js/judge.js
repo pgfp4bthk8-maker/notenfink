@@ -75,16 +75,21 @@ export function judgeNote(target, frames, level) {
   // Sonst findet die App bei schnellen Wechseln (G–A–G–A in Sechzehnteln) das vorletzte A als „Einsatz“ (Fehler bis 0.5.0).
   const early = target.prevStart != null ? Math.min(L.onsetMs, (target.start - target.prevStart) / 2) : L.onsetMs;
 
+  // Rhythmus tippen (seit 0.27.0): Messpunkte tragen den Zeitpunkt des Tipps (pressAt). Ein Finger, der von der
+  // vorigen Note noch liegt, ist kein neuer Einsatz – sonst wäre bei gleichen Tönen jeder Einsatz „zu früh“.
+  const fresh = (f) => f.pressAt == null || f.pressAt >= target.start - early;
+  const onsetOf = (f) => (f.pressAt == null ? f.t : f.pressAt);
+
   // Einsatz: erster Zeitpunkt im erlaubten Fenster, an dem der richtige Ton zweimal hintereinander klingt
   const win = frames.filter((f) => f.t >= target.start - early && f.t <= target.start + L.onsetMs);
   let onset = null;
-  for (let i = 0; i + 1 < win.length; i++) if (match(win[i]) && match(win[i + 1])) { onset = win[i].t; break; }
+  for (let i = 0; i + 1 < win.length; i++) if (match(win[i]) && match(win[i + 1]) && fresh(win[i])) { onset = onsetOf(win[i]); break; }
 
   if (onset == null) {
     // Warum nicht? Später gekommen, falscher Ton oder gar nichts
     const all = frames.filter((f) => f.t >= target.start - early && f.t <= target.end + L.onsetMs);
-    const firstRight = all.find((f, i) => match(f) && all[i + 1] && match(all[i + 1]));
-    if (firstRight) return { ok: false, reason: firstRight.t > target.start ? 'zu-spaet' : 'zu-frueh', onset: firstRight.t };
+    const firstRight = all.find((f, i) => match(f) && fresh(f) && all[i + 1] && match(all[i + 1]));
+    if (firstRight) return { ok: false, reason: onsetOf(firstRight) > target.start ? 'zu-spaet' : 'zu-frueh', onset: onsetOf(firstRight) };
     const voiced = all.filter((f) => f.midi != null && f.t >= target.start && f.t <= target.end);
     if (voiced.length < 2) return { ok: false, reason: 'nicht-gehoert' };
     const dev = median(voiced.map((f) => f.midi - target.midi));

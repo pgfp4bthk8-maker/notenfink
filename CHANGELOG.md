@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.27.0 – 05.12.2026
+- **Rhythmus tippen.** Neuer Knopf „👆 Tippen“ in der Übe-Ansicht: Statt zu spielen tippst du auf die große Fläche unten und hältst den Finger so lange, wie die Note dauert. Die App prüft Einsatz, Notenlänge und Pausen wie beim Spielen – nur ohne Ton. Gut zum leisen Üben (z. B. abends) und um schwierige Rhythmen erst einmal zu verstehen.
+  - Tippen zählt als Übe-Zeit, gibt aber keine Sterne – die gibt es nur fürs Spielen.
+
 ## 0.26.0 – 05.12.2026
 - **Tägliches Aufwärmen.** Neue Karte „☀️ Aufwärmen“ bei den Übungen – etwa fünf Minuten in vier Schritten:
   1. **Atmen:** Ein Kreis wächst beim Einatmen (4 Schläge) und schrumpft beim Ausatmen auf „ffff“ (8 Schläge), drei Runden.
