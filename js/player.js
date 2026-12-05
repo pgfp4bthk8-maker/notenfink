@@ -75,10 +75,12 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const tapNotes = [];
   const tiedFrom = new Map();
   const LETTERS = 'cdefgab';
-  visual.lines.forEach((line) => (line.staff || []).forEach((st) => st.voices.forEach((voice) => {
+  let noteIdx = 0;   // Zähler wie in js/loop.js: jede Note und Pause der ersten Stimme (für „Stelle üben“)
+  visual.lines.forEach((line) => (line.staff || []).forEach((st, si) => st.voices.forEach((voice, vi) => {
     let key = st.key;
     voice.forEach((e) => {
       if (e.el_type === 'keySignature') key = e;   // Tonartwechsel mitten in der Zeile
+      const idx = si === 0 && vi === 0 && e.el_type === 'note' ? noteIdx++ : null;
       if (e.el_type !== 'note' || e.rest || !e.pitches || !e.pitches.length || !e.abselem) return;
       const p = e.pitches[0];
       const step = p.pitch;
@@ -88,7 +90,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       const letter = LETTERS[((step % 7) + 7) % 7];
       const ka = ((key && key.accidentals) || []).find((a) => a.note.toLowerCase() === letter);
       const keyAcc = !ka ? 0 : ka.acc === 'sharp' ? 1 : ka.acc === 'flat' ? -1 : 0;
-      tapNotes.push({ step, midi, written: p.accidental || null, keyAcc, tie: !!p.endTie, els: e.abselem.elemset || [] });
+      tapNotes.push({ step, midi, written: p.accidental || null, keyAcc, tie: !!p.endTie, els: e.abselem.elemset || [], idx });
     });
   })));
   // Note unter dem Finger (Bildschirm-Koordinaten); nimmt die nächste bis maxDist Pixel Abstand – Finger sind breit

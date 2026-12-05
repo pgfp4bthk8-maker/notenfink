@@ -24,6 +24,7 @@ import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
 import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
+import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
 import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
@@ -33,7 +34,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.22.0';
+export const APP_VERSION = '0.23.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -531,9 +532,16 @@ function lagTip(lagMs, percent) {
 
 // ---------- Üben ----------
 function viewSong(id) {
-  const song = songFor(id);
-  if (!song) { location.hash = '#/'; return; }
-  if (song.empty) { location.replace(`#/stueck/${song.own}`); return; }
+  const base = songFor(id);
+  if (!base) { location.hash = '#/'; return; }
+  if (base.empty) { location.replace(`#/stueck/${base.own}`); return; }
+  // Stelle üben (seit 0.23.0): #/lied/<id>?stelle=3-5 = nur Takt 3 bis 5, in Schleife mit Tempo-Treppe
+  const sm = /(?:^|&)stelle=(\d+)-(\d+)/.exec(location.hash.split('?')[1] || '');
+  const part = sm ? excerptAbc(base.abc, Number(sm[1]) - 1, Number(sm[2]) - 1) : null;
+  const loop = part ? { a: Number(sm[1]), b: Number(sm[2]) } : null;
+  const bmap = loop ? measureMap(base.abc) : null;
+  const song = loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
+  const simQ = simMode() ? `&sim${simMode() === 'ok' ? '' : `=${simMode()}`}` : '';
   const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
   const hasChords = !ex && /"[A-H]/.test(song.abc);
   if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
@@ -543,7 +551,8 @@ function viewSong(id) {
 
   app.innerHTML = `
     <header class="bar">
-      ${ex ? `<a class="back" href="#/stufe/${ex.stage}" aria-label="Zurück zur Stufe">‹ Stufe ${ex.stage}</a>`
+      ${loop ? `<a class="back" href="#/lied/${esc(id)}${simQ ? `?${simQ.slice(1)}` : ''}" aria-label="Zurück zum ganzen Stück">‹ Ganzes Stück</a>`
+        : ex ? `<a class="back" href="#/stufe/${ex.stage}" aria-label="Zurück zur Stufe">‹ Stufe ${ex.stage}</a>`
         : '<a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>'}
       <h1 class="bar-title">${esc(song.title)}</h1>
     </header>
@@ -554,6 +563,7 @@ function viewSong(id) {
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
       <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton">🐢 Warte-Modus</button>
       <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
+      ${loop ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
       ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="Griffe oder Notennamen unter den Noten">🎺 ${esc(MARK_LABEL[settings.noteMarks] === 'aus' ? 'Griffe' : MARK_LABEL[settings.noteMarks] || 'Griffe')}</button>`}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
@@ -568,6 +578,7 @@ function viewSong(id) {
     </div>
     <p class="note-msg" id="msg" hidden></p>
     ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
+    ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
@@ -707,10 +718,16 @@ function viewSong(id) {
       if (s === 'stop' && mode !== 'demo' && playStart !== null) {
         if (performance.now() - playStart >= 20000) record(null); else playStart = null;
       }
+      if (s === 'done' && loop && mode !== 'wait') { if (!expectResult) { record(null); ladderNext(true, null); } return; }
       if (s === 'done') { showDone(); if (!expectResult) record(null); }
       done.hidden = s !== 'done';
     },
-    async onResult(r) { result = r; await record(r.wait ? null : r); showDone(); },
+    async onResult(r) {
+      result = r;
+      await record(r.wait || loop ? null : r);
+      if (loop && !r.wait) { ladderNext(r.total ? r.ok / r.total >= LADDER_SHARE : true, r); return; }
+      showDone();
+    },
     // Warte-Modus: Stand und falsche Töne nur anzeigen – still, kein Pop-up (Regel 2)
     onWait({ idx, total, wrong }) {
       msg.innerHTML = wrong != null ? `Note ${idx + 1} von ${total} · Das war <b>${esc(noteName(wrong))}</b> – schau nochmal genau hin!`
@@ -728,7 +745,7 @@ function viewSong(id) {
   if (!player) return;
   const demoBtn = $('#demo');
   help = attachNoteHelp($('#notes'), player, {
-    transpose: instrument.transpose, canTap: () => player.state !== 'play' && player.state !== 'loading' });
+    transpose: instrument.transpose, canTap: () => !pick && !ladderTimer && player.state !== 'play' && player.state !== 'loading' });
   cleanup.push(() => help.close());
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
   if (hasChords) $('#chords').addEventListener('click', () => {
@@ -743,6 +760,65 @@ function viewSong(id) {
     saveSettings({ noteMarks: MARK_MODES[(cur + 1) % MARK_MODES.length] });
     route();
   });
+  // ---------- Stelle üben (seit 0.23.0) ----------
+  // Auswahl: „🔁 Stelle üben“, dann erste und letzte Note antippen → ganze Takte dazwischen
+  let pick = null;   // null = keine Auswahl, sonst { first: Takt-Index | null, els }
+  const pickBtn = $('#pick');
+  const endPick = () => { if (pick) pick.els.forEach((g) => g.classList.remove('nf-tap')); pick = null; if (pickBtn) pickBtn.classList.remove('on'); };
+  if (pickBtn) pickBtn.addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    if (pick) { endPick(); msg.hidden = true; return; }
+    help.hide();
+    pick = { first: null, els: [] };
+    pickBtn.classList.add('on');
+    msg.innerHTML = '🔁 Tippe die <b>erste Note</b> der schwierigen Stelle an.';
+    msg.hidden = false;
+  });
+  const mmap = loop ? null : measureMap(song.abc);
+  $('#notes').addEventListener('click', (e) => {
+    if (!pick) return;
+    const n = player.noteAt(e.clientX, e.clientY);
+    if (!n || n.idx == null) return;
+    const m = measureOfNote(mmap, n.idx);
+    if (m < 0) return;
+    n.els.forEach((g) => g.classList.add('nf-tap'));
+    pick.els.push(...n.els);
+    if (pick.first == null) {
+      pick.first = m;
+      msg.innerHTML = `🔁 ${barLabel(mmap, m)} – jetzt die <b>letzte Note</b> der Stelle antippen (oder dieselbe noch einmal für nur diesen Takt).`;
+      return;
+    }
+    const a = Math.min(pick.first, m) + 1, b = Math.max(pick.first, m) + 1;
+    endPick();
+    location.hash = `#/lied/${encodeURIComponent(id)}?stelle=${a}-${b}${simQ}`;
+  });
+  cleanup.push(endPick);
+
+  // Tempo-Treppe: nach einem guten Durchgang 5 % schneller und von selbst weiter; im Zieltempo geschafft → fertig
+  let ladderTimer = null, laps = 0;
+  cleanup.push(() => clearTimeout(ladderTimer));
+  function ladderNext(good, r) {
+    laps++;
+    const t = Number(tempo.value);
+    const scoreTxt = r && r.total ? `${r.ok} von ${r.total} richtig. ` : '';
+    if (good && t >= TEMPO_MAX) {
+      result = r;
+      showDone();
+      $('#done-text').textContent = 'Im Zieltempo geschafft!';
+      $('#done-detail').innerHTML = `${scoreTxt ? `<b>${esc(scoreTxt)}</b><br>` : ''}${laps} ${laps === 1 ? 'Durchgang' : 'Durchgänge'} · Jetzt das ganze Stück probieren!`;
+      $('#done-stars').innerHTML = '';
+      done.hidden = false;
+      msg.hidden = true;
+      return;
+    }
+    if (good) setTempo(t + LADDER_STEP);
+    msg.innerHTML = `${good ? '👍' : '🔁'} ${esc(scoreTxt)}${good ? `Nächste Runde mit <b>${tempo.value} %</b>` : `Noch einmal mit <b>${t} %</b>`} – gleich geht es weiter …`;
+    msg.hidden = false;
+    playBtn.textContent = '■ Stopp';
+    playBtn.classList.add('stop');
+    ladderTimer = setTimeout(() => { ladderTimer = null; go(); }, 2500);
+  }
+
   // Warte-Modus an/aus: Der Cursor bleibt auf jeder Note stehen, bis der richtige Ton kommt
   $('#wait').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
@@ -793,7 +869,10 @@ function viewSong(id) {
   tempo.addEventListener('input', showTempo);
   $('#slower').addEventListener('click', () => setTempo(Number(tempo.value) - TEMPO_STEP));
   $('#faster').addEventListener('click', () => setTempo(Number(tempo.value) + TEMPO_STEP));
-  playBtn.addEventListener('click', () => { if (player.state === 'play') player.stop(); else go(); });
+  playBtn.addEventListener('click', () => {
+    if (ladderTimer) { clearTimeout(ladderTimer); ladderTimer = null; playBtn.textContent = '▶ Los'; playBtn.classList.remove('stop'); msg.hidden = true; return; }
+    if (player.state === 'play') player.stop(); else go();
+  });
   // Vorspielen: Die App spielt das Lied mit Trompetenklang vor, Cursor und Metronom laufen mit. Bewertet wird nicht.
   demoBtn.addEventListener('click', async () => {
     if (player.state === 'play' || player.state === 'loading') { player.stop(); return; }

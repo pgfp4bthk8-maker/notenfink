@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.23.0 – 05.12.2026
+- **Stelle üben mit Tempo-Treppe.** Neuer Knopf „🔁 Stelle üben“: Tippe die erste und die letzte Note einer schwierigen Stelle an – dann gibt es nur diese Takte zum Üben.
+  - Die Stelle läuft immer wieder. Klappt ein Durchgang (9 von 10 Noten grün), wird es von selbst 5 % schneller, sonst kommt dasselbe Tempo noch einmal. Ist das Zieltempo geschafft, ist die Stelle fertig.
+  - „■ Stopp“ hält an, „‹ Ganzes Stück“ führt zurück. Der Warte-Modus geht auch hier.
+  - Taktnummern wie in den Noten: Ein Auftakt zählt nicht mit.
+  - Übe-Zeit zählt, Sterne gibt es nur für das ganze Stück.
+
 ## 0.22.0 – 05.12.2026
 - **Warte-Modus.** Neuer Knopf „🐢 Warte-Modus“ beim Üben: Der Cursor bleibt auf jeder Note stehen, bis du den richtigen Ton spielst – ohne Uhr und ohne Metronom. Gut zum Erarbeiten eines neuen Stücks: erst in Ruhe alle Töne finden, dann im Tempo spielen.
   - Ein falscher Ton färbt die Note rot, oben steht, welchen Ton du gespielt hast. Stimmt er, wird die Note grün und der Cursor springt weiter. Pausen werden übersprungen.
