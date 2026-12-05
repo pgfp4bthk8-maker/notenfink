@@ -1,0 +1,52 @@
+// Griffe und Notennamen unter den Noten (seit 0.21.0, aus der Marktrecherche 05.12.2026: Anfänger-Apps wie
+// tonestro schreiben Griffe zu den Noten). Eine Hilfe für den Anfang, die man wieder abschaltet.
+// Die Beschriftung kommt als ABC-Anmerkung ("_…" = unter der Note) direkt vor jede Note – so verteilt abcjs
+// den Platz selbst. Ziffern stehen untereinander wie in Trompetenschulen.
+
+import { fingering, spellNote } from './notehelp.js';
+
+export const MARK_MODES = ['', 'griff', 'name', 'beide'];
+export const MARK_LABEL = { '': 'aus', griff: 'Griffe', name: 'Namen', beide: 'Namen + Griffe' };
+
+const noteCount = (tune) => {
+  let n = 0;
+  tune.lines.forEach((l) => (l.staff || []).forEach((st) => st.voices.forEach((v) => v.forEach((e) => {
+    if (e.el_type === 'note' && !e.rest) n++;
+  }))));
+  return n;
+};
+
+/** ABC mit Beschriftung unter jeder Note. mode: 'griff' | 'name' | 'beide'. Klappt etwas nicht → ABC unverändert. */
+export function withNoteMarks(abc, mode) {
+  const ABCJS = window.ABCJS;
+  if (!mode || !ABCJS) return abc;
+  try {
+    const tune = ABCJS.parseOnly(abc)[0];
+    tune.setUpAudio({ chordsOff: true });   // nur Rechnung: notierte Tonhöhen
+    const ins = [];
+    const tiedFrom = new Map();
+    tune.lines.forEach((line) => (line.staff || []).forEach((st) => st.voices.forEach((voice) => voice.forEach((e) => {
+      if (e.el_type !== 'note' || e.rest || !e.pitches || !e.pitches.length) return;
+      const p = e.pitches[0];
+      const has = e.midiPitches && e.midiPitches.length;
+      const midi = has ? e.midiPitches[0].pitch : tiedFrom.get(p.pitch);
+      if (midi === undefined) return;
+      tiedFrom.set(p.pitch, midi);
+      if (!has || p.endTie) return;   // Ende eines Haltebogens: derselbe Ton, nichts Neues
+      const grip = fingering(midi);
+      const g = grip ? grip.split('-').join('\\n') : '–';
+      const name = spellNote(p.pitch, midi).name;
+      const text = mode === 'griff' ? g : mode === 'name' ? name : `${name}\\n${g}`;
+      // abcjs zählt Leerraum vor der Note mit – die Anmerkung kommt direkt davor, sonst bricht der Balken
+      let at = e.startChar;
+      while (at < abc.length && /\s/.test(abc[at])) at++;
+      ins.push({ at, text: `"_${text.replace(/"/g, '')}"` });
+    }))));
+    let out = abc;
+    ins.sort((a, b) => b.at - a.at).forEach((x) => { out = out.slice(0, x.at) + x.text + out.slice(x.at); });
+    const check = ABCJS.parseOnly(out)[0];
+    return noteCount(check) === noteCount(tune) ? out : abc;
+  } catch (e) {
+    return abc;
+  }
+}

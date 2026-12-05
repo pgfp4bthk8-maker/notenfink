@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.21.0 – 05.12.2026
+- **Griffe und Notennamen unter den Noten.** Neuer Knopf „🎺 Griffe“ beim Üben: Einmal tippen zeigt unter jeder Note den Griff (Ventil-Ziffern untereinander, 0 = offen), noch einmal tippen die Notennamen, dann beides, dann wieder nichts. Eine Hilfe für den Anfang – wer die Töne sicher kann, schaltet sie wieder aus.
+  - Gilt für alle Lieder, Übungen und eigenen Stücke auf diesem Gerät. Bei „Lange Töne & Bindungen“ stehen die Griffe ohnehin schon über den Noten.
+
 ## 0.20.0 – 05.12.2026
 - **Noten-Blitz** – ein Notenlese-Spiel mit der Trompete (neue Karte bei den Übungen). Eine Note erscheint, du spielst sie, und sobald der Ton stimmt, kommt sofort die nächste. 20 Noten je Runde, die Uhr läuft mit.
   - Die Noten kommen aus deiner Lernstufe, mit den Vorzeichen, die du schon kennst. Das Neue der Stufe kommt öfter dran.

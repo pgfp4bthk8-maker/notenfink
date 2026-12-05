@@ -23,6 +23,7 @@ import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
 import { viewBlitz } from './blitz-view.js';
+import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { blitzId, blitzTitle } from './blitz.js';
 import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
@@ -32,7 +33,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.20.0';
+export const APP_VERSION = '0.21.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -550,6 +551,7 @@ function viewSong(id) {
       <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
+      ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="Griffe oder Notennamen unter den Noten">🎺 ${esc(MARK_LABEL[settings.noteMarks] === 'aus' ? 'Griffe' : MARK_LABEL[settings.noteMarks] || 'Griffe')}</button>`}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
         <div class="tempo-row">
@@ -699,6 +701,7 @@ function viewSong(id) {
   }, {
     transpose: instrument.transpose,
     beatMarks: settings.beatMarks,   // Zählzeiten unter den Takten (seit 0.17.0)
+    marks: ex && ex.type === 'ton' ? '' : settings.noteMarks,   // Griffe/Namen unter den Noten (seit 0.21.0)
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
     abc: chordsForDisplay(song.abc, { show: settings.chords, steps: 0, notation: settings.notation }),
@@ -712,6 +715,13 @@ function viewSong(id) {
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     saveSettings({ chords: !loadSettings().chords });
+    route();
+  });
+  // Griffe/Namen unter den Noten: aus → Griffe → Namen → beides → aus (Einstellung des Geräts)
+  if ($('#marks')) $('#marks').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    const cur = MARK_MODES.indexOf(loadSettings().noteMarks || '');
+    saveSettings({ noteMarks: MARK_MODES[(cur + 1) % MARK_MODES.length] });
     route();
   });
   // Erzeugte Übung: neue Zufallsnoten (gleiche Stufe und Art)

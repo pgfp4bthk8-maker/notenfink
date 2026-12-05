@@ -15,6 +15,7 @@ export const DEFAULTS = {
   profileId: null,     // zuletzt benutztes Profil (die App öffnet direkt darin)
   chords: false,       // Klavier-Akkorde über den Noten (notierte Tonart), seit 0.7.0
   notation: 'de',      // Akkord-Schreibweise: 'de' (B = Bb, H = B) oder 'en'
+  noteMarks: '',       // unter den Noten: '' | 'griff' | 'name' | 'beide' (seit 0.21.0)
 };
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
 
@@ -27,6 +28,7 @@ export function loadSettings() {
     if (typeof raw.metro === 'boolean') s.metro = raw.metro;
     if (typeof raw.countClick === 'boolean') s.countClick = raw.countClick;
     if (typeof raw.beatMarks === 'boolean') s.beatMarks = raw.beatMarks;
+    if (['', 'griff', 'name', 'beide'].includes(raw.noteMarks)) s.noteMarks = raw.noteMarks;
     if (['locker', 'normal', 'streng'].includes(raw.level)) s.level = raw.level;
     if (raw.a4 === 440 || raw.a4 === 442) s.a4 = raw.a4;
     if (Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 && raw.latencyMs <= 500) s.latencyMs = Math.round(raw.latencyMs);

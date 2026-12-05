@@ -5,6 +5,7 @@
 import { meterBeats } from './songs.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
+import { withNoteMarks } from './notemarks.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -18,7 +19,7 @@ const RENDER = {
   paddingleft: 10,
   paddingright: 10,
   wrap: { minSpacing: 1.6, maxSpacing: 2.6, preferredMeasuresPerLine: 4 },
-  format: { gchordfont: 'Helvetica 15 bold' },   // Klavier-Akkorde gut lesbar
+  format: { gchordfont: 'Helvetica 15 bold', annotationfont: 'Helvetica 13 bold' },   // Klavier-Akkorde und Griffe gut lesbar
 };
 
 // Länge des Auftakts in Vierteln (0 = kein Auftakt): Dauer bis zum ersten Taktstrich, wenn sie kürzer als ein Takt ist.
@@ -50,7 +51,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   if (!ABCJS) { el.textContent = 'Die Noten-Bibliothek fehlt (lib/abcjs-basic-min.js).'; return null; }
 
   // opts.abc: das Lied so, wie es angezeigt wird (z. B. mit klingenden Klavier-Akkorden, js/chords.js)
-  const abc = opts.abc || song.abc;
+  // opts.marks: Griffe/Namen unter den Noten ('griff' | 'name' | 'beide', js/notemarks.js, seit 0.21.0)
+  const abc = opts.marks ? withNoteMarks(opts.abc || song.abc, opts.marks) : (opts.abc || song.abc);
   // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
   const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...RENDER, paddingbottom: BEAT_PADDING })[0];
   let visual;
