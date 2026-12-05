@@ -508,3 +508,33 @@ body.tapping { padding-bottom: 160px; }
 .past-weeks li { display: flex; gap: 14px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .past-weeks li span:first-child { min-width: 110px; }
 .goal-ok { color: var(--green); font-weight: 800; }
+
+/* ---------- Bericht für die Lehrkraft (seit 0.30.0) ---------- */
+.rp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; max-width: 860px; margin: 0 auto 14px; }
+.rp-tools p { flex-basis: 100%; margin: 0; }
+.rp-tools select { margin-left: 6px; }
+/* Der Bericht selbst ist immer schwarz auf weiß (wie das Notenblatt) – auch im dunklen Aussehen */
+.report { max-width: 860px; margin: 0 auto; background: #fff; color: #222; border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 22px 26px; font-size: 15px; line-height: 1.45; }
+.report h1 { font-size: 26px; margin: 0; }
+.report h2 { font-size: 18px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #ddd; }
+.report .muted { color: #666; }
+.rp-sub { color: #555; margin: 4px 0 0; }
+.rp-sum { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.rp-sum div { flex: 1; min-width: 120px; background: #f4f4f4; border-radius: 8px; padding: 8px 10px; }
+.rp-sum b { display: block; font-size: 22px; }
+.rp-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.rp-table th, .rp-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+.rp-table th { font-size: 13px; color: #555; }
+.rp-list { margin: 4px 0; padding-left: 20px; }
+.rp-list li { margin: 3px 0; }
+#rp-note { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #222; }
+.rp-note-print { display: none; white-space: pre-wrap; }
+@media print {
+  body.printing-report { background: #fff !important; color: #000 !important; }
+  body.printing-report #app { padding: 0 !important; max-width: none !important; }
+  .no-print { display: none !important; }
+  .report { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
+  .rp-note-print { display: block; min-height: 3em; border: 1px solid #bbb; padding: 6px 8px; }
+  .report section { break-inside: avoid; }
+}

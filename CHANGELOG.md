@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.30.0 – 05.12.2026
+- **Bericht für die Lehrkraft.** Unter „Wer übt?“ → „Diese Woche“ gibt es den Knopf „📄 Bericht für die Lehrkraft“: eine Seite zum Drucken oder als PDF (am iPad: Drucken → Teilen → als PDF sichern oder per Mail schicken).
+  - Inhalt: Übe-Zeit je Woche, geübte Stücke und Übungen mit dem besten Ergebnis, schwierige Töne mit dem häufigsten Fehler und der Lernstand (Lernpfad, Gehör).
+  - Zeitraum wählbar: diese Woche oder die letzten 2, 4 oder 8 Wochen.
+  - Ein Notizfeld für Fragen an die Lehrkraft wird mitgedruckt, aber nicht gespeichert.
+  - Der Bericht entsteht nur auf dem Gerät und wird nirgends hingeschickt.
+
 ## 0.29.0 – 05.12.2026
 - **Wochenziel für die Eltern.** Unter „Wer übt?“ → „Diese Woche“ legen die Eltern fest, wie viele Minuten und/oder an wie vielen Tagen pro Woche geübt werden soll (jeder Teil lässt sich ausschalten).
   - Auf der Startseite sieht das Kind zwei Balken („35 von 60 Minuten“, „3 von 4 Tagen“) und freut sich über „🎉 Wochenziel geschafft“.

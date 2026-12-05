@@ -10,6 +10,7 @@
 import { SONGS, GROUPS, songById } from './songs.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear } from './finch.js';
+import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
@@ -40,7 +41,7 @@ import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { createTapListener } from './tap.js';
 
-export const APP_VERSION = '0.29.0';
+export const APP_VERSION = '0.30.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -514,6 +515,7 @@ function viewProfiles() {
         </form>
         <h3>Letzte Wochen</h3>
         <ul class="past-weeks">${pastWeeks}</ul>
+        <p><a class="btn" href="#/bericht">📄 Bericht für die Lehrkraft</a></p>
       </section>
       <section class="panel">
         <h2>Profil ändern</h2>
@@ -1397,6 +1399,10 @@ async function route() {
     }));
   }
   else if (parts[0] === 'problemtoene') { keepAwake(false); viewProblems(); }
+  else if (parts[0] === 'bericht') {
+    keepAwake(false);
+    cleanup.push(viewReport(app, { profile: currentProfile(), getState, titleOf, instrumentName: instrument.name }));
+  }
   else if (parts[0] === 'album') {
     keepAwake(false);
     cleanup.push(viewAlbum(app, { profile: currentProfile(), mutate, getState, onWear: (w) => setFinchWear(w) }));
