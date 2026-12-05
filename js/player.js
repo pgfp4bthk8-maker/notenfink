@@ -6,6 +6,7 @@ import { meterBeats } from './songs.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks } from './notemarks.js';
+import { createCatcher } from './blitz.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -136,6 +137,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   let lastTop = null;
   let run = null;   // Zuhören in diesem Durchgang: { listener, level, latency, targets, frames, next, results, musicStart, unsub }
   let demo = null;  // Vorspielen in diesem Durchgang: abcjs-Synth, der zu musicAt startet
+  let wait = null;  // Warte-Modus (seit 0.22.0): { listener, targets, idx, catcher, unsub, results, timers }
   let audioCtx = null;
 
   // mode: 'play' (Kind spielt) oder 'demo' (App spielt vor)
@@ -162,6 +164,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
   function onEvent(ev) {
     if (!ev) { endOfMusic(); return; }
+    cursor.setAttribute('width', '22');
     cursor.setAttribute('x', String(ev.left - 6));
     cursor.setAttribute('y', String(ev.top - 4));
     cursor.setAttribute('height', String(ev.height + 8));
@@ -256,6 +259,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     if (timer) { timer.stop(); timer = null; }
     if (run) { if (run.unsub) run.unsub(); if (run.listener.sim) run.listener.sim.cancel(); run = null; }
     if (demo) { try { demo.stop(); } catch (e) { /* schon aus */ } demo = null; }
+    if (wait) { wait.unsub(); wait.timers.forEach(clearTimeout); if (wait.listener.sim) wait.listener.sim.cancel(); wait = null; }
     cursor.style.display = 'none';
     stopBeats();
     lastTop = null;
@@ -335,6 +339,91 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     start(percent, null, synth);
   }
 
+  // ---------- Warte-Modus (seit 0.22.0, aus der Marktrecherche: Tomplay/flowkey) ----------
+  // Der Cursor bleibt auf jeder Note stehen, bis der richtige Ton kommt – ohne Uhr, ohne Metronom.
+  // Pausen werden übersprungen. Gezählt wird, welche Noten gleich beim ersten Versuch stimmten.
+  // listen: { listener, simErrors }. hooks.onWait({ idx, total, wrong }) meldet den Stand (wrong = falscher Ton, MIDI).
+  function startWait(listen) {
+    stopTimer();
+    mode = 'wait';
+    visual.setUpAudio({ chordsOff: true });
+    const tc = new ABCJS.TimingCallbacks(visual, { qpm: 60 });
+    const evOf = new Map();
+    tc.noteTimings.forEach((e) => { if (e.type === 'event') (e.elements || []).flat().forEach((g) => evOf.set(g, e)); });
+    const targets = buildTargets(tc.noteTimings, targetOpts).filter((t) => t.midi != null && t.elements.length);
+    if (!targets.length) return;
+    const w = { listener: listen.listener, targets, idx: -1, catcher: null, results: [], timers: [], wrong: false, sim: listen.simErrors };
+    wait = w;
+    setState('play');
+    const later = (fn, ms) => w.timers.push(setTimeout(() => { if (wait === w) fn(); }, ms));
+    const report = (wrong) => { if (hooks.onWait) hooks.onWait({ idx: w.idx, total: targets.length, wrong: wrong == null ? null : wrong }); };
+    function show() {
+      const t = targets[w.idx];
+      const ev = evOf.get(t.elements[0]);
+      const b = t.elements[0].getBBox();
+      cursor.setAttribute('x', String(b.x - 6));
+      cursor.setAttribute('width', String(Math.max(22, b.width + 12)));
+      cursor.setAttribute('y', String((ev ? ev.top : b.y) - 4));
+      cursor.setAttribute('height', String((ev ? ev.height : b.height) + 8));
+      cursor.style.display = '';
+      const top = ev ? ev.top : b.y;
+      if (top !== lastTop) { lastTop = top; followLine(top, ev ? ev.height : b.height); }
+    }
+    function next() {
+      const prev = w.idx >= 0 ? targets[w.idx].midi : null;
+      w.idx++;
+      if (w.idx >= targets.length) { finishWait(); return; }
+      w.catcher = createCatcher(targets[w.idx].midi, prev);
+      w.wrong = false;
+      show();
+      report(null);
+      if (w.listener.sim) {
+        const now = performance.now(), m = targets[w.idx].midi;
+        const plan = w.sim && w.idx % 5 === 3 ? [{ at: now + 400, dur: 350, midi: m + 1 }, { at: now + 1000, dur: 500, midi: m }]
+          : [{ at: now + 350, dur: 450, midi: m }];
+        w.listener.sim.play(plan);
+      }
+    }
+    function finishWait() {
+      const ok = w.results.filter(Boolean).length, total = w.results.length;
+      cursor.style.display = 'none';
+      const res = { total, ok, all: total, allOk: ok, reasons: total - ok ? { 'erst-falsch': total - ok } : {}, lagMs: null, follow: false, wait: true };
+      stopTimer(true);
+      setState('done');
+      if (hooks.onResult) hooks.onResult(res);
+    }
+    w.skip = () => { if (!w.catcher) return; w.catcher = null; w.results.push(false); next(); };
+    // kurz still sein lassen und das Raumgeräusch messen, dann geht es los
+    const quiet = [];
+    const offQuiet = w.listener.onFrame((f) => quiet.push(f.rms));
+    w.unsub = () => offQuiet();
+    if (hooks.onGrid) hooks.onGrid(null);
+    later(() => {
+      offQuiet();
+      quiet.sort((a, b) => a - b);
+      if (quiet.length > 5) w.listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
+      w.unsub = w.listener.onFrame((f) => {
+        if (!w.catcher) return;
+        const r = w.catcher(f, w.listener.gate);
+        if (!r) return;
+        const t = targets[w.idx];
+        if (r.hit) {
+          w.catcher = null;
+          w.results.push(!w.wrong);
+          t.elements.forEach((g) => { g.classList.remove('nf-bad'); g.classList.add('nf-ok'); });
+          later(next, 120);
+        } else {
+          w.wrong = true;
+          t.elements.forEach((g) => g.classList.add('nf-bad'));
+          report(r.midi);
+        }
+      });
+      next();
+    }, 600);
+  }
+  // Warte-Modus: aktuelle Note auslassen (z. B. wenn das Mikrofon sie nicht erkennt) – zählt als nicht getroffen
+  function skipWait() { if (wait && wait.skip) wait.skip(); }
+
   // Beim Verlassen der Ansicht: alles anhalten und den Ton-Kanal schließen
   function destroy() {
     stopTimer();
@@ -346,7 +435,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     setState('stop');
   }
 
-  return { start, startDemo, stop, destroy, noteAt, get state() { return state; }, get mode() { return mode; }, beats };
+  return { start, startDemo, startWait, skipWait, stop, destroy, noteAt, get state() { return state; }, get mode() { return mode; }, beats };
 }
 
 // Simulation zum Testen: spielt die Noten genau nach Plan. simErrors = true baut absichtlich Fehler ein

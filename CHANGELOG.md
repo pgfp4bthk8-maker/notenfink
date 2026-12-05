@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.22.0 – 05.12.2026
+- **Warte-Modus.** Neuer Knopf „🐢 Warte-Modus“ beim Üben: Der Cursor bleibt auf jeder Note stehen, bis du den richtigen Ton spielst – ohne Uhr und ohne Metronom. Gut zum Erarbeiten eines neuen Stücks: erst in Ruhe alle Töne finden, dann im Tempo spielen.
+  - Ein falscher Ton färbt die Note rot, oben steht, welchen Ton du gespielt hast. Stimmt er, wird die Note grün und der Cursor springt weiter. Pausen werden übersprungen.
+  - Klappt eine Note gar nicht, hilft „Note auslassen ›“.
+  - Am Ende steht, wie viele Noten gleich beim ersten Mal richtig waren. Sterne gibt es nur im Tempo (Warte-Modus aus).
+  - Braucht das Mikrofon. Ganz still wie immer.
+
 ## 0.21.0 – 05.12.2026
 - **Griffe und Notennamen unter den Noten.** Neuer Knopf „🎺 Griffe“ beim Üben: Einmal tippen zeigt unter jeder Note den Griff (Ventil-Ziffern untereinander, 0 = offen), noch einmal tippen die Notennamen, dann beides, dann wieder nichts. Eine Hilfe für den Anfang – wer die Töne sicher kann, schaltet sie wieder aus.
   - Gilt für alle Lieder, Übungen und eigenen Stücke auf diesem Gerät. Bei „Lange Töne & Bindungen“ stehen die Griffe ohnehin schon über den Noten.

@@ -72,12 +72,21 @@ export const stageTitle = (n) => (STAGES[n - 1] || {}).title || '';
  * { hit: false, midi }. prev = vorige Note: klingt sie beim Erscheinen der neuen noch nach, zählt das nicht.
  */
 export function createCatcher(target, prev) {
-  let pitch = null, n = 0, start = 0, first = null, reported = false;
+  let pitch = null, n = 0, start = 0, first = null, reported = false, peak = 0, dip = false;
+  // Derselbe Ton wie eben (Warte-Modus, Tonwiederholung): erst nach einem neuen Einsatz zählen –
+  // Pause, anderer Ton oder die Lautstärke sackt ab und steigt wieder (Zungenstoß)
+  let armed = target !== prev;
   return function feed(f, gate) {
     if (first == null) first = f.t;
     const m = f.midi != null && f.rms >= gate ? Math.round(f.midi) : null;
-    if (m !== pitch) { pitch = m; n = 0; start = f.t; reported = false; }
+    if (m !== pitch) { pitch = m; n = 0; start = f.t; reported = false; peak = 0; dip = false; if (m !== target) armed = true; }
     if (m == null) return null;
+    if (m === target && !armed) {
+      peak = Math.max(peak, f.rms);
+      if (f.rms < peak * 0.4) dip = true;
+      else if (dip && f.rms > peak * 0.7) { armed = true; n = 0; start = f.t; }
+      if (!armed) return null;
+    }
     n++;
     if (m === target) return n >= HIT_FRAMES ? { hit: true, t: start } : null;
     if (reported || n < MISS_FRAMES) return null;

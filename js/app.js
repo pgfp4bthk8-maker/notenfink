@@ -33,7 +33,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.21.0';
+export const APP_VERSION = '0.22.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -126,6 +126,7 @@ const canShareFiles = () => { try { return !!(navigator.canShare && navigator.ca
 // Tempo je Lied in Prozent, nur für diese Sitzung (dauerhaftes Speichern kommt mit den Profilen)
 const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tempoOf = new Map();
+const waitOf = new Map();   // Warte-Modus je Lied an/aus (seit 0.22.0, nur in dieser Sitzung)
 
 let player = null;
 let listener = null;     // Mikrofon (oder Simulation), lebt so lange wie die aktuelle Ansicht
@@ -547,10 +548,12 @@ function viewSong(id) {
       <h1 class="bar-title">${esc(song.title)}</h1>
     </header>
     <div class="controls">
-      <button class="play" id="play" type="button">▶ Los</button>
+      <button class="play" id="play" type="button">${waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los'}</button>
       <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
+      <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton">🐢 Warte-Modus</button>
+      <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
       ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="Griffe oder Notennamen unter den Noten">🎺 ${esc(MARK_LABEL[settings.noteMarks] === 'aus' ? 'Griffe' : MARK_LABEL[settings.noteMarks] || 'Griffe')}</button>`}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
@@ -644,6 +647,13 @@ function viewSong(id) {
         if (left > 0) { un.hidden = false; un.innerHTML = `<span class="muted">Noch ${left}× „Vom Blatt“ mit 2 Sternen bis Stufe ${u + 1}.</span>`; }
       }
     }
+    if (result && result.wait) {
+      const share = result.total ? result.ok / result.total : 0;
+      finch.innerHTML = finchSvg(120, share >= 0.7 ? 'happy' : 'normal');
+      text.textContent = 'Alle Töne gefunden!';
+      detail.innerHTML = `<b>${result.ok} von ${result.total}</b> gleich beim ersten Mal richtig<br><span class="muted">Sterne gibt es im Tempo: Warte-Modus aus und ▶ Los.</span>`;
+      return;
+    }
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!'; detail.textContent = '';
       return;
@@ -681,7 +691,10 @@ function viewSong(id) {
       const busy = s === 'play' || s === 'loading';
       const demoing = busy && mode === 'demo';
       const playing = busy && mode !== 'demo';
-      playBtn.textContent = playing ? '■ Stopp' : '▶ Los';
+      playBtn.textContent = playing ? '■ Stopp' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los';
+      $('#skip').hidden = !(playing && mode === 'wait');
+      $('#wait').disabled = busy;
+      if (!busy && mode === 'wait') msg.hidden = true;
       playBtn.classList.toggle('stop', playing);
       playBtn.disabled = demoing;
       demoBtn.textContent = s === 'loading' ? '⏳ Lädt …' : demoing ? '■ Stopp' : '🔊 Vorspielen';
@@ -697,7 +710,13 @@ function viewSong(id) {
       if (s === 'done') { showDone(); if (!expectResult) record(null); }
       done.hidden = s !== 'done';
     },
-    async onResult(r) { result = r; await record(r); showDone(); },
+    async onResult(r) { result = r; await record(r.wait ? null : r); showDone(); },
+    // Warte-Modus: Stand und falsche Töne nur anzeigen – still, kein Pop-up (Regel 2)
+    onWait({ idx, total, wrong }) {
+      msg.innerHTML = wrong != null ? `Note ${idx + 1} von ${total} · Das war <b>${esc(noteName(wrong))}</b> – schau nochmal genau hin!`
+        : `🐢 Note ${idx + 1} von ${total} – ich warte, bis der Ton stimmt.`;
+      msg.hidden = false;
+    },
   }, {
     transpose: instrument.transpose,
     beatMarks: settings.beatMarks,   // Zählzeiten unter den Takten (seit 0.17.0)
@@ -724,6 +743,16 @@ function viewSong(id) {
     saveSettings({ noteMarks: MARK_MODES[(cur + 1) % MARK_MODES.length] });
     route();
   });
+  // Warte-Modus an/aus: Der Cursor bleibt auf jeder Note stehen, bis der richtige Ton kommt
+  $('#wait').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    waitOf.set(id, !waitOf.get(id));
+    const on = !!waitOf.get(id);
+    $('#wait').classList.toggle('on', on);
+    $('#wait').setAttribute('aria-pressed', String(on));
+    playBtn.textContent = on ? '▶ Los (Warte-Modus)' : '▶ Los';
+  });
+  $('#skip').addEventListener('click', () => player.skipWait());
   // Erzeugte Übung: neue Zufallsnoten (gleiche Stufe und Art)
   const newNotes = () => {
     if (player.state === 'play' || player.state === 'loading') return;
@@ -752,6 +781,11 @@ function viewSong(id) {
       }
     }
     expectResult = !!listen;
+    if (waitOf.get(id)) {
+      if (!listen) { msg.textContent = s.listen ? msg.textContent : 'Der Warte-Modus braucht das Mikrofon: unter Einstellungen „Zuhören“ einschalten.'; msg.hidden = false; return; }
+      player.startWait({ listener: listen.listener, simErrors: !!listen.simErrors });
+      return;
+    }
     player.start(Number(tempo.value), listen);
   }
 
