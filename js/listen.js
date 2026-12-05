@@ -36,7 +36,8 @@ export async function createListener(opts = {}) {
   let raf = 0;
   let a4 = opts.a4 || 440;
   const transpose = opts.transpose || 0;
-  let gate = 0.008;       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
+  let gate = 0.008;
+  let recDest = null;     // nur Simulation: Ziel, aus dem die Aufnahme liest       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
 
   function measure() {
     analyser.getFloatTimeDomainData(buf);
@@ -66,6 +67,35 @@ export async function createListener(opts = {}) {
     // Raumgeräusch (Effektivwert) → Schwelle für „da spielt jemand“
     setNoiseFloor(level) { gate = Math.min(0.05, Math.max(0.006, level * 3)); },
     get gate() { return gate; },
+    // Aufnahme (seit 0.25.0): nimmt auf, was das Mikrofon hört (Simulation: den simulierten Ton).
+    // → { stop(): Promise<{ blob, mime } | null> } oder null, wenn der Browser nicht aufnehmen kann
+    startRecording() {
+      if (!window.MediaRecorder) return null;
+      let src = stream;
+      if (!src) {
+        if (!recDest) { recDest = ctx.createMediaStreamDestination(); analyser.connect(recDest); }
+        src = recDest.stream;
+      }
+      const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+      let rec;
+      try { rec = mime ? new MediaRecorder(src, { mimeType: mime }) : new MediaRecorder(src); } catch (e) { return null; }
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      try { rec.start(); } catch (e) { return null; }
+      return {
+        stop() {
+          return new Promise((resolve) => {
+            if (rec.state === 'inactive') { resolve(null); return; }
+            rec.onstop = () => {
+              const type = rec.mimeType || mime || 'audio/mp4';
+              resolve(chunks.length ? { blob: new Blob(chunks, { type }), mime: type } : null);
+            };
+            try { rec.stop(); } catch (e) { resolve(null); }
+          });
+        },
+        cancel() { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { /* egal */ } },
+      };
+    },
     close() {
       cancelAnimationFrame(raf);
       subs.clear();

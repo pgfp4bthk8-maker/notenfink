@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.25.0 – 05.12.2026
+- **Aufnahme & Anhören.** Jeder Durchgang mit Mikrofon wird jetzt aufgenommen. Je Übung bleiben zwei Aufnahmen: die letzte und die beste (die mit den meisten Sternen). Nach dem Spielen kannst du sie gleich im Fertig-Fenster anhören, später auch unter den Noten – so hörst du, wie du klingst, und vergleichst mit deiner besten.
+  - Die Aufnahmen bleiben nur auf diesem Gerät. Während du spielst, ist alles still – angehört wird nur danach.
+  - Ausschalten unter Einstellungen → Zuhören → „Aufnehmen“.
+  - Sicherung: Unter Einstellungen → Sicherung lässt sich wählen, ob die Aufnahmen mitgesichert werden (Standard: nein, die Datei wird sonst deutlich größer). Beim Einspielen kommen sie mit zurück.
+  - Nicht aufgenommen wird im Warte-Modus und beim Üben einer Stelle.
+
 ## 0.24.0 – 05.12.2026
 - **Problem-Töne.** Die App merkt sich bei jedem Durchgang mit Mikrofon und beim Noten-Blitz, welche Töne oft rot werden. Gehen Töne öfter daneben, erscheint auf der Startseite bei den Übungen die Karte „🎯 Problem-Töne“.
   - Die Seite dazu zeigt jeden dieser Töne mit Griff, wie oft er danebenging und einen Tipp (z. B. „Oft zu tief: schneller blasen, Mundwinkel fest“).

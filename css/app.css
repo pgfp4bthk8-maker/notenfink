@@ -422,3 +422,11 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .prob-grip { font-weight: 700; }
 .prob-share { color: var(--red); font-weight: 700; }
 .prob-tip { grid-column: 1 / -1; color: var(--muted); }
+
+/* Aufnahmen (seit 0.25.0) */
+.recs { max-width: 760px; margin: 12px auto; }
+.recs[hidden] { display: none; }
+.rec-item { margin: 6px 0 10px; }
+.rec-label { margin-bottom: 4px; }
+.rec-item audio { width: 100%; }
+.rec-done { text-align: left; margin: 4px 0 14px; max-width: 420px; }

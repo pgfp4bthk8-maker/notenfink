@@ -31,12 +31,13 @@ import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
-  UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes,
+  UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
 } from './store.js';
 import { problemSong, problemTitle, problemId, PROBLEM_TIPS } from './problems.js';
 import { fingering } from './notehelp.js';
+import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 
-export const APP_VERSION = '0.24.0';
+export const APP_VERSION = '0.25.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -590,6 +591,7 @@ function viewSong(id) {
     ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
     <div class="metro" id="metro" hidden></div>
     <main class="sheet"><div id="notes"></div></main>
+    <section class="panel recs" id="recs" hidden></section>
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den Griff.</p>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
@@ -603,6 +605,7 @@ function viewSong(id) {
         <div id="done-stars"></div>
         <p class="done-detail" id="done-detail"></p>
         <p class="unlock" id="done-unlock" hidden></p>
+        <div class="recs rec-done" id="done-rec" hidden></div>
         <div class="done-buttons">
           <button class="play" id="again" type="button">↺ Nochmal</button>
           ${ex ? '<button class="btn" id="again-new" type="button">🎲 Neue Noten</button>' : ''}
@@ -622,6 +625,17 @@ function viewSong(id) {
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
   let help = null;            // Note antippen → Name und Griff (js/notehelp.js, seit 0.19.0)
+  let rec = null, recPending = null, newBest = false;   // Aufnahme des laufenden Durchgangs (seit 0.25.0)
+  let recCleanup = [];
+  const showRecs = async () => {
+    recCleanup.forEach((f) => f()); recCleanup = [];
+    if (!profile || loop) return;
+    try {
+      recCleanup.push(await showRecordings($('#recs'), profile.id, song.id));
+      recCleanup.push(await showRecordings($('#done-rec'), profile.id, song.id));
+    } catch (e) { /* ohne Aufnahmen weiter */ }
+  };
+  cleanup.push(() => { recCleanup.forEach((f) => f()); if (rec) rec.cancel(); });
   cleanup.push(() => { if (stopMetro) stopMetro(); });
   const clicker = createClicker();   // Klick beim Einzählen (Einstellung countClick)
   cleanup.push(() => clicker.close());
@@ -688,6 +702,7 @@ function viewSong(id) {
     text.textContent = share >= 0.9 ? 'Super!' : share >= 0.7 ? 'Gut gemacht!' : 'Weiter üben!';
     const top = Object.entries(result.reasons).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([k, n]) => `${n}× ${REASON_TEXT[k] || k}`).join(', ');
+    if (newBest) stars.innerHTML += '<p class="record">🎧 Neue beste Aufnahme!</p>';
     detail.innerHTML = `<b>${result.ok} von ${result.total}</b> Noten richtig${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}`;
   };
 
@@ -722,6 +737,10 @@ function viewSong(id) {
       demoBtn.disabled = playing;
       [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
       if (busy && help) help.hide();   // still beim Spielen (Regel 2): Kärtchen weg, Ton aus
+      if (busy) { pauseAll(app); $('#recs').hidden = true; }
+      else if ($('#recs').innerHTML) $('#recs').hidden = false;
+      if (s === 'stop' && rec) { rec.cancel(); rec = null; }
+      if (s === 'done' && rec) { recPending = rec.stop(); rec = null; }
       if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
       if (s === 'stop' && mode !== 'demo' && playStart !== null) {
@@ -739,6 +758,15 @@ function viewSong(id) {
         try { await mutate((d) => recordNotes(d, profile.id, list)); } catch (e) { /* Banner auf der Startseite zeigt den Grund */ }
       }
       await record(r.wait || loop ? null : r);
+      newBest = false;
+      if (recPending) {
+        const got = await recPending;
+        recPending = null;
+        if (got && profile) {
+          try { newBest = await keepRecording(profile.id, song.id, got, { ok: r.ok, total: r.total, tempo: Number(tempo.value) }); } catch (e) { /* Speicher voll o. ä. */ }
+          await showRecs();
+        }
+      }
       if (loop && !r.wait) { ladderNext(r.total ? r.ok / r.total >= LADDER_SHARE : true, r); return; }
       showDone();
     },
@@ -761,6 +789,7 @@ function viewSong(id) {
   help = attachNoteHelp($('#notes'), player, {
     transpose: instrument.transpose, canTap: () => !pick && !ladderTimer && player.state !== 'play' && player.state !== 'loading' });
   cleanup.push(() => help.close());
+  showRecs();   // Aufnahmen dieser Übung (seit 0.25.0)
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
@@ -871,6 +900,9 @@ function viewSong(id) {
       }
     }
     expectResult = !!listen;
+    // Aufnahme (seit 0.25.0): nur im Tempo, nicht beim Üben einer Stelle; Einstellung „Aufnehmen“
+    if (rec) { rec.cancel(); rec = null; }
+    if (listen && !loop && !waitOf.get(id) && profile && loadSettings().record) rec = listen.listener.startRecording();
     if (waitOf.get(id)) {
       if (!listen) { msg.textContent = s.listen ? msg.textContent : 'Der Warte-Modus braucht das Mikrofon: unter Einstellungen „Zuhören“ einschalten.'; msg.hidden = false; return; }
       player.startWait({ listener: listen.listener, simErrors: !!listen.simErrors });
@@ -979,6 +1011,8 @@ function viewSettings() {
           <label class="btn" for="bk-file">Sicherung einspielen …</label>
           <input id="bk-file" type="file" accept=".json,application/json" hidden>
         </div>
+        <p class="muted">Aufnahmen mitsichern? Die Datei wird dann deutlich größer. <span id="bk-reccount"></span></p>
+        ${seg('recBackup', s.recBackup, [[true, 'Ja'], [false, 'Nein']])}
         <p id="bk-prev"></p>
         ${storageProblem() === 'broken' ? `<div class="btn-row">
           <button class="btn" id="bk-rescue" type="button">Rettungsdatei speichern</button>
@@ -989,6 +1023,9 @@ function viewSettings() {
         <h2>Zuhören</h2>
         <p class="muted">Das Mikrofon hört beim Üben zu und färbt jede Note grün oder rot.</p>
         ${seg('listen', s.listen, [[true, 'An'], [false, 'Aus']])}
+        <p class="muted">Aufnehmen: Jeder Durchgang mit Mikrofon wird aufgenommen. Je Übung bleiben die letzte und die beste Aufnahme –
+          nur auf diesem Gerät. Anhören nach dem Spielen unter den Noten.</p>
+        ${seg('record', s.record, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
         <h2>Metronom beim Spielen</h2>
@@ -1062,7 +1099,7 @@ function viewSettings() {
   app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
-    if (key === 'listen' || key === 'metro' || key === 'chords' || key === 'countClick' || key === 'beatMarks') val = val === 'true';
+    if (['listen', 'metro', 'chords', 'countClick', 'beatMarks', 'record', 'recBackup'].includes(key)) val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     if (key === 'level') levelHelp(val);
@@ -1070,6 +1107,7 @@ function viewSettings() {
     if ((key === 'level' || key === 'a4') && currentProfile()) {
       try { await updateProfile({ [key]: val }); } catch (e) { route(); }
     } else saveSettings({ [key]: val });
+    if (key === 'recBackup') prepRecs();
   }));
 
   // ---------- Sicherung ----------
@@ -1093,23 +1131,33 @@ function viewSettings() {
     });
   };
   showBackup();
+  // Aufnahmen für die Sicherung vorher holen – Teilen muss direkt im Fingertipp passieren (Safari)
+  let recCache = null;
+  const prepRecs = async () => {
+    recCache = null;
+    const n = await recordingCount();
+    $('#bk-reccount').textContent = n ? `(${n} ${n === 1 ? 'Aufnahme' : 'Aufnahmen'} auf diesem Gerät)` : '(noch keine Aufnahmen)';
+    if (loadSettings().recBackup && n) { try { recCache = await recordingsForBackup(); } catch (e) { recCache = null; } }
+  };
+  prepRecs();
+  const backupText = () => exportBackup(loadSettings().recBackup ? recCache : null);
 
   $('#bk-save').addEventListener('click', () => {
-    downloadText(backupFileName(), exportBackup());
+    downloadText(backupFileName(), backupText());
     markBackupDone();
     bkMsg('Sicherung gespeichert. Am iPad liegt sie im Download-Ordner, den du in Safari eingestellt hast.');
     showBackup();
   });
   const share = $('#bk-share');
   if (share) share.addEventListener('click', async () => {
-    const file = new File([exportBackup()], backupFileName(), { type: 'application/json' });
+    const file = new File([backupText()], backupFileName(), { type: 'application/json' });
     try {
       await navigator.share({ files: [file], title: 'Notenfink-Sicherung' });
       markBackupDone();
       bkMsg('Sicherung weitergegeben.');
     } catch (e) {
       if (e && e.name === 'AbortError') return;   // abgebrochen: zählt nicht als gesichert
-      downloadText(file.name, exportBackup());
+      downloadText(file.name, backupText());
       markBackupDone();
       bkMsg('Teilen ging nicht – die Sicherung wurde stattdessen gespeichert.');
     }
@@ -1124,7 +1172,8 @@ function viewSettings() {
       const r = await importBackup(await f.text());
       const cur = getState().profiles.find((p) => p.id === loadSettings().profileId) || getState().profiles[0];
       saveSettings({ profileId: cur ? cur.id : null });
-      bkMsg(`Sicherung eingespielt: ${r.profiles} ${r.profiles === 1 ? 'Profil' : 'Profile'}.`);
+      bkMsg(`Sicherung eingespielt: ${r.profiles} ${r.profiles === 1 ? 'Profil' : 'Profile'}${r.recordings ? `, ${r.recordings} ${r.recordings === 1 ? 'Aufnahme' : 'Aufnahmen'}` : ''}.`);
+      prepRecs();
     } catch (err) { bkMsg(err.message || 'Einspielen hat nicht geklappt.'); }
     showBackup();
   });

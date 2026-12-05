@@ -392,10 +392,44 @@ export function backupStatus() {
   return { level: days >= BACKUP_DUE_DAYS ? 'alert' : 'warn', at, days };
 }
 
+// ---------- Aufnahmen (seit 0.25.0) ----------
+// Je Profil und Übung zwei Aufnahmen: 'letzte' und 'beste'. Eigene Einträge im Speicher (nicht im Stand,
+// der bei jeder Änderung ganz geschrieben wird): Schlüssel 'aufnahme|<Profil>|<Lied>|<letzte|beste>',
+// Wert { blob, mime, at, ms, ok, total, tempo }. In der Sicherung nur, wenn ausgewählt (CLAUDE.md: abwählbar).
+export const REC_PREFIX = 'aufnahme|';
+export const recKey = (pid, song, slot) => `${REC_PREFIX}${pid}|${song}|${slot}`;
+export async function saveRecording(key, rec) { await putKey(key, rec); }
+export async function loadRecording(key) { try { return (await getKey(key)) || null; } catch (e) { return null; } }
+async function recordingKeys() {
+  const t = (await db()).transaction(STORE, 'readonly');
+  const keys = await req(t.objectStore(STORE).getAllKeys());
+  return keys.filter((k) => typeof k === 'string' && k.startsWith(REC_PREFIX));
+}
+const blobToBase64 = (blob) => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ''));
+  r.onerror = () => fail(r.error);
+  r.readAsDataURL(blob);
+});
+// Alle Aufnahmen für die Sicherung (Text, base64) – vorher holen, das Speichern selbst bleibt dann ohne Warten
+export async function recordingsForBackup() {
+  const out = [];
+  for (const key of await recordingKeys()) {
+    const v = await getKey(key);
+    if (!v || !(v.blob instanceof Blob)) continue;
+    const { blob, ...meta } = v;
+    out.push({ key, ...meta, data: await blobToBase64(blob) });
+  }
+  return out;
+}
+export async function recordingCount() { try { return (await recordingKeys()).length; } catch (e) { return 0; } }
+
 // ---------- Sicherung als Datei ----------
-export function exportBackup() {
+// recordings: aus recordingsForBackup() (nur wenn die Aufnahmen mitgesichert werden sollen)
+export function exportBackup(recordings) {
   const { rev, ...rest } = state;
-  return JSON.stringify({ app: 'notenfink', type: 'sicherung', exported: new Date().toISOString(), ...rest }, null, 1);
+  return JSON.stringify({ app: 'notenfink', type: 'sicherung', exported: new Date().toISOString(), ...rest,
+    ...(recordings && recordings.length ? { recordings } : {}) }, null, 1);
 }
 export function backupFileName(date = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -413,10 +447,25 @@ export async function importBackup(text) {
   if (problem === 'broken') await startOver();   // unlesbarer Stand wird dabei als 'unlesbar' aufgehoben
   const before = await getKey('stand');
   if (before) await putKey('vorher', { saved: new Date().toISOString(), data: before });
-  const { app, type, exported, ...data } = c.d;
+  const { app, type, exported, recordings, ...data } = c.d;
   await mutate((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, data, { rev: (before && before.rev) || 0 }); });
   markBackupDone(exported);
-  return { kept: !!before, profiles: state.profiles.length };
+  // Aufnahmen aus der Sicherung (seit 0.25.0) zurückschreiben; kaputte einzelne überspringen
+  let recs = 0;
+  if (Array.isArray(recordings)) {
+    for (const r of recordings) {
+      if (!r || typeof r.key !== 'string' || !r.key.startsWith(REC_PREFIX) || typeof r.data !== 'string') continue;
+      try {
+        const bin = atob(r.data);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const { key, data: _d, ...meta } = r;
+        await putKey(key, { ...meta, blob: new Blob([bytes], { type: r.mime || 'audio/mp4' }) });
+        recs++;
+      } catch (e) { /* diese Aufnahme fehlt dann */ }
+    }
+  }
+  return { kept: !!before, profiles: state.profiles.length, recordings: recs };
 }
 
 export async function previousInfo() {
