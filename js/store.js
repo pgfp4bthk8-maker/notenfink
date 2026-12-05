@@ -33,6 +33,7 @@ function migrate(d) {
   if (!Array.isArray(d.log)) d.log = [];
   if (!isObj(d.results)) d.results = {};
   if (!Array.isArray(d.pieces)) d.pieces = [];   // eigene Stücke, seit 0.9.0
+  if (!isObj(d.noteStats)) d.noteStats = {};     // Problem-Töne je Profil, seit 0.24.0
   d.profiles.forEach((p) => {
     if (!p.instrument) p.instrument = 'trompete';
     if (!['locker', 'normal', 'streng'].includes(p.level)) p.level = 'locker';
@@ -283,6 +284,34 @@ export function recordPlay(d, profileId, entry) {
   const better = !old || stars > old.stars || (stars === old.stars && share > old.share + 1e-9);
   if (better) byP[entry.song] = { stars, share: Math.round(share * 1000) / 1000, tempo: entry.tempo, level: entry.level, at };
   return { stars, best: Math.max(stars, old ? old.stars : 0), record: !!old && stars > old.stars };
+}
+
+// ---------- Problem-Töne (seit 0.24.0) ----------
+// Je Profil und notiertem Ton (MIDI): wie oft gespielt (n), wie oft falsch (bad) und warum (why: Grund → Anzahl).
+// Neuere Durchgänge zählen mehr: Ab 40 Einträgen werden alle Zahlen dieses Tons halbiert.
+const NOTE_HALF = 40;
+export function recordNotes(d, profileId, notes) {
+  if (!isObj(d.noteStats)) d.noteStats = {};
+  const byP = d.noteStats[profileId] || (d.noteStats[profileId] = {});
+  notes.forEach(({ midi, ok, reason }) => {
+    if (midi == null || ok == null) return;
+    const s = byP[midi] || (byP[midi] = { n: 0, bad: 0, why: {} });
+    if (s.n >= NOTE_HALF) {
+      s.n /= 2; s.bad /= 2;
+      Object.keys(s.why).forEach((k) => { s.why[k] /= 2; });
+    }
+    s.n++;
+    if (!ok) { s.bad++; if (reason) s.why[reason] = (s.why[reason] || 0) + 1; }
+  });
+}
+// Töne, die oft danebengehen: mind. 4× gespielt, mind. 30 % falsch. → [{ midi, n, share, reason }] (schlechteste zuerst)
+export function problemNotes(d, profileId, { min = 4, share = 0.3, max = 5 } = {}) {
+  const byP = (isObj(d.noteStats) && d.noteStats[profileId]) || {};
+  return Object.keys(byP).map((k) => {
+    const s = byP[k];
+    const why = Object.keys(s.why || {}).sort((a, b) => s.why[b] - s.why[a])[0] || null;
+    return { midi: Number(k), n: s.n, share: s.n ? s.bad / s.n : 0, reason: why };
+  }).filter((x) => x.n >= min && x.share >= share).sort((a, b) => b.share - a.share).slice(0, max);
 }
 
 // Noten-Blitz (seit 0.20.0): wie recordPlay, dazu die Bestzeit je Note (bestMs, darf fehlen).

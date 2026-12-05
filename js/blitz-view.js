@@ -10,7 +10,7 @@ import {
 } from './blitz.js';
 import { KEYS } from './exercises.js';
 import { finchSvg } from './finch.js';
-import { getState, mutate, recordBlitz, songResult, unlockedStage, currentStage } from './store.js';
+import { getState, mutate, recordBlitz, recordNotes, songResult, unlockedStage, currentStage } from './store.js';
 import { noteName } from './pitch.js';
 import { spellNote, fingering, valvesSvg, accLines } from './notehelp.js';
 
@@ -242,7 +242,11 @@ export function viewBlitz(root, env) {
     const ms = res.reduce((s, r) => s + r.ms, 0), avgMs = ms / total;
     let earned = null;
     try {
-      await mutate((d) => { earned = recordBlitz(d, pid, { song: blitzId(stage), hits, total, ms, avgMs, level: env.prefs.level }); });
+      await mutate((d) => {
+        earned = recordBlitz(d, pid, { song: blitzId(stage), hits, total, ms, avgMs, level: env.prefs.level });
+        // Problem-Töne (seit 0.24.0): verwechselt oder erst mit Hilfe gefunden zählt als daneben
+        recordNotes(d, pid, res.map((r) => ({ midi: r.midi, ok: r.hit, reason: r.hit ? null : r.wrong.length ? 'falsch' : 'hilfe' })));
+      });
     } catch (e) { earned = null; }
     // Welche Töne haben gehakt?
     const weak = {};

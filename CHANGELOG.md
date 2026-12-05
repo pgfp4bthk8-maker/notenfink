@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.24.0 – 05.12.2026
+- **Problem-Töne.** Die App merkt sich bei jedem Durchgang mit Mikrofon und beim Noten-Blitz, welche Töne oft rot werden. Gehen Töne öfter daneben, erscheint auf der Startseite bei den Übungen die Karte „🎯 Problem-Töne“.
+  - Die Seite dazu zeigt jeden dieser Töne mit Griff, wie oft er danebenging und einen Tipp (z. B. „Oft zu tief: schneller blasen, Mundwinkel fest“).
+  - Zwei Übungen dafür: „Lange Töne mit Nachbarn“ (jeden Ton lange halten, dann mit den Tönen daneben, mit Sternen) und der Noten-Blitz, in dem genau diese Töne öfter kommen.
+  - Was oft richtig klappt, verschwindet von selbst wieder von der Liste. Die Zahlen sind Teil der Sicherung.
+
 ## 0.23.0 – 05.12.2026
 - **Stelle üben mit Tempo-Treppe.** Neuer Knopf „🔁 Stelle üben“: Tippe die erste und die letzte Note einer schwierigen Stelle an – dann gibt es nur diese Takte zum Üben.
   - Die Stelle läuft immer wieder. Klappt ein Durchgang (9 von 10 Noten grün), wird es von selbst 5 % schneller, sonst kommt dasselbe Tempo noch einmal. Ist das Zieltempo geschafft, ist die Stelle fertig.

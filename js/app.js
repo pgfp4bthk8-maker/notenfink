@@ -31,10 +31,12 @@ import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
-  UNLOCK_RUNS, addPiece, LOOKS, earState,
+  UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes,
 } from './store.js';
+import { problemSong, problemTitle, problemId, PROBLEM_TIPS } from './problems.js';
+import { fingering } from './notehelp.js';
 
-export const APP_VERSION = '0.23.0';
+export const APP_VERSION = '0.24.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,11 +91,12 @@ function songFor(id) {
     const piece = getState().pieces.find((x) => `st-${x.id}` === id);
     return piece ? pieceSong(piece) : null;
   }
+  if (id.startsWith('pt-')) return problemSong(id);   // Problem-Töne üben (seit 0.24.0)
   if (!parseExerciseId(id)) return null;
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id) || blitzTitle(id)
+const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id)
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -233,6 +236,12 @@ function exercisesHome(p, d) {
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
         ${starsHtml(songResult(d, p.id, blitzId(n)).stars || 0)}
       </a>`;
+  // Problem-Töne (seit 0.24.0): Töne, die oft danebengehen
+  const probs = problemNotes(d, p.id);
+  const probCard = probs.length ? `<a class="card ex prob-card" href="#/problemtoene">
+        <span class="card-title">🎯 Problem-Töne</span>
+        <span class="card-meta">Klappen noch nicht so gut: <b>${probs.map((x) => esc(noteName(x.midi))).join(' · ')}</b></span>
+      </a>` : '';
   const next = u > n ? `<a class="card new-stage" href="#/stufe/${u}">
         <span class="card-title">✨ Freigeschaltet: Stufe ${u}</span>
         <span class="card-meta">${esc(STAGES[u - 1].title)} – tippen zum Ausprobieren</span>
@@ -240,7 +249,7 @@ function exercisesHome(p, d) {
   return `<section>
       <h2>Übungen · Stufe ${n}: ${esc(STAGES[n - 1].title)}</h2>
       <p class="stage-link"><a href="#/stufe/${n}">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
-      <div class="cards">${next}${cards}</div>
+      <div class="cards">${next}${cards}${probCard}</div>
     </section>`;
 }
 
@@ -724,6 +733,11 @@ function viewSong(id) {
     },
     async onResult(r) {
       result = r;
+      // Problem-Töne (seit 0.24.0): jede bewertete Note merken – auch beim Üben einer Stelle
+      if (!r.wait && r.diag && profile) {
+        const list = r.diag.notes.filter((n) => n.midi != null).map((n) => ({ midi: n.midi, ok: n.ok, reason: n.reason }));
+        try { await mutate((d) => recordNotes(d, profile.id, list)); } catch (e) { /* Banner auf der Startseite zeigt den Grund */ }
+      }
       await record(r.wait || loop ? null : r);
       if (loop && !r.wait) { ladderNext(r.total ? r.ok / r.total >= LADDER_SHARE : true, r); return; }
       showDone();
@@ -895,6 +909,47 @@ function viewSong(id) {
       JSON.stringify({ ...result.diag, saved: d.toISOString(), version: APP_VERSION }));
   });
   keepAwake(true);
+}
+
+// ---------- Problem-Töne (seit 0.24.0) ----------
+// Welche Töne oft rot werden und warum – mit gezielten Übungen (Noten-Blitz und lange Töne mit Nachbartönen)
+function viewProblems() {
+  const p = currentProfile();
+  if (!p) { location.hash = '#/'; return; }
+  const d = getState();
+  const probs = problemNotes(d, p.id);
+  const rows = probs.map((x) => {
+    const g = fingering(x.midi);
+    return `<li class="prob-row">
+        <span class="prob-name">${esc(noteName(x.midi))}</span>
+        <span class="prob-grip">${g ? (g === '0' ? 'offen' : `Griff ${esc(g.split('-').join(' + '))}`) : ''}</span>
+        <span class="prob-share">${Math.round(x.share * 100)} % daneben</span>
+        ${x.reason && PROBLEM_TIPS[x.reason] ? `<span class="prob-tip">${esc(PROBLEM_TIPS[x.reason])}</span>` : ''}
+      </li>`;
+  }).join('');
+  const midis = probs.map((x) => x.midi);
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
+      <h1 class="bar-title">🎯 Problem-Töne</h1>
+    </header>
+    <main class="ear">
+      <section class="panel">
+        <p>Diese Töne waren beim Üben oft rot. Die App merkt sich das bei jedem Durchgang mit Mikrofon und beim Noten-Blitz – was du oft richtig spielst, verschwindet von selbst wieder von der Liste.</p>
+        ${probs.length ? `<ul class="prob-list">${rows}</ul>` : '<p class="muted">Gerade gibt es keine Problem-Töne. Super! 🎉</p>'}
+      </section>
+      ${probs.length ? `<div class="cards">
+        <a class="card ex" href="#/lied/${esc(problemId(midis))}">
+          <span class="card-title">🌬️ Lange Töne mit Nachbarn</span>
+          <span class="card-meta">Jeden Ton lange halten, dann mit den Tönen daneben.</span>
+          ${starsHtml(songResult(d, p.id, problemId(midis)).stars || 0)}
+        </a>
+        <a class="card ex" href="#/blitz?ton=${midis.join(',')}">
+          <span class="card-title">⚡ Noten-Blitz</span>
+          <span class="card-meta">Diese Töne kommen öfter dran.</span>
+        </a>
+      </div>` : ''}
+    </main>`;
 }
 
 // ---------- Einstellungen ----------
@@ -1186,6 +1241,7 @@ async function route() {
       getListener, sim: simMode(), micError,
     }));
   }
+  else if (parts[0] === 'problemtoene') { keepAwake(false); viewProblems(); }
   else if (parts[0] === 'blitz') {
     keepAwake(true);
     const q = /(?:^|&)ton=([\d,]+)/.exec(location.hash.split('?')[1] || '');
