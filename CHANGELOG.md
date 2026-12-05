@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.31.0 – 05.12.2026
+- **Noten scrollen mit:** Beim Spielen, Vorspielen und im Warte-Modus rückt jede neue Notenzeile in die Mitte des Bildschirms (unter der Metronom-Leiste). Schon beim Einzählen rückt die erste Zeile so weit zur Mitte, wie es geht. Unter den Noten ist dafür beim Spielen etwas Platz frei, damit auch die letzte Zeile in die Mitte passt.
+- **Sterne verständlich:** Ein Tipp auf „⭐ Sterne“ auf der Startseite erklärt, wie es Sterne gibt (ab 50 / 75 / 90 % richtig, der 3. Stern nur im Zieltempo, es zählt der beste Durchgang), und zeigt, wofür das Kind seine Sterne bekommen hat und was zum nächsten Stern fehlt. Auch im Ergebnis-Fenster steht jetzt, wie viel Prozent richtig waren und was für den nächsten Stern fehlt.
+
 ## 0.30.1 – 05.12.2026
 - **Warte-Modus bleibt an.** Die App merkt sich jetzt für jedes Lied und jede Übung, ob der Warte-Modus eingeschaltet ist – auch wenn die App geschlossen war. Bisher war er danach wieder aus, und „Los“ lief ganz normal im Tempo durch.
 

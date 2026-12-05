@@ -178,6 +178,8 @@ label.btn { cursor: pointer; }
 /* Breite begrenzt, damit im Querformat nicht nur zwei Notenzeilen auf den Bildschirm passen */
 .sheet { background: #fff; color: #2b2b2b; border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px 4px; max-width: 900px; margin: 0 auto; }
 #notes svg { display: block; }
+/* Mitscrollen (seit 0.31.0): Platz unter den Noten, damit auch die letzte Zeile in die Bildschirmmitte kann */
+body.nf-follow .sheet, body.nf-follow .sheet.example { margin-bottom: 50vh; }
 /* Noten schwarz; der Cursor liegt dahinter. Farbig ist nur die Rückmeldung. */
 .nf-cursor { fill: rgba(59, 111, 216, .22); stroke: rgba(59, 111, 216, .55); stroke-width: 1.5; }
 /* Zählzeiten unter den Takten (js/beatmarks.js): feste Farben wie das Notenblatt; leuchtet blau, die Eins orange */
@@ -538,3 +540,14 @@ body.tapping { padding-bottom: 160px; }
   .rp-note-print { display: block; min-height: 3em; border: 1px solid #bbb; padding: 6px 8px; }
   .report section { break-inside: avoid; }
 }
+
+/* Sterne erklären (seit 0.31.0, js/stars.js) */
+.star-hint { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.star-hint a { font-weight: 700; }
+.stars-page .panel { margin-bottom: 14px; }
+.star-rules, .star-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; }
+.star-rules th, .star-rules td, .star-table th, .star-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.star-rules th, .star-table th { font-size: 15px; color: var(--muted); font-weight: 700; }
+.star-rules td:first-child { font-size: 18px; }
+.star-list { margin: 0; padding-left: 20px; line-height: 1.5; }
+.star-list li { margin-bottom: 8px; }

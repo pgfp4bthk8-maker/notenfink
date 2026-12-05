@@ -174,17 +174,31 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     if (ev.top !== lastTop) { lastTop = ev.top; followLine(ev.top, ev.height); }
   }
 
-  // Neue Notenzeile: so weit scrollen, dass die Zeile gut sichtbar im oberen Drittel steht
+  // Neue Notenzeile: mitscrollen, sodass die Zeile in der Mitte des freien Bereichs steht (seit 0.31.0, Wunsch des
+  // Nutzers; vorher erst am Rand, dann ins obere Drittel). Frei = unter der Metronom-Leiste (klebt oben, sobald
+  // gescrollt wird) und über der Tipp-Fläche. Damit auch die letzte Zeile in die Mitte kann, bekommt die Seite
+  // beim Spielen unten Platz (body.nf-follow).
   function followLine(top, height) {
+    document.body.classList.add('nf-follow');
     const box = svg.getBoundingClientRect();
     const vb = svg.viewBox && svg.viewBox.baseVal;
     const scale = vb && vb.width ? box.width / vb.width : 1;
     const lineTop = box.top + top * scale;
-    const lineBottom = lineTop + height * scale;
-    const view = window.innerHeight;
-    if (lineTop < view * 0.15 || lineBottom > view * 0.85) {
-      window.scrollTo({ top: window.scrollY + lineTop - view * 0.3, behavior: 'smooth' });
-    }
+    const lineH = height * scale;
+    const metro = document.querySelector('.metro:not([hidden])');
+    const pad = document.querySelector('.tap-pad:not([hidden])');
+    const upper = metro ? metro.offsetHeight : 0;
+    const lower = pad ? Math.min(window.innerHeight, pad.getBoundingClientRect().top) : window.innerHeight;
+    const free = Math.max(lower - upper, lineH);
+    // Zeile höher als der freie Bereich: oben bündig, sonst mittig
+    const want = lineH >= free - 16 ? upper + 8 : upper + (free - lineH) / 2;
+    const dy = lineTop - want;
+    if (Math.abs(dy) > 4) window.scrollTo({ top: window.scrollY + dy, behavior: 'smooth' });
+  }
+  // Erste Zeile schon beim Einzählen in die Mitte holen
+  function followFirst(timings) {
+    const ev = timings.find((e) => e.type === 'event' && e.top != null && e.height);
+    if (ev) { lastTop = ev.top; followLine(ev.top, ev.height); }
   }
 
   // ---------- Bewertung ----------
@@ -330,6 +344,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // musicAt = erster Ton (bei Auftakt noch im Zähl-Takt) – bis dahin darf beim Einzählen geklickt werden.
     if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt });
     runBeats(musicAt, beatMs);
+    followFirst(timer.noteTimings);
 
     // Musik (Cursor, Bewertung) genau zu musicAt starten; setTimeout kommt manchmal etwas früh → nachfassen
     const go = () => {
@@ -442,6 +457,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // Beim Verlassen der Ansicht: alles anhalten und den Ton-Kanal schließen
   function destroy() {
     stopTimer();
+    document.body.classList.remove('nf-follow');
     if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
   }
 

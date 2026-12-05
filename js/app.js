@@ -40,8 +40,9 @@ import { fingering } from './notehelp.js';
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { createTapListener } from './tap.js';
+import { viewStars, starHintHtml } from './stars.js';
 
-export const APP_VERSION = '0.30.1';
+export const APP_VERSION = '0.31.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -247,7 +248,7 @@ function viewHome(earn = true) {
         <h1>${p ? `Hallo ${esc(p.name)}!` : 'Notenfink'}</h1>
         <p class="lead">Was möchtest du heute spielen?</p>
         ${p ? `<p class="badges">
-          <span class="badge">⭐ ${totalStars(d, p.id)} Sterne</span>
+          <a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${totalStars(d, p.id)} Sterne</a>
           <span class="badge${st.today ? ' hot' : ''}">${st.days ? `🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge` : '🗓 Heute schon geübt?'}</span>
           <a class="badge link" href="#/album">🐦 Album ${albumCount(p)}/${ALBUM_ITEMS.length}</a>
           <a class="badge link" href="#/profile">👤 Wechseln</a>
@@ -787,13 +788,17 @@ function viewSong(id) {
       return;
     }
     if (!result || !result.total) {
-      finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!'; detail.textContent = '';
+      finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!';
+      // Ohne Zuhören keine Sterne (seit 0.31.0 erklärt)
+      detail.innerHTML = loadSettings().listen ? '' : '<span class="muted">Sterne gibt es, wenn die App zuhört: Einstellungen → Zuhören.</span> <a href="#/sterne">Wie gibt es Sterne? ›</a>';
       return;
     }
-    if (earned) {
-      const tip = earned.stars === 2 && Number(tempo.value) < 100 && result.ok / result.total >= 0.9
-        ? 'Den 3. Stern gibt es im Zieltempo (100 %).' : '';
-      stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${tip ? `<p class="muted small">${tip}</p>` : ''}`;
+    if (tapRun) {
+      // Tippen: record(null) liefert 0 Sterne – das sind keine echten 0 Sterne, nur keine Wertung
+      stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit der Trompete.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
+    } else if (earned) {
+      // Seit 0.31.0: Prozent, Tempo und was zum nächsten Stern fehlt (js/stars.js)
+      stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${starHintHtml(result.ok, result.total, Number(tempo.value), earned)}`;
     }
     const share = result.ok / result.total;
     finch.innerHTML = finchSvg(120, share >= 0.7 ? 'happy' : 'normal');
@@ -1412,6 +1417,7 @@ async function route() {
     keepAwake(false);
     cleanup.push(viewReport(app, { profile: currentProfile(), getState, titleOf, instrumentName: instrument.name }));
   }
+  else if (parts[0] === 'sterne') { keepAwake(false); cleanup.push(viewStars(app, { profile: currentProfile(), getState, titleOf })); }
   else if (parts[0] === 'album') {
     keepAwake(false);
     cleanup.push(viewAlbum(app, { profile: currentProfile(), mutate, getState, onWear: (w) => setFinchWear(w) }));
