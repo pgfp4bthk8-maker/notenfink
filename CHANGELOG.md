@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.26.0 – 05.12.2026
+- **Tägliches Aufwärmen.** Neue Karte „☀️ Aufwärmen“ bei den Übungen – etwa fünf Minuten in vier Schritten:
+  1. **Atmen:** Ein Kreis wächst beim Einatmen (4 Schläge) und schrumpft beim Ausatmen auf „ffff“ (8 Schläge), drei Runden.
+  2. **Mundstück:** nur mit dem Mundstück summen wie eine Sirene, eine Uhr zählt 20 Sekunden.
+  3. **Lange Töne:** drei Töne aus deiner Lernstufe. Eine Linie zeigt, ob der Ton zu hoch oder zu tief ist – im grünen Streifen ist er richtig. Die Uhr zählt, wie lange du ihn ruhig hältst (anfangs 5 Sekunden, in höheren Stufen bis 10).
+  4. **Bindungen:** weiter zur Übung „Lange Töne & Bindungen“ deiner Stufe.
+  - Jeder Schritt lässt sich überspringen. Die Zeit zählt als Übe-Zeit. Die App bleibt dabei ganz still.
+
 ## 0.25.0 – 05.12.2026
 - **Aufnahme & Anhören.** Jeder Durchgang mit Mikrofon wird jetzt aufgenommen. Je Übung bleiben zwei Aufnahmen: die letzte und die beste (die mit den meisten Sternen). Nach dem Spielen kannst du sie gleich im Fertig-Fenster anhören, später auch unter den Noten – so hörst du, wie du klingst, und vergleichst mit deiner besten.
   - Die Aufnahmen bleiben nur auf diesem Gerät. Während du spielst, ist alles still – angehört wird nur danach.

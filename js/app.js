@@ -36,8 +36,9 @@ import {
 import { problemSong, problemTitle, problemId, PROBLEM_TIPS } from './problems.js';
 import { fingering } from './notehelp.js';
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
+import { viewWarmup, WARMUP_ID } from './warmup.js';
 
-export const APP_VERSION = '0.25.0';
+export const APP_VERSION = '0.26.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -97,7 +98,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id)
+const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -148,7 +149,7 @@ async function keepAwake(on) {
   } catch (e) { /* nicht unterstützt → iPad: Automatische Sperre auf „Nie“ */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz'))) keepAwake(true);
+  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen'))) keepAwake(true);
   if (document.visibilityState === 'hidden') {
     if (player) player.stop();   // App verlassen → anhalten
     closeListener();             // und Mikrofon aus
@@ -232,7 +233,10 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(t.text)}</span>
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
-  }).join('') + `<a class="card ex blitz-card" href="#/blitz">
+  }).join('') + `<a class="card ex warm-card" href="#/aufwaermen">
+        <span class="card-title">☀️ Aufwärmen</span>
+        <span class="card-meta">Atmen, Mundstück, lange Töne – etwa 5 Minuten.</span>
+      </a><a class="card ex blitz-card" href="#/blitz">
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
         ${starsHtml(songResult(d, p.id, blitzId(n)).stars || 0)}
@@ -1291,6 +1295,11 @@ async function route() {
     }));
   }
   else if (parts[0] === 'problemtoene') { keepAwake(false); viewProblems(); }
+  else if (parts[0] === 'aufwaermen') {
+    keepAwake(true);
+    const p = currentProfile();
+    cleanup.push(viewWarmup(app, { profile: p, prefs: prefs(), stage: currentStage(p), getListener, sim: simMode(), micError }));
+  }
   else if (parts[0] === 'blitz') {
     keepAwake(true);
     const q = /(?:^|&)ton=([\d,]+)/.exec(location.hash.split('?')[1] || '');
