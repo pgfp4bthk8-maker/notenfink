@@ -30,7 +30,7 @@ import { blitzId, blitzTitle } from './blitz.js';
 import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
-  streak, weekSummary, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
+  streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
 } from './store.js';
@@ -40,7 +40,7 @@ import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { createTapListener } from './tap.js';
 
-export const APP_VERSION = '0.28.0';
+export const APP_VERSION = '0.29.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -204,6 +204,18 @@ async function earnOnHome(p) {
   if (fresh.length && (location.hash || '#/') === '#/') viewHome(false);
 }
 
+// Wochenziel (seit 0.29.0): Fortschritt für das Kind, festgelegt von den Eltern unter „Wer übt?“
+const goalBar = (have, want, unit) => (want ? `<div class="goal-part"><span><b>${have}</b> von ${want} ${unit}</span>
+  <span class="goal-bar"><i style="width:${Math.min(100, Math.round(100 * have / want))}%"></i></span></div>` : '');
+function goalHome(p, d) {
+  const g = goalProgress(d, p);
+  if (!g) return '';
+  return `<section class="goal-card${g.done ? ' done' : ''}">
+    <span class="goal-title">${g.done ? '🎉 Wochenziel geschafft – super!' : '🏁 Wochenziel'}</span>
+    ${goalBar(g.w.minutes, g.goal.minutes, 'Minuten')}${goalBar(g.w.days, g.goal.days, 'Tagen')}
+  </section>`;
+}
+
 function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
@@ -235,6 +247,7 @@ function viewHome(earn = true) {
     </header>
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
+    ${p ? goalHome(p, d) : ''}
     <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
@@ -434,6 +447,17 @@ function viewWelcome() {
 }
 
 // ---------- Wer übt? (Profile, Wochenauswertung) ----------
+// Minuten je Tag dieser Woche als kleine Säulen (für die Eltern)
+const shortDay = (k) => `${Number(k.slice(8, 10))}.${Number(k.slice(5, 7))}.`;
+const WEEKDAY = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+function weekDays(w) {
+  const max = Math.max(20, ...w.perDay.map((x) => x.minutes));
+  const today = dayKey();
+  return `<div class="week-days" aria-label="Minuten je Tag">${w.perDay.map((x, i) => `
+    <div class="${x.day === today ? 'today' : ''}${x.day > today ? ' later' : ''}"><span class="wd-num">${x.minutes || ''}</span>
+      <span class="wd-bar"><i style="height:${Math.round(100 * x.minutes / max)}%"></i></span><span class="wd-name">${WEEKDAY[i]}</span></div>`).join('')}</div>`;
+}
+
 function viewProfiles() {
   const d = getState();
   const cur = currentProfile();
@@ -445,6 +469,15 @@ function viewProfiles() {
     </button>`;
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
+  const goal = weekGoal(cur);
+  const hasGoal = !!(goal.minutes || goal.days);
+  // Die vier Wochen davor, gemessen am jetzigen Ziel
+  const pastWeeks = cur ? [1, 2, 3, 4].map((k) => {
+    const t = new Date(); t.setDate(t.getDate() - 7 * k);
+    const g = goalProgress(d, cur, t), x = g ? g.w : weekSummary(d, cur.id, t);
+    return `<li><span>${shortDay(x.from)} – ${shortDay(x.to)}</span><span>${x.minutes} Min. · ${x.days} ${x.days === 1 ? 'Tag' : 'Tage'}</span>
+      ${hasGoal ? `<span class="${g.done ? 'goal-ok' : 'muted'}">${g.done ? '✓ Ziel' : '–'}</span>` : ''}</li>`;
+  }).join('') : '';
   const weekSongs = w ? Object.entries(w.songs).sort((a, b) => b[1] - a[1])
     .map(([id, n]) => `${esc(titleOf(id))} (${n}×)`).join(', ') : '';
   app.innerHTML = `
@@ -470,7 +503,17 @@ function viewProfiles() {
           <div><b>${w.minutes}</b><span>Minuten</span></div>
           <div><b>${w.runs}</b><span>Durchgänge</span></div>
         </div>
+        ${weekDays(w)}
         ${weekSongs ? `<p>Geübt: ${weekSongs}</p>` : '<p class="muted">Diese Woche noch nichts geübt.</p>'}
+        <h3>Wochenziel</h3>
+        <p class="muted">${esc(cur.name)} sieht auf der Startseite, wie weit es schon ist. Ein Teil auf „aus“ zählt nicht mit.</p>
+        <form id="goal-form" class="new-profile goal-form">
+          <select id="goal-min" aria-label="Minuten pro Woche">${GOAL_MINUTES.map((m) => `<option value="${m}"${m === goal.minutes ? ' selected' : ''}>${m ? `${m} Minuten pro Woche` : 'Minuten: aus'}</option>`).join('')}</select>
+          <select id="goal-days" aria-label="Tage pro Woche">${GOAL_DAYS.map((n) => `<option value="${n}"${n === goal.days ? ' selected' : ''}>${n ? `an ${n} Tagen pro Woche` : 'Tage: aus'}</option>`).join('')}</select>
+          <button class="btn" type="submit">Ziel speichern</button>
+        </form>
+        <h3>Letzte Wochen</h3>
+        <ul class="past-weeks">${pastWeeks}</ul>
       </section>
       <section class="panel">
         <h2>Profil ändern</h2>
@@ -514,6 +557,13 @@ function viewProfiles() {
     const name = app.querySelector('#rename-name').value.trim();
     if (!name) return;
     try { await updateProfile({ name: name.slice(0, 40) }); } catch (err) { /* Banner zeigt den Grund */ }
+    route();
+  });
+  app.querySelector('#goal-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const minutes = Number(app.querySelector('#goal-min').value), days = Number(app.querySelector('#goal-days').value);
+    if (!GOAL_MINUTES.includes(minutes) || !GOAL_DAYS.includes(days)) return;
+    try { await updateProfile({ goal: { minutes, days } }); } catch (err) { /* Banner zeigt den Grund */ }
     route();
   });
   app.querySelectorAll('.look-pick').forEach((b) => b.addEventListener('click', async () => {

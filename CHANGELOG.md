@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.29.0 – 05.12.2026
+- **Wochenziel für die Eltern.** Unter „Wer übt?“ → „Diese Woche“ legen die Eltern fest, wie viele Minuten und/oder an wie vielen Tagen pro Woche geübt werden soll (jeder Teil lässt sich ausschalten).
+  - Auf der Startseite sieht das Kind zwei Balken („35 von 60 Minuten“, „3 von 4 Tagen“) und freut sich über „🎉 Wochenziel geschafft“.
+  - Neu für die Eltern: kleine Säulen mit den Übe-Minuten jedes Wochentags und eine Liste der letzten vier Wochen mit Minuten, Tagen und ✓, wenn das Ziel erreicht war.
+  - Ohne Ziel bleibt alles wie bisher.
+
 ## 0.28.0 – 05.12.2026
 - **Fink-Sammelalbum.** Dein Fink kann sich jetzt verkleiden! Wer übt, bekommt nach und nach 12 Sachen für ihn: Pudelmütze, Zylinder, Krone, Kopfhörer, Brille, Sonnenbrille, Fliege, Schal, Medaille, Mini-Trompete, Sternen-Stab und Pokal.
   - Verdient werden sie mit Sternen, Übe-Tagen, neuen Lernstufen, Gehör, Noten-Blitz und Aufwärmen. Im Album steht bei jeder Sache, was noch fehlt („5 von 10 Sternen“).

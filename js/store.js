@@ -343,22 +343,47 @@ export function streak(d, profileId, today = new Date()) {
   return { days: n, today: days.has(dayKey(today)) };
 }
 
-// Wochenauswertung für die Eltern: diese Woche (Montag bis heute).
+// Wochenauswertung für die Eltern: die Woche (Montag bis Sonntag), in der `today` liegt.
+// perDay (seit 0.29.0): Minuten je Tag, Montag zuerst; to = Sonntag.
 export function weekSummary(d, profileId, today = new Date()) {
   const start = new Date(today);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));   // Montag
-  const from = dayKey(start);
-  const entries = d.log.filter((e) => e.p === profileId && e.day >= from);
+  const keys = [];
+  for (let i = 0; i < 7; i++) { const t = new Date(start); t.setDate(start.getDate() + i); keys.push(dayKey(t)); }
+  const from = keys[0], to = keys[6];
+  const entries = d.log.filter((e) => e.p === profileId && e.day >= from && e.day <= to);
   const songs = {};
   entries.forEach((e) => { songs[e.song] = (songs[e.song] || 0) + 1; });
+  const ms = {};
+  entries.forEach((e) => { ms[e.day] = (ms[e.day] || 0) + (e.ms || 0); });
   return {
     from,
+    to,
     days: new Set(entries.map((e) => e.day)).size,
     minutes: Math.round(entries.reduce((s, e) => s + (e.ms || 0), 0) / 60000),
     runs: entries.length,
     songs,
+    perDay: keys.map((k) => ({ day: k, minutes: Math.round((ms[k] || 0) / 60000) })),
   };
+}
+
+// ---------- Wochenziel (seit 0.29.0) ----------
+// Die Eltern legen je Profil fest, wie viele Minuten und/oder an wie vielen Tagen pro Woche geübt werden soll.
+// profile.goal = { minutes, days } – darf fehlen; 0 = dieser Teil ist aus.
+export const GOAL_MINUTES = [0, 30, 45, 60, 90, 120, 150, 180, 240];
+export const GOAL_DAYS = [0, 2, 3, 4, 5, 6, 7];
+export function weekGoal(p) {
+  const g = p && isObj(p.goal) ? p.goal : {};
+  return { minutes: GOAL_MINUTES.includes(g.minutes) ? g.minutes : 0, days: GOAL_DAYS.includes(g.days) ? g.days : 0 };
+}
+// Stand einer Woche gegen das Ziel → null, wenn kein Ziel gesetzt ist
+export function goalProgress(d, p, today = new Date()) {
+  const goal = weekGoal(p);
+  if (!p || (!goal.minutes && !goal.days)) return null;
+  const w = weekSummary(d, p.id, today);
+  const done = (!goal.minutes || w.minutes >= goal.minutes) && (!goal.days || w.days >= goal.days);
+  return { goal, w, done };
 }
 
 // ---------- Stand der Sicherung (Ampel) ----------
