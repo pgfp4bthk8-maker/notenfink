@@ -22,6 +22,8 @@ import { pieceSong, newPiece, keyById } from './pieces.js';
 import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
+import { viewBlitz } from './blitz-view.js';
+import { blitzId, blitzTitle } from './blitz.js';
 import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
@@ -30,7 +32,7 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState,
 } from './store.js';
 
-export const APP_VERSION = '0.19.0';
+export const APP_VERSION = '0.20.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,7 +91,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id)
+const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id) || blitzTitle(id)
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -139,7 +141,7 @@ async function keepAwake(on) {
   } catch (e) { /* nicht unterstützt → iPad: Automatische Sperre auf „Nie“ */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/'))) keepAwake(true);
+  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz'))) keepAwake(true);
   if (document.visibilityState === 'hidden') {
     if (player) player.stop();   // App verlassen → anhalten
     closeListener();             // und Mikrofon aus
@@ -223,7 +225,11 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(t.text)}</span>
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
-  }).join('');
+  }).join('') + `<a class="card ex blitz-card" href="#/blitz">
+        <span class="card-title">⚡ Noten-Blitz</span>
+        <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
+        ${starsHtml(songResult(d, p.id, blitzId(n)).stars || 0)}
+      </a>`;
   const next = u > n ? `<a class="card new-stage" href="#/stufe/${u}">
         <span class="card-title">✨ Freigeschaltet: Stufe ${u}</span>
         <span class="card-meta">${esc(STAGES[u - 1].title)} – tippen zum Ausprobieren</span>
@@ -1055,6 +1061,14 @@ async function route() {
     cleanup.push(viewEar(app, parts[1], {
       profile: p, prefs: prefs(), transpose: instrument.transpose, stage: currentStage(p),
       getListener, sim: simMode(), micError,
+    }));
+  }
+  else if (parts[0] === 'blitz') {
+    keepAwake(true);
+    const q = /(?:^|&)ton=([\d,]+)/.exec(location.hash.split('?')[1] || '');
+    cleanup.push(viewBlitz(app, {
+      profile: currentProfile(), prefs: prefs(), getListener, sim: simMode(), micError,
+      prefer: q ? q[1].split(',').map(Number).filter((m) => m > 40 && m < 90) : [],
     }));
   }
   else { keepAwake(false); viewHome(); }

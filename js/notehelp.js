@@ -40,7 +40,7 @@ export function spellNote(step, midi) {
 
 // Was das Vorzeichen macht und woher es kommt (das Kind lernt gerade Vorzeichen).
 // n: Note aus player.noteAt() mit written, keyAcc, tie. → [Zeile 1, Zeile 2] (leer = nichts anzeigen)
-function accLines(base, acc, n) {
+export function accLines(base, acc, n) {
   const what = acc === 1 ? `${base} mit Kreuz ♯ – einen halben Ton höher`
     : acc === -1 ? `${base} mit ♭ – einen halben Ton tiefer`
     : acc === 2 ? `${base} mit Doppelkreuz – zwei halbe Töne höher`
@@ -57,7 +57,7 @@ function accLines(base, acc, n) {
 }
 
 // Drei Ventile von oben, Ventil 1 beim Mundstück (links). Gedrückte blau. Feste Farben wie das Notenblatt.
-function valvesSvg(grip) {
+export function valvesSvg(grip) {
   const down = new Set(grip && grip !== '0' ? grip.split('-') : []);
   const circle = (k) => {
     const x = 70 + (k - 1) * 62;

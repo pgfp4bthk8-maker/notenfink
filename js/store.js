@@ -285,6 +285,22 @@ export function recordPlay(d, profileId, entry) {
   return { stars, best: Math.max(stars, old ? old.stars : 0), record: !!old && stars > old.stars };
 }
 
+// Noten-Blitz (seit 0.20.0): wie recordPlay, dazu die Bestzeit je Note (bestMs, darf fehlen).
+// Bestzeit zählt nur bei mindestens 75 % Treffern – sonst wäre Überspringen der schnellste Weg.
+export function recordBlitz(d, profileId, { song, hits, total, ms, avgMs, level }) {
+  const old = songResult(d, profileId, song);
+  const res = recordPlay(d, profileId, { song, tempo: avgMs <= entryFast ? 100 : 90, ms, ok: hits, total, level });
+  const cur = d.results[profileId] && d.results[profileId][song];
+  let bestTime = false;
+  if (cur) {
+    const prev = old.bestMs || cur.bestMs || null;
+    if (total && hits / total >= 0.75 && (!prev || avgMs < prev)) { cur.bestMs = Math.round(avgMs); bestTime = !!prev; }
+    else if (prev) cur.bestMs = prev;
+  }
+  return { ...res, bestTime, bestMs: cur ? cur.bestMs || null : null };
+}
+const entryFast = 3000;   // wie BLITZ_FAST_MS in blitz.js
+
 export const songResult = (d, profileId, songId) => ((d.results[profileId] || {})[songId]) || { stars: 0 };
 export const totalStars = (d, profileId) => Object.values(d.results[profileId] || {}).reduce((s, r) => s + (r.stars || 0), 0);
 

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.20.0 – 05.12.2026
+- **Noten-Blitz** – ein Notenlese-Spiel mit der Trompete (neue Karte bei den Übungen). Eine Note erscheint, du spielst sie, und sobald der Ton stimmt, kommt sofort die nächste. 20 Noten je Runde, die Uhr läuft mit.
+  - Die Noten kommen aus deiner Lernstufe, mit den Vorzeichen, die du schon kennst. Das Neue der Stufe kommt öfter dran.
+  - Falscher Ton oder 6 Sekunden ohne Treffer: Unter der Note erscheinen Name und Griff. Die Note zählt dann nicht als Treffer, aber du spielst sie trotzdem, bis sie stimmt. „Weiter ohne Ton“ überspringt sie.
+  - Sterne wie bei den Liedern (die Hälfte, drei Viertel, fast alle sofort richtig); der dritte Stern nur, wenn du im Schnitt schneller als 3 Sekunden je Note warst. Dazu gibt es eine Bestzeit.
+  - Am Ende stehen die Töne, die gehakt haben, mit Griff. „🎯 Diese Töne üben“ startet eine Runde, in der genau diese Töne öfter kommen.
+  - Ganz still: keine Töne, kein Klick – nur die Note wird grün.
+
 ## 0.19.0 – 05.12.2026
 - **Note antippen: Name und Griff.** Kennst du einen Ton nicht, tippe ihn im Notenblatt an. Ein Kärtchen zeigt den Namen der Note (z. B. „fis'“) und die drei Ventile – die gedrückten sind blau, Ventil 1 ist das beim Mundstück. Dazu klingt der Ton kurz mit dem Trompetenklang. „Nochmal hören“ spielt ihn noch einmal, × schließt das Kärtchen.
   - Bei Vorzeichen steht dabei, was sie bedeuten und woher sie kommen: vorne bei den Vorzeichen, direkt vor der Note, weiter vorne im Takt oder ein Auflösungszeichen ♮.

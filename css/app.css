@@ -403,3 +403,13 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .nh-mouth { font: 18px var(--font); fill: var(--muted); }
 .nh-cap { font: 600 12px var(--font); fill: var(--muted); }
 .nh-grip { font-size: 20px; margin: 4px 0 10px; }
+
+/* Noten-Blitz (seit 0.20.0) */
+.bz-status { display: flex; justify-content: center; align-items: center; gap: 18px; font-size: 18px; font-weight: 700; margin: 2px 0 8px; min-height: 1.4em; }
+.bz-mic { width: 70px; height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.bz-mic span { display: block; height: 100%; width: 0; background: var(--green); }
+.bz-sheet { max-width: 360px; margin: 0 auto 10px; }
+.bz-count { font-size: 44px; }
+.bz-help { text-align: center; max-width: 360px; margin: 0 auto 8px; padding: 10px 14px; border-radius: 20px; background: var(--card); box-shadow: 0 0 0 3px var(--blue); }
+.bz-help[hidden] { display: none; }
+.bz-weak { font-size: 17px; }
