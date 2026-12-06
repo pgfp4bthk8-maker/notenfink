@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.32.0 – 06.12.2026
+- **Weihnachtsbaum im Fink-Album** (vom 1. Dezember bis 6. Januar): Für jeden Stern hängt eine Kugel am Baum, bis zu 50 Stück. Tippe eine Kugel an und such ihr eine Farbe aus (8 Farben). Umhängen geht mit dem Finger oder so: Kugel antippen, dann eine freie Stelle am Baum antippen. Neue Kugeln leuchten kurz auf, und die Startseite meldet, wenn neue dazugekommen sind. Der geschmückte Baum bleibt gespeichert.
+
 ## 0.31.0 – 05.12.2026
 - **Noten scrollen mit:** Beim Spielen, Vorspielen und im Warte-Modus rückt jede neue Notenzeile in die Mitte des Bildschirms (unter der Metronom-Leiste). Schon beim Einzählen rückt die erste Zeile so weit zur Mitte, wie es geht. Unter den Noten ist dafür beim Spielen etwas Platz frei, damit auch die letzte Zeile in die Mitte passt.
 - **Sterne verständlich:** Ein Tipp auf „⭐ Sterne“ auf der Startseite erklärt, wie es Sterne gibt (ab 50 / 75 / 90 % richtig, der 3. Stern nur im Zieltempo, es zählt der beste Durchgang), und zeigt, wofür das Kind seine Sterne bekommen hat und was zum nächsten Stern fehlt. Auch im Ergebnis-Fenster steht jetzt, wie viel Prozent richtig waren und was für den nächsten Stern fehlt.

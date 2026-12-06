@@ -551,3 +551,21 @@ body.tapping { padding-bottom: 160px; }
 .star-rules td:first-child { font-size: 18px; }
 .star-list { margin: 0; padding-left: 20px; line-height: 1.5; }
 .star-list li { margin-bottom: 8px; }
+
+/* Weihnachtsbaum im Fink-Album (seit 0.32.0, js/xmas.js). Baum und Kugeln mit festen Farben wie der Fink */
+.xm { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px; }
+.xm-wrap { display: grid; grid-template-columns: minmax(240px, 440px) 1fr; gap: 18px; align-items: start; }
+@media (max-width: 700px) { .xm-wrap { grid-template-columns: 1fr; } }
+.xm-pic { line-height: 0; }
+.xm-tree { width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.xm-ball { cursor: pointer; }
+.xm-new { animation: xm-glow 1.2s ease-in-out 4; transform-box: fill-box; }
+@keyframes xm-glow { 50% { filter: drop-shadow(0 0 2px #fff6a8) brightness(1.35); } }
+.xm-side .lead { margin: 0 0 8px; }
+.xm-fresh { margin: 0 0 8px; font-weight: 800; color: var(--orange-dark); }
+.xm-colors { display: grid; grid-template-columns: repeat(4, 56px); gap: 10px; margin: 12px 0 8px; }
+.xm-color { width: 56px; height: 56px; border-radius: 50%; border: 3px solid transparent; background: var(--well); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.xm-color span { width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.75) 0 18%, transparent 22%), var(--ball); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.xm-color.on { border-color: var(--orange); }
+.xm-color:disabled { opacity: .4; cursor: default; }
+.xm-msg { min-height: 1.4em; margin: 0; }

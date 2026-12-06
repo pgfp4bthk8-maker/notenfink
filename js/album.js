@@ -8,6 +8,7 @@
 
 import { totalStars, unlockedStage } from './store.js';
 import { finchSvg } from './finch.js';
+import { xmasSeason, newBalls, markBallsSeen, mountTree } from './xmas.js';
 
 export const SLOTS = [
   { id: 'kopf', name: 'Auf dem Kopf' },
@@ -121,7 +122,12 @@ export function viewAlbum(root, env) {
   let p = env.profile;
   if (!p) { root.innerHTML = '<main class="ear"><p><a href="#/">‹ Lieder</a></p><p>Erst ein Profil anlegen.</p></main>'; return () => {}; }
   const newOnes = new Set(unseenItems(p).map((x) => x.id));
-  env.mutate((d) => markSeen(d, p.id)).catch(() => {});
+  // Weihnachtsbaum (seit 0.32.0, js/xmas.js): 1. Dezember bis 6. Januar, zum Prüfen #/album?weihnachten
+  const xmas = xmasSeason() || /[?&]weihnachten/.test(location.hash);
+  const stars = totalStars(env.getState(), p.id);
+  let fresh = xmas ? newBalls(p, stars) : 0;
+  let treeOff = null;
+  env.mutate((d) => { markSeen(d, p.id); if (xmas) markBallsSeen(d, p.id, stars); }).catch(() => {});
   const draw = () => {
     const st = finchState(p), c = albumContext(env.getState(), p.id);
     const count = ITEMS.filter((it) => st.got[it.id]).length;
@@ -153,8 +159,11 @@ export function viewAlbum(root, env) {
           <div><p class="lead"><b>${count} von ${ITEMS.length}</b> Sachen gesammelt.</p>
           <p class="muted">Üben, Sterne sammeln und dranbleiben – dann bekommt dein Fink neue Sachen. Tippe auf eine Sache, die du schon hast, und er zieht sie an.</p></div>
         </div>
+        ${xmas ? '<h2>🎄 Dein Weihnachtsbaum</h2><section class="xm" id="xm-box"></section>' : ''}
         ${slots}
       </main>`;
+    if (treeOff) treeOff();
+    if (xmas) { treeOff = mountTree(root.querySelector('#xm-box'), { pid: p.id, getState: env.getState, mutate: env.mutate, stars, fresh }); fresh = 0; }
     root.querySelectorAll('.alb-item:not(.locked)').forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.id;
       try {
@@ -166,5 +175,5 @@ export function viewAlbum(root, env) {
     }));
   };
   draw();
-  return () => {};
+  return () => { if (treeOff) treeOff(); };
 }
