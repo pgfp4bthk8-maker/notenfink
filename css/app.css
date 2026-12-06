@@ -569,3 +569,8 @@ body.tapping { padding-bottom: 160px; }
 .xm-color.on { border-color: var(--orange); }
 .xm-color:disabled { opacity: .4; cursor: default; }
 .xm-msg { min-height: 1.4em; margin: 0; }
+/* Lichterkette am Weihnachtsbaum funkelt sanft (seit 0.32.1) */
+.xm-light { animation: xm-twinkle 2.4s ease-in-out infinite; }
+@keyframes xm-twinkle { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .xm-light, .xm-new { animation: none; } }
+.xm-tree { border-radius: 12px; }

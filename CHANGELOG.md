@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.32.1 – 06.12.2026
+- **Schönerer Weihnachtsbaum:** Der Baum steht jetzt in einer Winternacht mit Mond und Schneeflocken. Er hat Zweige mit Spitzen, Licht und Schatten, goldene Perlenketten, eine sanft funkelnde Lichterkette und einen leuchtenden Stern auf der Spitze. Darunter liegen Geschenke im Schnee. Die Kugeln glänzen rund wie echter Christbaumschmuck. Geschmückte Kugeln bleiben, wo sie waren.
+
 ## 0.32.0 – 06.12.2026
 - **Weihnachtsbaum im Fink-Album** (vom 1. Dezember bis 6. Januar): Für jeden Stern hängt eine Kugel am Baum, bis zu 50 Stück. Tippe eine Kugel an und such ihr eine Farbe aus (8 Farben). Umhängen geht mit dem Finger oder so: Kugel antippen, dann eine freie Stelle am Baum antippen. Neue Kugeln leuchten kurz auf, und die Startseite meldet, wenn neue dazugekommen sind. Der geschmückte Baum bleibt gespeichert.
 
