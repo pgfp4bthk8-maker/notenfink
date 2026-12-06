@@ -41,9 +41,9 @@ import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
-import { xmasSeason, newBalls } from './xmas.js';
+import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.32.1';
+export const APP_VERSION = '0.33.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -208,9 +208,12 @@ const albumCount = (p) => { const got = finchState(p).got; return ALBUM_ITEMS.fi
 function albumGift(p) {
   const list = unseenItems(p);
   // Weihnachtsbaum (seit 0.32.0): neue Kugeln für neue Sterne
-  const balls = xmasSeason() ? newBalls(p, totalStars(getState(), p.id)) : 0;
+  const stars = totalStars(getState(), p.id);
+  const balls = xmasSeason() ? newBalls(p, stars) : 0;
+  const extras = xmasSeason() ? newExtras(p, stars) : [];   // Winterwelt (seit 0.33.0)
   return (list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '')
-    + (balls ? `<a class="album-gift" href="#/album">🎄 <b>${balls === 1 ? 'Eine neue Kugel' : `${balls} neue Kugeln`}</b> für deinen Weihnachtsbaum – schmücken ›</a>` : '');
+    + (balls ? `<a class="album-gift" href="#/album">🎄 <b>${balls === 1 ? 'Eine neue Kugel' : `${balls} neue Kugeln`}</b> für deinen Weihnachtsbaum – schmücken ›</a>` : '')
+    + (extras.length ? `<a class="album-gift" href="#/album">❄️ <b>Neu in deiner Winterwelt:</b> ${extras.map((e) => esc(`${e.icon} ${e.name}`)).join(', ')} – ansehen ›</a>` : '');
 }
 // Nachholen, was außerhalb der Übe-Ansicht verdient wurde (Gehör, Noten-Blitz, Aufwärmen, Sicherung)
 async function earnOnHome(p) {

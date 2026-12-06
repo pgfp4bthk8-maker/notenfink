@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.33.0 – 06.12.2026
+- **Winterwelt rund um den Weihnachtsbaum:** Ist der Baum mit 50 Kugeln voll, wächst die Szene weiter. Ab 55 Sternen kommt ein Schneemann, ab 60 der Nikolaus mit Geschenkesack, ab 70 fliegt ein Rentierschlitten über den Himmel, ab 80 sitzt dein Fink mit Mütze und Schal auf dem Schneemann, ab 90 schneit es, ab 100 leuchten Nordlicht und Sternschnuppe. Danach gibt es alle 10 Sterne ein Geschenk mehr unter dem Baum (bis 200 Sterne).
+- Unter dem Baum steht „Deine Winterwelt“: alle Stufen, was schon da ist und wie viele Sterne bis zur nächsten Überraschung fehlen. Neues ist mit „Neu!“ markiert und wird auch auf der Startseite gemeldet.
+
 ## 0.32.1 – 06.12.2026
 - **Schönerer Weihnachtsbaum:** Der Baum steht jetzt in einer Winternacht mit Mond und Schneeflocken. Er hat Zweige mit Spitzen, Licht und Schatten, goldene Perlenketten, eine sanft funkelnde Lichterkette und einen leuchtenden Stern auf der Spitze. Darunter liegen Geschenke im Schnee. Die Kugeln glänzen rund wie echter Christbaumschmuck. Geschmückte Kugeln bleiben, wo sie waren.
 

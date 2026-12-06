@@ -8,7 +8,7 @@
 
 import { totalStars, unlockedStage } from './store.js';
 import { finchSvg } from './finch.js';
-import { xmasSeason, newBalls, markBallsSeen, mountTree } from './xmas.js';
+import { xmasSeason, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
 
 export const SLOTS = [
   { id: 'kopf', name: 'Auf dem Kopf' },
@@ -126,6 +126,7 @@ export function viewAlbum(root, env) {
   const xmas = xmasSeason() || /[?&]weihnachten/.test(location.hash);
   const stars = totalStars(env.getState(), p.id);
   let fresh = xmas ? newBalls(p, stars) : 0;
+  let freshExtras = xmas ? newExtras(p, stars) : [];
   let treeOff = null;
   env.mutate((d) => { markSeen(d, p.id); if (xmas) markBallsSeen(d, p.id, stars); }).catch(() => {});
   const draw = () => {
@@ -163,7 +164,7 @@ export function viewAlbum(root, env) {
         ${slots}
       </main>`;
     if (treeOff) treeOff();
-    if (xmas) { treeOff = mountTree(root.querySelector('#xm-box'), { pid: p.id, getState: env.getState, mutate: env.mutate, stars, fresh }); fresh = 0; }
+    if (xmas) { treeOff = mountTree(root.querySelector('#xm-box'), { pid: p.id, getState: env.getState, mutate: env.mutate, stars, fresh, newExtras: freshExtras }); fresh = 0; freshExtras = []; }
     root.querySelectorAll('.alb-item:not(.locked)').forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.id;
       try {
