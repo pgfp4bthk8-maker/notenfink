@@ -143,10 +143,83 @@ G2 E G | G2 E G | "G7"F2 D F | "C"E2 z E |
 "G"D2 D D | "G7"F2 F F | "C"E2 E E | "F"A2 z A |
 "C"G2 G G | c2 G E | "G7"F2 D B, | "C"C3 |]`,
   },
+  // Trompeten-Klassiker (seit 0.34.0): berühmte, gemeinfreie Melodien der Barockzeit und Klassik, nur die Melodie,
+  // ohne Triller und Verzierungen, in eine bequeme Lage für die B-Trompete gesetzt (Original-Tonart steht in source).
+  {
+    id: 'ode-an-die-freude',
+    title: 'Ode an die Freude',
+    group: 'klassiker',
+    qpm: 104,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'c\' – c\'\'',
+    source: 'Melodie: Ludwig van Beethoven, 9. Sinfonie, 1824 (gemeinfrei), Thema ohne Synkope',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:F
+"F"A2 A2 B2 c2 | "C"c2 B2 A2 G2 | "F"F2 F2 G2 A2 | "C"A3 G G4 |
+"F"A2 A2 B2 c2 | "C"c2 B2 A2 G2 | "F"F2 F2 G2 A2 | "C"G3 F "F"F4 |
+"C"G2 G2 "F"A2 F2 | "C"G2 AB "F"A2 F2 | "C"G2 AB "F"A2 "C"G2 | "F"F2 "G7"G2 "C"C4 |
+"F"A2 A2 B2 c2 | "C"c2 B2 A2 G2 | "F"F2 F2 G2 A2 | "C"G3 F "F"F4 |]`,
+  },
+  {
+    id: 'te-deum',
+    title: 'Te Deum – Eurovisions-Fanfare',
+    group: 'klassiker',
+    qpm: 116,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'g – h\'',
+    source: 'Marc-Antoine Charpentier, Te Deum H. 146, um 1690 (gemeinfrei), Anfang des Präludiums (Original D-Dur), ohne Verzierungen',
+    check: true,
+    abc: `X:1
+M:2/2
+L:1/8
+K:G
+"G"D2 | "G"G2 GA B2 G2 | "D"D4 "G"B,3 B, | "C"C2 DC B,C D2 | "D"AG AB A2 D2 |
+"G"G2 GA B2 G2 | "D"D4 "G"B,3 B, | "C"CD "G"B,C "D"A,3 G, | "G"G,6 |]`,
+  },
+  {
+    id: 'prince-of-denmark',
+    title: 'Trumpet Voluntary (Clarke)',
+    group: 'klassiker',
+    qpm: 104,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'h – c\'\'',
+    source: 'Jeremiah Clarke, „Prince of Denmark\'s March“, um 1700 (gemeinfrei), Teile A – C – A (Original D-Dur), ohne Triller',
+    check: true,
+    abc: `X:1
+M:2/2
+L:1/8
+K:G
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 A2 B2 G2 | "D"A2 D2 D2 D2 |
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 "C"A2 "D"A3 G | "G"G8 ||
+"D"D2 B,C D2 G2 | D2 B,C D2 G2 | D2 B,C D2 G2 | F6 D2 |
+A2 FG A2 B2 | A2 FG A2 B2 | A2 "G"GF "A7"E3 D | "D"D8 ||
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 A2 B2 G2 | "D"A2 D2 D2 D2 |
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 "C"A2 "D"A3 G | "G"G8 |]`,
+  },
+  {
+    id: 'tochter-zion',
+    title: 'Tochter Zion (Händel)',
+    group: 'klassiker',
+    qpm: 100,
+    key: 'C-Dur', signs: 'keine, im Mittelteil fis', range: 'h – c\'\'',
+    source: 'Melodie: Georg Friedrich Händel, 1747 (gemeinfrei), Teile A – B – A (Original G-Dur)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+"C"G4 E3 F | G4 C4 | "G7"DE FG "C"F2 E2 | "G"D8 |
+"C"GF GA G2 G2 | c4 G4 | "F"F2 "C"E2 "G7"D2 D2 | "C"C8 ||
+"C"ED EF E2 E2 | "G"D4 "C"C4 | "F"F2 "C"E2 "D7"D2 C2 | "G"B,8 |
+"C"CB, CD C2 C2 | "D7"A4 ^F4 | "G"G2 AG "D7"^F3 G | "G"G8 ||
+"C"G4 E3 F | G4 C4 | "G7"DE FG "C"F2 E2 | "G"D8 |
+"C"GF GA G2 G2 | c4 G4 | "F"F2 "C"E2 "G7"D2 D2 | "C"C8 |]`,
+  },
 ];
 
 export const GROUPS = [
   { id: 'weihnachten', title: 'Weihnachtslieder' },
+  { id: 'klassiker', title: 'Trompeten-Klassiker' },
 ];
 
 export const songById = (id) => SONGS.find((s) => s.id === id);

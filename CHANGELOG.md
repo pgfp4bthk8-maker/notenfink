@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.34.0 – 07.12.2026
+- **Neu: Trompeten-Klassiker.** Auf der Startseite gibt es eine neue Gruppe mit vier berühmten Melodien, die jeder Trompeter kennen sollte:
+  - **Ode an die Freude** (Beethoven) – F-Dur, mit dem Vorzeichen b
+  - **Te Deum – Eurovisions-Fanfare** (Charpentier) – G-Dur, im 2/2-Takt
+  - **Trumpet Voluntary** (Clarke) – der berühmte Hochzeitsmarsch für Trompete, mit punktierten Noten
+  - **Tochter Zion** (Händel) – mit einem fis als Versetzungszeichen im Mittelteil
+- Alle Stücke sind gemeinfrei und nur als Melodie gesetzt, ohne Triller, in einer bequemen Lage (zwischen g und c''). Die Akkorde fürs Klavier sind dabei.
+
 ## 0.33.0 – 06.12.2026
 - **Winterwelt rund um den Weihnachtsbaum:** Ist der Baum mit 50 Kugeln voll, wächst die Szene weiter. Ab 55 Sternen kommt ein Schneemann, ab 60 der Nikolaus mit Geschenkesack, ab 70 fliegt ein Rentierschlitten über den Himmel, ab 80 sitzt dein Fink mit Mütze und Schal auf dem Schneemann, ab 90 schneit es, ab 100 leuchten Nordlicht und Sternschnuppe. Danach gibt es alle 10 Sterne ein Geschenk mehr unter dem Baum (bis 200 Sterne).
 - Unter dem Baum steht „Deine Winterwelt“: alle Stufen, was schon da ist und wie viele Sterne bis zur nächsten Überraschung fehlen. Neues ist mit „Neu!“ markiert und wird auch auf der Startseite gemeldet.
