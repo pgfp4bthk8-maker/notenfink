@@ -7,6 +7,9 @@
 // - follow:  mitlaufend bewerten (seit 0.14.0, nur „locker“): Ist das Kind insgesamt etwas hinter dem Ball,
 //            rückt die Bewertung mit (siehe followLag). Es zählt, ob der Rhythmus in sich stimmt.
 
+// Tonwiederholung: So weit muss die Lautstärke einbrechen, damit ein gleicher Ton als neu angestoßen gilt.
+export const REPEAT_DIP = 0.4;
+
 export const LEVELS = {
   locker: { name: 'locker', cents: 50, onsetMs: 220, cover: 0.5, follow: true },
   normal: { name: 'normal', cents: 35, onsetMs: 140, cover: 0.65 },
@@ -36,7 +39,8 @@ export function buildTargets(noteTimings, opts = {}) {
     }
     const prev = out[out.length - 1];
     if (pitches.length) {
-      out.push({ start: e.milliseconds, end, midi: pitches[pitches.length - 1].pitch, elements: els, prevStart: prev ? prev.start : null });
+      out.push({ start: e.milliseconds, end, midi: pitches[pitches.length - 1].pitch, elements: els,
+        prevStart: prev ? prev.start : null, prevMidi: prev ? prev.midi : null });
     } else if (prev && prev.midi != null && isTieEnd(e)) {
       prev.end = end;                              // Haltebogen: vorige Note wird länger
       prev.elements = prev.elements.concat(els);   // und beide Notenköpfe werden gemeinsam gefärbt
@@ -80,19 +84,47 @@ export function judgeNote(target, frames, level) {
   const fresh = (f) => f.pressAt == null || f.pressAt >= target.start - early;
   const onsetOf = (f) => (f.pressAt == null ? f.t : f.pressAt);
 
+  // Tonwiederholung (seit 0.36.0): Ist die Note davor derselbe Ton, klingt sie am Anfang des Fensters noch.
+  // Ein neuer Einsatz zählt dann erst nach einem Absetzen: ein Messpunkt ohne den Ton oder ein Einbruch der
+  // Lautstärke unter REPEAT_DIP des bisher Lautesten. Sonst galt das Ende der vorigen Note als Einsatz – jeder
+  // wiederholte Ton war „zu früh“ (Simulation Jingle Bells: „0,2 s vor dem Ball“ trotz 51 von 51).
+  // heldStart(list) → Index, ab dem ein Einsatz gesucht wird; −1 = ohne Absetzen durchgehalten.
+  // Nicht beim Tippen: Dort zeigt pressAt jeden neuen Tipp (fresh).
+  const repeat = target.prevMidi != null && target.prevMidi === target.midi;
+  const heldStart = (list) => {
+    if (!repeat || !list.length || list[0].pressAt != null || !match(list[0])) return 0;
+    let peak = 0;
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      if (!match(f)) return i;
+      if (f.rms != null) {
+        if (peak && f.rms < peak * REPEAT_DIP) return i;
+        peak = Math.max(peak, f.rms);
+      }
+    }
+    return -1;
+  };
+
   // Einsatz: erster Zeitpunkt im erlaubten Fenster, an dem der richtige Ton zweimal hintereinander klingt
   const win = frames.filter((f) => f.t >= target.start - early && f.t <= target.start + L.onsetMs);
   let onset = null;
-  for (let i = 0; i + 1 < win.length; i++) if (match(win[i]) && match(win[i + 1]) && fresh(win[i])) { onset = onsetOf(win[i]); break; }
+  const ws = heldStart(win);
+  // Wiederholter Ton ohne messbares Absetzen im Fenster (kurze Achtel, Hall im Zimmer): gilt als pünktlich,
+  // die Länge wird unten wie sonst geprüft. (Weiter hinten zu suchen fände das Absetzen vor der NÄCHSTEN Note.)
+  if (ws < 0) onset = target.start;
+  else for (let i = ws; i + 1 < win.length; i++) if (match(win[i]) && match(win[i + 1]) && fresh(win[i])) { onset = onsetOf(win[i]); break; }
 
   if (onset == null) {
     // Warum nicht? Später gekommen, falscher Ton oder gar nichts
     const all = frames.filter((f) => f.t >= target.start - early && f.t <= target.end + L.onsetMs);
-    const firstRight = all.find((f, i) => match(f) && fresh(f) && all[i + 1] && match(all[i + 1]));
+    const from0 = heldStart(all);
+    const firstRight = all.find((f, i) => i >= from0 && match(f) && fresh(f) && all[i + 1] && match(all[i + 1]));
     if (firstRight) return { ok: false, reason: onsetOf(firstRight) > target.start ? 'zu-spaet' : 'zu-frueh', onset: onsetOf(firstRight) };
     const voiced = all.filter((f) => f.midi != null && f.t >= target.start && f.t <= target.end);
     if (voiced.length < 2) return { ok: false, reason: 'nicht-gehoert' };
     const dev = median(voiced.map((f) => f.midi - target.midi));
+    // Richtiger Ton, aber kein Einsatz gefunden (z. B. nur das Nachklingen der gleichen Note davor): zu kurz
+    if (Math.abs(dev) * 100 <= L.cents) return { ok: false, reason: 'zu-kurz' };
     return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
   }
 

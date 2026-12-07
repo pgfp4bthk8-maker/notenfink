@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.36.0 – 07.12.2026
+- **Sechs neue Weihnachtslieder:**
+  - **Morgen kommt der Weihnachtsmann** (F-Dur) – ganz leicht, zum Warmspielen
+  - **Jingle Bells** (G-Dur) – der bekannte Refrain
+  - **Kommet, ihr Hirten** (F-Dur, 3/4-Takt) – fröhlich, mit vielen Achteln
+  - **Süßer die Glocken nie klingen** (C-Dur, 6/8-Takt) – mit punktierten Noten
+  - **Es ist ein Ros entsprungen** (F-Dur) – ruhig, mit gebundenen Tönen über den Taktstrich
+  - **Morgen, Kinder, wird's was geben** (D-Dur, zwei Kreuze)
+- Alle Lieder sind gemeinfrei und nur als Melodie gesetzt, in bequemer Lage zwischen a und d''. Die Akkorde fürs Klavier sind dabei. Das Tempo ist ruhig gewählt, wie bei den anderen Weihnachtsliedern.
+- **Gleiche Töne hintereinander werden richtig erkannt.** Kommt derselbe Ton mehrmals nacheinander (z. B. „h – h – h“ bei Jingle Bells), hielt die App bisher das Nachklingen des vorigen Tons schon für den neuen Einsatz. Dann kam trotz richtigem Spiel der Hinweis „Du warst im Schnitt … vor dem Ball“. Jetzt zählt ein wiederholter Ton erst, wenn er neu angestoßen wird.
+
 ## 0.35.1 – 07.12.2026
 - **Ruhigere Weihnachtslieder:** Sieben der acht Weihnachtslieder hatten ein zu schnelles Zieltempo. Jetzt passen sie besser zum gewohnten Singtempo und zum Üben (Werte bei 100 %):
   - Stille Nacht: punktierte Viertel 50 → 44

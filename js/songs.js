@@ -143,6 +143,107 @@ G2 E G | G2 E G | "G7"F2 D F | "C"E2 z E |
 "G"D2 D D | "G7"F2 F F | "C"E2 E E | "F"A2 z A |
 "C"G2 G G | c2 G E | "G7"F2 D B, | "C"C3 |]`,
   },
+  // Weitere Weihnachtslieder (seit 0.36.0): Notenquelltexte der deutschen Wikipedia (07.12.2026) von Claude Code selbst
+  // nachgerechnet (LilyPond relativ). Jingle Bells ohne Quelltext dort – nur der allbekannte Refrain, aus dem Gedächtnis.
+  {
+    id: 'morgen-weihnachtsmann',
+    title: 'Morgen kommt der Weihnachtsmann',
+    group: 'weihnachten',
+    qpm: 88,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'f\' – d\'\'',
+    source: 'Melodie: „Ah ! vous dirai-je, maman“, Frankreich, 18. Jahrhundert (gemeinfrei), Original D-Dur; Text: Hoffmann von Fallersleben, 1835',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/4
+K:F
+"F"F F c c | "Bb"d d "F"c2 | "Bb"B B "F"A A | "C7"G2 "F"F2 |
+"F"c c "Bb"B B | "F"A A "C"G2 | "F"c c "Bb"B B | "F"A A "C"G2 |
+"F"F F c c | "Bb"d d "F"c2 | "Bb"B B "F"A A | "C7"G2 "F"F2 |]`,
+  },
+  {
+    id: 'jingle-bells',
+    title: 'Jingle Bells (Refrain)',
+    group: 'weihnachten',
+    qpm: 100,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'g\' – d\'\'',
+    source: 'James Lord Pierpont, 1857 (gemeinfrei), nur der Refrain',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/4
+K:G
+"G"B B B2 | B B B2 | B d G A | B4 |
+"C"c c c c | "G"c B B B/B/ | "A7"B A A B | "D7"A2 d2 |
+"G"B B B2 | B B B2 | B d G A | B4 |
+"C"c c c c | "G"c B B B/B/ | "D7"d d c A | "G"G4 |]`,
+  },
+  {
+    id: 'kommet-ihr-hirten',
+    title: 'Kommet, ihr Hirten',
+    group: 'weihnachten',
+    qpm: 92,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'c\' – d\'\'',
+    source: 'Volksweise aus Böhmen, vor 1847 (gemeinfrei); Text: Carl Riedel, 1870',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:F
+"F"c2 cA "Bb"dB | "F"c2 cA "Bb"dB | "F"c2 Ac "C7"GA | "F"F6 |
+"F"c2 cA "Bb"dB | "F"c2 cA "Bb"dB | "F"c2 Ac "C7"GA | "F"F6 |
+"F"F2 AF Ac | "Bb"F2 "F"AF "C"GC | "Dm"F2 AF "F"Ac | "Dm"F2 AF "C7"GC |
+"F"c2 Ac "C7"GA | "F"F4 z2 |]`,
+  },
+  {
+    id: 'suesser-die-glocken',
+    title: 'Süßer die Glocken nie klingen',
+    group: 'weihnachten',
+    qpm: 72,
+    key: 'C-Dur', signs: 'keine', range: 'c\' – c\'\'',
+    source: 'Volksweise aus Thüringen, seit 1841 überliefert (gemeinfrei), Original F-Dur; Text: Friedrich Wilhelm Kritzinger',
+    check: true,
+    abc: `X:1
+M:6/8
+L:1/8
+K:C
+"C"E>E E E D E | "G7"G2 F D3 | D>D D D C D | "C"E3- E2 z |
+"C"G>G G G E C | "F"c2 A A3 | "C"G>A G "G7"G F D | "C"C3- C2 z |
+"G7"D>D F "C"E E G | G>F E "G"D3 | "G7"D>D F "C"E E G | G>F E "G"D3 |
+"C"G>F E E D C | "F"c3 A3 | "C"G>A G "G7"G F D | "C"C3- C2 z |]`,
+  },
+  {
+    id: 'es-ist-ein-ros',
+    title: 'Es ist ein Ros entsprungen',
+    group: 'weihnachten',
+    qpm: 76,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'c\' – d\'\'',
+    source: 'Melodie: Speyerer Gesangbuch, 1599, Satz Michael Praetorius 1609 (gemeinfrei), nur die Melodie',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/4
+K:F
+"F"c2 | "F"c c "Bb"d "F"c | "C"c2 "Dm"A2 | "Bb"B2 "F"A "C"G- | "Dm"G F2 "C"E | "F"F2 c2 |
+"F"c c "Bb"d "F"c | "C"c2 "Dm"A2 | "Bb"B2 "F"A "C"G- | "Dm"G F2 "C"E | "F"F2 z A |
+"Gm"G "C"E "F"F "Gm"D | "C"C2 z c | "C"c "F"c "Bb"d "F"c | "C"c2 "Dm"A2 | "Gm"B2 "F"A "Bb"G- | "C"G F2 E | "F"F2 |]`,
+  },
+  {
+    id: 'morgen-kinder',
+    title: 'Morgen, Kinder, wird’s was geben',
+    group: 'weihnachten',
+    qpm: 84,
+    key: 'D-Dur', signs: '2 ♯ (fis, cis)', range: 'a – d\'\'',
+    source: 'Melodie: Berlin, um 1811 (gemeinfrei), die heute meist gesungene Fassung, Original G-Dur; Text: Karl Friedrich Splittegarb',
+    check: true,
+    abc: `X:1
+M:2/4
+L:1/8
+K:D
+"D"D D D A, | F F F D | "A7"A A G G | "D"F F "A7"E2 |
+"D"D D D A, | F F F D | "A7"A A G G | "D"F F "A7"E2 |
+"D"A A F D | "G"B B "D"A2 | d>A F D | "A7"A A "D"D2 |]`,
+  },
   // Trompeten-Klassiker (seit 0.34.0): berühmte, gemeinfreie Melodien der Barockzeit und Klassik, nur die Melodie,
   // ohne Triller und Verzierungen, in eine bequeme Lage für die B-Trompete gesetzt (Original-Tonart steht in source).
   {
