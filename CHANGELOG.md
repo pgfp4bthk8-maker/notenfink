@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.35.0 – 07.12.2026
+- **Neu: Volks- und Kinderlieder.** Eine weitere Gruppe auf der Startseite mit acht bekannten Liedern zum Mitsingen und Mitspielen, von leicht bis anspruchsvoller:
+  - **Kuckuck, Kuckuck, ruft's aus dem Wald** (G-Dur, 3/4-Takt)
+  - **Bruder Jakob** (F-Dur) – geht auch als Kanon: Das Klavier fängt an, die Trompete setzt nach zwei Takten mit dem Anfang ein
+  - **Alle Vögel sind schon da** (C-Dur, punktierte Viertel)
+  - **Fuchs, du hast die Gans gestohlen** (D-Dur, zwei Kreuze)
+  - **Kommt ein Vogel geflogen** (F-Dur, 3/4-Takt mit Auftakt)
+  - **Der Mond ist aufgegangen** (F-Dur, ruhig)
+  - **Die Gedanken sind frei** (G-Dur, 3/4-Takt)
+  - **Muss i denn** (B-Dur, zwei b – die schwierigste Tonart der Gruppe)
+- Alle Lieder sind gemeinfrei und nur als Melodie gesetzt, in bequemer Lage zwischen g und d''. Die Akkorde fürs Klavier sind dabei.
+- **Korrigiert: Te Deum.** Ab dem zweiten Takt stand die Melodie eine Oktave zu tief – der typische Sprung nach oben zum hohen Ton fehlte. Jetzt klingt die Fanfare wie gewohnt (Tonumfang d' bis d'').
+- **Ode an die Freude:** Der tiefe Ton am Ende der dritten Zeile steht jetzt eine Oktave höher – die Melodie bleibt so in einer Lage.
+
 ## 0.34.0 – 07.12.2026
 - **Neu: Trompeten-Klassiker.** Auf der Startseite gibt es eine neue Gruppe mit vier berühmten Melodien, die jeder Trompeter kennen sollte:
   - **Ode an die Freude** (Beethoven) – F-Dur, mit dem Vorzeichen b

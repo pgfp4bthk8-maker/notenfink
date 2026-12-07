@@ -150,8 +150,8 @@ G2 E G | G2 E G | "G7"F2 D F | "C"E2 z E |
     title: 'Ode an die Freude',
     group: 'klassiker',
     qpm: 104,
-    key: 'F-Dur', signs: '1 ♭ (b)', range: 'c\' – c\'\'',
-    source: 'Melodie: Ludwig van Beethoven, 9. Sinfonie, 1824 (gemeinfrei), Thema ohne Synkope',
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'f\' – c\'\'',
+    source: 'Melodie: Ludwig van Beethoven, 9. Sinfonie, 1824 (gemeinfrei), Thema ohne Synkope, der tiefe Ton in Takt 12 eine Oktave höher (Wunsch des Nutzers)',
     check: true,
     abc: `X:1
 M:4/4
@@ -159,7 +159,7 @@ L:1/8
 K:F
 "F"A2 A2 B2 c2 | "C"c2 B2 A2 G2 | "F"F2 F2 G2 A2 | "C"A3 G G4 |
 "F"A2 A2 B2 c2 | "C"c2 B2 A2 G2 | "F"F2 F2 G2 A2 | "C"G3 F "F"F4 |
-"C"G2 G2 "F"A2 F2 | "C"G2 AB "F"A2 F2 | "C"G2 AB "F"A2 "C"G2 | "F"F2 "G7"G2 "C"C4 |
+"C"G2 G2 "F"A2 F2 | "C"G2 AB "F"A2 F2 | "C"G2 AB "F"A2 "C"G2 | "F"F2 "G7"G2 "C"c4 |
 "F"A2 A2 B2 c2 | "C"c2 B2 A2 G2 | "F"F2 F2 G2 A2 | "C"G3 F "F"F4 |]`,
   },
   {
@@ -167,15 +167,16 @@ K:F
     title: 'Te Deum – Eurovisions-Fanfare',
     group: 'klassiker',
     qpm: 116,
-    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'g – h\'',
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'd\' – d\'\'',
     source: 'Marc-Antoine Charpentier, Te Deum H. 146, um 1690 (gemeinfrei), Anfang des Präludiums (Original D-Dur), ohne Verzierungen',
     check: true,
+    // Bis 0.34.0 lag hier ab Takt 2 alles eine Oktave zu tief (der Sprung nach oben fehlte) – Hinweis des Nutzers.
     abc: `X:1
 M:2/2
 L:1/8
 K:G
-"G"D2 | "G"G2 GA B2 G2 | "D"D4 "G"B,3 B, | "C"C2 DC B,C D2 | "D"AG AB A2 D2 |
-"G"G2 GA B2 G2 | "D"D4 "G"B,3 B, | "C"CD "G"B,C "D"A,3 G, | "G"G,6 |]`,
+"G"D2 | "G"G2 GA B2 G2 | "D"d4 "G"B3 B | "C"c2 dc Bc d2 | "D"AG AB A2 D2 |
+"G"G2 GA B2 G2 | "D"d4 "G"B3 B | "C"cd "G"Bc "D"A3 G | "G"G6 |]`,
   },
   {
     id: 'prince-of-denmark',
@@ -215,11 +216,143 @@ K:C
 "C"G4 E3 F | G4 C4 | "G7"DE FG "C"F2 E2 | "G"D8 |
 "C"GF GA G2 G2 | c4 G4 | "F"F2 "C"E2 "G7"D2 D2 | "C"C8 |]`,
   },
+  // Volks- und Kinderlieder (seit 0.35.0): Melodien aus den Notenquelltexten der deutschen Wikipedia-Artikel
+  // (07.12.2026 gelesen), alle gemeinfrei, von Claude Code in ABC übertragen; Original-Tonart steht in source, wenn sie abweicht.
+  {
+    id: 'kuckuck',
+    title: 'Kuckuck, Kuckuck, ruft’s aus dem Wald',
+    group: 'volkslieder',
+    qpm: 120,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'g\' – d\'\'',
+    source: 'Volksweise aus Österreich und Bayern, um 1817 (gemeinfrei); Text: Hoffmann von Fallersleben',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:G
+"G"d2 B2 z2 | d2 B2 z2 | "D7"A2 G2 A2 | "G"G6 |
+"D7"A2 A2 B2 | c4 A2 | "G"B2 B2 c2 | d4 B2 |
+d4 B2 | d4 B2 | "D7"c2 B2 A2 | "G"G6 |]`,
+  },
+  {
+    id: 'bruder-jakob',
+    title: 'Bruder Jakob (Kanon)',
+    group: 'volkslieder',
+    qpm: 100,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'c\' – d\'\'',
+    source: 'Französischer Kanon, 18. Jahrhundert (gemeinfrei), Original D-Dur. Als Kanon: die zweite Stimme (z. B. Klavier) setzt nach zwei Takten ein',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:F
+"F"F2 G2 A2 F2 | F2 G2 A2 F2 | A2 B2 c4 | A2 B2 c4 |
+c>d cB A2 F2 | c>d cB A2 F2 | F2 "C"C2 "F"F4 | F2 "C"C2 "F"F4 |]`,
+  },
+  {
+    id: 'alle-voegel',
+    title: 'Alle Vögel sind schon da',
+    group: 'volkslieder',
+    qpm: 104,
+    key: 'C-Dur', signs: 'keine', range: 'c\' – c\'\'',
+    source: 'Volksweise, gedruckt 1844 (gemeinfrei), Original D-Dur; Text: Hoffmann von Fallersleben',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+"C"C3 E G2 c2 | "F"A2 cA "C"G4 | "G7"F3 G "C"E2 C2 | "G7"D4 "C"C2 z2 |
+"C"G2 G2 "G7"F2 F2 | "C"E2 GE "G"D4 | "C"G2 G2 "G7"F2 F2 | "C"E2 GE "G"D4 |
+"C"C3 E G2 c2 | "F"A2 cA "C"G4 | "G7"F3 G "C"E2 C2 | "G7"D4 "C"C2 z2 |]`,
+  },
+  {
+    id: 'fuchs-gans',
+    title: 'Fuchs, du hast die Gans gestohlen',
+    group: 'volkslieder',
+    qpm: 120,
+    key: 'D-Dur', signs: '2 ♯ (fis, cis)', range: 'd\' – d\'\'',
+    source: 'Volksweise (gemeinfrei); Text: Ernst Anschütz, 1824',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:D
+"D"D2 E2 F2 G2 | A2 A2 A2 A2 | "G"B2 G2 d2 B2 | "D"A8 |
+"G"B2 G2 d2 B2 | "D"A8 | "A7"A2 G2 G2 G2 | G2 "D"F2 F2 F2 |
+"A7"F2 E2 F2 E2 | "D"D2 F2 A4 | "A7"A2 G2 G2 G2 | G2 "D"F2 F2 F2 |
+"A7"F2 E2 F2 E2 | "D"D8 |]`,
+  },
+  {
+    id: 'kommt-ein-vogel',
+    title: 'Kommt ein Vogel geflogen',
+    group: 'volkslieder',
+    qpm: 108,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'e\' – d\'\'',
+    source: 'Volksweise aus Österreich, um 1824 (gemeinfrei)',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:F
+AB | "F"c2 A2 A2 | A2 "C7"G2 GA | B2 G2 Gd | "F"c2 z2 AB |
+"F"c2 A2 A2 | A2 "C7"G2 GA | B2 E2 E2 | "F"F2 z2 |]`,
+  },
+  {
+    id: 'der-mond',
+    title: 'Der Mond ist aufgegangen',
+    group: 'volkslieder',
+    qpm: 80,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'f\' – d\'\'',
+    source: 'Melodie: Johann Abraham Peter Schulz, 1790 (gemeinfrei); Text: Matthias Claudius',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:F
+F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 | A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 |
+A2 A2 "Bb"B2 "F"A2 | "C"G6 "F"F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 |
+A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 | A2 A2 "Bb"B2 "F"A2 | "C7"G2 G2 "F"F2 |]`,
+  },
+  {
+    id: 'gedanken-frei',
+    title: 'Die Gedanken sind frei',
+    group: 'volkslieder',
+    qpm: 112,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'g – h\'',
+    source: 'Volksweise, um 1810–1820, gedruckt 1842 (gemeinfrei), Original C-Dur',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:G
+DD | "G"G2 G2 BG | D4 D2 | "D7"C2 A,2 D2 | "G"B,2 G,2 D2 |
+G2 G2 BG | D4 D2 | "D7"C2 A,2 D2 | "G"B,2 G,2 G2 |
+"D"F2 A2 A2 | "G"G2 B2 B2 | "D"F2 A2 A2 | "G"G2 B2 G2 |
+"C"E2 E2 GE | "G"D4 DB | BA G2 "D7"F2 | "G"G4 |]`,
+  },
+  {
+    id: 'muss-i-denn',
+    title: 'Muss i denn',
+    group: 'volkslieder',
+    qpm: 112,
+    key: 'B-Dur', signs: '2 ♭ (b, es)', range: 'b – b\'',
+    source: 'Altwürttembergische Volksweise, Satz von Friedrich Silcher 1827 (gemeinfrei), nur die Melodie, Original Es-Dur',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:Bb
+B,C | "Bb"D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
+"Bb"D4 z2 B,C | D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
+"Bb"D4 z2 B,D | "F7"C3 D E2 C2 | "Bb"D3 E F2 FF | "Eb"G2 G2 B2 "F7"AG | "Bb"F4 z2 B,D |
+F2 FG F2 FB | "F7"F2 FE "Bb"D4 | F2 FE D2 DF | "F7"E2 E2 C2 F2 | "Bb"D4 z2 |]`,
+  },
 ];
 
 export const GROUPS = [
   { id: 'weihnachten', title: 'Weihnachtslieder' },
   { id: 'klassiker', title: 'Trompeten-Klassiker' },
+  { id: 'volkslieder', title: 'Volks- und Kinderlieder' },
 ];
 
 export const songById = (id) => SONGS.find((s) => s.id === id);
