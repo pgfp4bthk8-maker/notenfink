@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.35.1 – 07.12.2026
+- **Ruhigere Weihnachtslieder:** Sieben der acht Weihnachtslieder hatten ein zu schnelles Zieltempo. Jetzt passen sie besser zum gewohnten Singtempo und zum Üben (Werte bei 100 %):
+  - Stille Nacht: punktierte Viertel 50 → 44
+  - O Tannenbaum: Viertel 96 → 80
+  - Alle Jahre wieder: Viertel 100 → 84
+  - Leise rieselt der Schnee: punktierte Viertel 60 → 51
+  - O du fröhliche: Halbe 60 → 50
+  - Lasst uns froh und munter sein: Viertel 120 → 100
+  - Ihr Kinderlein, kommet: Viertel 88 → 80
+  - Kling, Glöckchen bleibt bei Viertel 80.
+- Schon verdiente Sterne bleiben erhalten.
+
 ## 0.35.0 – 07.12.2026
 - **Neu: Volks- und Kinderlieder.** Eine weitere Gruppe auf der Startseite mit acht bekannten Liedern zum Mitsingen und Mitspielen, von leicht bis anspruchsvoller:
   - **Kuckuck, Kuckuck, ruft's aus dem Wald** (G-Dur, 3/4-Takt)
