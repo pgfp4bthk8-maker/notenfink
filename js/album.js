@@ -6,7 +6,7 @@
 // Speicher je Profil: profile.finch = { got: { <id>: { at, seen } }, wear: { <Platz>: <id> } } – darf fehlen
 // (ältere Stände, Sicherungen) und wird nur ergänzt, nie umgebaut.
 
-import { totalStars, unlockedStage } from './store.js';
+import { totalStars, unlockedStage, streak } from './store.js';
 import { finchSvg } from './finch.js';
 import { xmasSeason, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
 
@@ -17,7 +17,7 @@ export const SLOTS = [
   { id: 'hand', name: 'Zum Festhalten' },
 ];
 
-// need(c) → [erreicht, Ziel]; c aus albumContext()
+// need(c) → [erreicht, Ziel]; c aus albumContext(). progress(c) (darf fehlen): eigener Text für den Fortschritt.
 export const ITEMS = [
   { id: 'muetze', slot: 'kopf', name: 'Pudelmütze', text: 'Deinen ersten Stern bekommen', need: (c) => [c.stars, 1] },
   { id: 'fliege', slot: 'hals', name: 'Fliege', text: '10 Sterne sammeln', need: (c) => [c.stars, 10] },
@@ -28,7 +28,10 @@ export const ITEMS = [
   { id: 'kopfhoerer', slot: 'kopf', name: 'Kopfhörer', text: 'Beim Gehör eine Stufe 3 erreichen', need: (c) => [c.ear, 3] },
   { id: 'medaille', slot: 'hals', name: 'Medaille', text: 'Ein Lied mit 3 Sternen spielen', need: (c) => [c.songs3, 1] },
   { id: 'sonnenbrille', slot: 'augen', name: 'Sonnenbrille', text: '5-mal aufwärmen', need: (c) => [c.warmups, 5] },
-  { id: 'zylinder', slot: 'kopf', name: 'Zylinder', text: '7 Tage hintereinander üben', need: (c) => [c.bestStreak, 7] },
+  { id: 'zylinder', slot: 'kopf', name: 'Zylinder', text: '7 Tage hintereinander üben', need: (c) => [c.bestStreak, 7],
+    // Seit 0.37.1: laufende Serie zeigen. Vorher stand die längste Serie da – riss sie, blieb die Anzeige
+    // tagelang bei „4 von 7“ stehen, obwohl das Kind wieder übte.
+    progress: (c) => `${Math.min(c.streak, 7)} von 7 Tagen${c.bestStreak > c.streak ? ` · Rekord bisher: ${c.bestStreak}` : ''}` },
   { id: 'pokal', slot: 'hand', name: 'Pokal', text: '5 Lieder mit 3 Sternen spielen', need: (c) => [c.songs3, 5] },
   { id: 'krone', slot: 'kopf', name: 'Krone', text: '100 Sterne sammeln', need: (c) => [c.stars, 100] },
 ];
@@ -63,6 +66,7 @@ export function albumContext(d, pid) {
     stage: unlockedStage(p),
     days: days.size,
     bestStreak: longestRun(days),
+    streak: streak({ log }, pid).days,   // laufende Serie (heute noch nicht geübt → bis gestern)
     blitz3: ids.filter((k) => k.startsWith('blitz-') && res[k].stars >= 3).length,
     // „Lied“ = alles, was kein Gehör-, Blitz- oder Aufwärm-Ergebnis ist (auch Übungen und eigene Stücke)
     songs3: ids.filter((k) => !/^(ohr-|blitz-)/.test(k) && res[k].stars >= 3).length,
@@ -137,7 +141,7 @@ export function viewAlbum(root, env) {
         const has = !!st.got[it.id], on = st.wear[s.id] === it.id;
         const [a, b] = it.need(c);
         const prog = has ? (on ? 'Trägt er gerade – nochmal tippen zum Ausziehen' : 'Antippen zum Anziehen')
-          : `${it.text} · ${Math.min(a, b)} von ${b}`;
+          : `${it.text} · ${it.progress ? it.progress(c) : `${Math.min(a, b)} von ${b}`}`;
         return `<button type="button" class="alb-item${has ? '' : ' locked'}${on ? ' on' : ''}" data-id="${it.id}" ${has ? '' : 'disabled'}
             aria-pressed="${on}" title="${esc(has ? it.name : it.text)}">
           ${newOnes.has(it.id) ? '<span class="alb-new">Neu!</span>' : ''}

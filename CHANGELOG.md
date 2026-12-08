@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.37.1 – 08.12.2026
+- **Fink-Album, Zylinder:** Die Anzeige zeigt jetzt die laufende Übe-Serie („2 von 7 Tagen“) und den bisherigen Rekord. Vorher stand dort die längste Serie, die es je gab – riss sie, blieb die Anzeige tagelang gleich, obwohl wieder geübt wurde. Verdient wird der Zylinder wie bisher mit 7 Tagen hintereinander.
+
 ## 0.37.0 – 08.12.2026
 - **Neu: Trompete stimmen** 🎚️ – eigene Seite (Knopf „Stimmen“ auf der Startseite). Ton lang spielen, die Nadel zeigt, ob die Trompete zu tief oder zu hoch klingt, und der Fink sagt, ob der Stimmzug rein oder raus muss. Bleibt die Nadel zwei Sekunden im grünen Bereich: „Gestimmt!“. Mit Knopf zum Anhören des g'.
 - **Aufwärmen:** Stimmen ist jetzt ein eigener Schritt – gleich nach dem Mundstück, wenn die Trompete zusammengesteckt wird.
