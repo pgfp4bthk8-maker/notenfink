@@ -73,7 +73,7 @@ export function valvesSvg(grip) {
 }
 
 // Kurzer Trompetenton aus den MP3 von sounds/trumpet-mp3/ (dieselben Klänge wie beim Vorspielen)
-function createTone() {
+export function createTone() {
   let ctx = null, src = null;
   const buffers = new Map();
   function stop() {

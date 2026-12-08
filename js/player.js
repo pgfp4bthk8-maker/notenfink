@@ -473,11 +473,13 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 // (jede 5. Note einen Halbton zu hoch, jede 7. Note 300 ms zu spät, jede 11. gar nicht).
 // simErrors = 'spaet': hinkt hinterher wie in den Messdaten vom 03.12.2026 – zuerst 260 ms, am Ende 560 ms,
 // dazu ± 40 ms Schwankung; Töne und Rhythmus in sich richtig.
+// simErrors = 'tief' (seit 0.37.0): alles richtig, aber die Trompete ist 40 Cent zu tief gestimmt.
 function simPlan(targets, musicAt, simErrors) {
   const last = targets.length ? targets[targets.length - 1].end : 1;
   return targets.map((tg, i) => {
     const n = { at: musicAt + tg.start, dur: tg.end - tg.start, midi: tg.midi };
-    if (simErrors === 'spaet') { n.at += 260 + 300 * tg.start / last + (i % 3 - 1) * 40; n.dur = Math.max(60, n.dur - 60); }
+    if (simErrors === 'tief') { if (n.midi != null) n.midi -= 0.4; }
+    else if (simErrors === 'spaet') { n.at += 260 + 300 * tg.start / last + (i % 3 - 1) * 40; n.dur = Math.max(60, n.dur - 60); }
     else if (simErrors && tg.midi != null) {
       if (i % 5 === 4) n.midi = tg.midi + 1;
       else if (i % 7 === 6) { n.at += 300; n.dur -= 300; }

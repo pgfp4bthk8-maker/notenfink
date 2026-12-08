@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.37.0 – 08.12.2026
+- **Neu: Trompete stimmen** 🎚️ – eigene Seite (Knopf „Stimmen“ auf der Startseite). Ton lang spielen, die Nadel zeigt, ob die Trompete zu tief oder zu hoch klingt, und der Fink sagt, ob der Stimmzug rein oder raus muss. Bleibt die Nadel zwei Sekunden im grünen Bereich: „Gestimmt!“. Mit Knopf zum Anhören des g'.
+- **Aufwärmen:** Stimmen ist jetzt ein eigener Schritt – gleich nach dem Mundstück, wenn die Trompete zusammengesteckt wird.
+- **Hinweis nach dem Lied:** Klang die Trompete im Schnitt deutlich zu tief oder zu hoch (ab 20 Cent), steht das im Ergebnis – mit Link zum Stimmen. So erkennt man, ob rote Noten an der Stimmung lagen. Eine kalte Trompete klingt übrigens tiefer.
+
 ## 0.36.0 – 07.12.2026
 - **Sechs neue Weihnachtslieder:**
   - **Morgen kommt der Weihnachtsmann** (F-Dur) – ganz leicht, zum Warmspielen

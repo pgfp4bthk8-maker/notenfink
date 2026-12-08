@@ -1,0 +1,255 @@
+// Trompete stimmen (seit 0.37.0, Wunsch des Nutzers 08.12.2026: alle Töne eines Lieds rot, beim nächsten Versuch
+// alles gut – vermutlich war die Trompete verstimmt, z. B. kalt).
+//
+// - mountTuner(): Stimmgerät zum Einbauen (Seite #/stimmen und Schritt im Aufwärmen). Zeigt den gespielten Ton
+//   (notiert), eine Nadel (± 50 Cent, grüner Bereich ± TUNE_OK) und sagt, ob der Stimmzug rein oder raus muss.
+//   Bleibt der Ton TUNED_MS im grünen Bereich: „Gestimmt“. Freies Stimmen – jeder Ton zählt, vorgeschlagen wird g'.
+// - tuneOffset(diag): Wie weit lag die Trompete in einem Lied im Schnitt daneben? (Messdaten aus player.js)
+//   tuneTip(): Hinweis im Ergebnis-Fenster, ab TUNE_TIP Cent.
+// Still (Regel 2): Die App macht nur auf Fingertipp einen Ton („Anhören“), und solange der klingt, misst sie nicht.
+
+import { noteName } from './pitch.js';
+import { createTone } from './notehelp.js';
+import { finchSvg } from './finch.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export const TUNE_OK = 10;        // Cent: so nah heißt „gestimmt“
+export const TUNE_TIP = 20;       // Cent: ab so viel im Schnitt rät das Ergebnis-Fenster zum Stimmen
+export const TUNE_NOTE = 67;      // vorgeschlagener Ton: g' (notiert)
+const TUNED_MS = 2000;            // so lange ruhig im grünen Bereich
+const GAP_MS = 300;               // kurze Aussetzer zählen nicht
+const SMOOTH_MS = 350;            // Anzeige = Median der letzten Messpunkte (die Nadel zappelt sonst)
+const QUIET_MS = 600;             // Raumgeräusch messen vor dem Zuhören
+const LISTEN_PAUSE_MS = 1700;     // nach „Anhören“ so lange nicht messen (Ton 1,4 s + Nachklang)
+
+const HELLO = `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – locker und gerade, nicht mit den Lippen nachdrücken.`;
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+
+// ---------- Auswertung eines Lieds ----------
+/**
+ * Mittlere Verstimmung eines Durchgangs aus den Messdaten (summary.diag des Players).
+ * Je Note: Messpunkte im ruhigen Teil (ab Einsatz + 100 ms bis kurz vor Schluss), deren Ton höchstens
+ * 60 Cent vom Notenton entfernt ist (richtiger Notenname) → Median der Abweichung. Dann Median über alle Noten.
+ * → { cents, notes } oder null (unter 6 Noten zu unsicher).
+ */
+export function tuneOffset(diag) {
+  if (!diag || !diag.notes || !diag.frames) return null;
+  const per = [];
+  let fi = 0;
+  const frames = diag.frames;   // [t, midi, rms], nach Zeit sortiert
+  for (const n of diag.notes) {
+    if (n.midi == null) continue;
+    const lag = n.lag || 0;
+    const from = (n.onset != null ? n.onset : n.start + lag) + 100;
+    const to = n.end + lag - 60;
+    if (to - from < 120) continue;
+    while (fi < frames.length && frames[fi][0] < from) fi++;
+    const dev = [];
+    for (let i = fi; i < frames.length && frames[i][0] <= to; i++) {
+      const m = frames[i][1];
+      if (m != null && Math.abs(m - n.midi) <= 0.6) dev.push((m - n.midi) * 100);
+    }
+    if (dev.length >= 4) per.push(median(dev));
+  }
+  if (per.length < 6) return null;
+  return { cents: Math.round(median(per)), notes: per.length };
+}
+
+/** Hinweis fürs Ergebnis-Fenster (HTML) oder '' */
+export function tuneTip(off) {
+  if (!off || Math.abs(off.cents) < TUNE_TIP) return '';
+  const low = off.cents < 0;
+  return `<span class="lag-tip tune-tip">🎚️ Deine Trompete klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
+    – deshalb können Töne rot werden, obwohl die Griffe stimmen. Stimmzug ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
+    <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
+}
+
+// ---------- Anzeige ----------
+// Hauptstimmzug als einfache Zeichnung: Bogen vorne an der Trompete, Pfeil rein oder raus
+function slideSvg(dir) {
+  const arrow = dir === 'rein'
+    ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
+    : dir === 'raus' ? '<path class="tu-arrow" d="M150 60 H196 M184 48 L196 60 L184 72"/>' : '';
+  return `<svg class="tu-slide" viewBox="0 0 210 104" role="img" aria-label="Stimmzug ${dir || ''}">
+    <path class="tu-tube" d="M6 40 H80 M6 80 H80"/>
+    <path class="tu-tube tu-move" d="M70 40 H120 A20 20 0 0 1 120 80 H70" transform="translate(${dir === 'raus' ? 10 : dir === 'rein' ? -10 : 0} 0)"/>
+    ${arrow}
+    <text class="tu-cap" x="6" y="100">Hauptstimmzug</text>
+  </svg>`;
+}
+
+/**
+ * Stimmgerät in el einbauen.
+ * env: { getListener, a4, transpose, sim, micError, onTuned(cents), say?, setFinch? } – onTuned einmal, wenn gestimmt.
+ * Mit say/setFinch (Aufwärmen) spricht der Fink der umgebenden Seite, sonst ein eigener.
+ * → { stop(), destroy() }
+ */
+export function mountTuner(el, env) {
+  el.innerHTML = `
+    <div class="tuner-box">
+      ${env.say ? '' : `<div class="tu-top">
+        <div class="tu-finch" id="tu-finch">${finchSvg(80, 'normal')}</div>
+        <p class="tu-say" id="tu-say" aria-live="polite">${HELLO}</p>
+      </div>`}
+      <div class="tu-read">
+        <div class="tu-note" id="tu-note">–</div>
+        <div class="tu-scale" aria-hidden="true">
+          <span class="tu-band"></span><span class="tu-mid"></span><span class="tu-needle" id="tu-needle"></span>
+          <span class="tu-lbl tu-l">zu tief</span><span class="tu-lbl tu-r">zu hoch</span>
+        </div>
+        <div class="tu-cents" id="tu-cents">&nbsp;</div>
+        <div class="tu-hold"><span id="tu-hold"></span></div>
+      </div>
+      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete. Rausziehen macht tiefer, reinschieben macht höher.</p></div>
+      <p class="note-msg" id="tu-msg" hidden></p>
+      <div class="tu-buttons">
+        <button class="play" id="tu-go" type="button">▶ Stimmen</button>
+        <button class="demo" id="tu-hear" type="button">🔊 ${esc(noteName(TUNE_NOTE))} anhören</button>
+      </div>
+    </div>`;
+  const $ = (s) => el.querySelector(s);
+  const tone = createTone();
+  let listener = null, off = null, raf = 0, timers = [], run = 0;
+  let pts = [];                        // [t, midi] der letzten SMOOTH_MS
+  let quietUntil = 0;
+  let okSince = null, lastOk = null, tuned = false, shown = null, latest = null, hold = 0;
+
+  const say = env.say || ((h) => { $('#tu-say').innerHTML = h; });
+  const setFinch = env.setFinch || ((mood) => { $('#tu-finch').innerHTML = finchSvg(80, mood); });
+
+  function stop() {
+    run++;
+    if (off) { off(); off = null; }
+    cancelAnimationFrame(raf); raf = 0;
+    timers.forEach(clearTimeout); timers = [];
+    if (listener && listener.sim) listener.sim.cancel();
+    $('#tu-go').textContent = '▶ Stimmen';
+    $('#tu-go').classList.remove('stop');
+  }
+
+  function show(midi) {
+    const needle = $('#tu-needle'), note = $('#tu-note'), cents = $('#tu-cents'), adv = $('#tu-advice');
+    if (midi == null) {
+      note.textContent = '–'; cents.innerHTML = '&nbsp;'; needle.style.left = '50%'; needle.classList.remove('ok');
+      return;
+    }
+    const c = Math.round((midi - Math.round(midi)) * 100);
+    note.textContent = noteName(Math.round(midi));
+    needle.style.left = `${50 + Math.max(-50, Math.min(50, c))}%`;
+    const ok = Math.abs(c) <= TUNE_OK;
+    needle.classList.toggle('ok', ok);
+    cents.textContent = ok ? (c === 0 ? 'genau richtig' : `${c > 0 ? '+' : '−'}${Math.abs(c)} Cent – passt`) : `${Math.abs(c)} Cent zu ${c < 0 ? 'tief' : 'hoch'}`;
+    const dir = ok ? 'ok' : c < 0 ? 'rein' : 'raus';
+    if (dir !== shown) {
+      shown = dir;
+      const how = Math.abs(c) > 30 ? 'ein gutes Stück' : 'ein kleines Stück';
+      adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${ok
+        ? '✓ Der Stimmzug passt. Ton ruhig weiter halten …'
+        : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, Stimmzug ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.`}</p>`;
+    }
+  }
+
+  function onFrame(f) {
+    if (f.t < quietUntil) { pts = []; latest = null; okSince = null; hold = 0; return; }
+    const voiced = f.midi != null && f.rms >= listener.gate;
+    if (voiced) pts.push([f.t, f.midi]);
+    while (pts.length && pts[0][0] < f.t - SMOOTH_MS) pts.shift();
+    const m = pts.length >= 4 ? median(pts.map((p) => p[1])) : null;
+    // nur zählen, wenn die letzten Messpunkte zu einem Ton gehören (nicht beim Wechsel)
+    const ok = m != null && voiced && Math.abs((m - Math.round(m)) * 100) <= TUNE_OK;
+    if (ok) {
+      if (okSince == null || (lastOk != null && f.t - lastOk > GAP_MS)) okSince = f.t;
+      lastOk = f.t;
+    } else if (lastOk != null && f.t - lastOk > GAP_MS) okSince = null;
+    latest = m;
+    hold = okSince == null ? 0 : (f.t - okSince) / TUNED_MS;
+    if (!tuned && hold >= 1) {
+      tuned = true;
+      setFinch('happy');
+      say('🎉 <b>Gestimmt!</b> Die Trompete passt. Nach ein paar Minuten Spielen wird sie wärmer und etwas höher – dann ruhig nochmal prüfen.');
+      if (env.onTuned) env.onTuned(Math.round((m - Math.round(m)) * 100));
+    }
+  }
+
+  async function start() {
+    stop();
+    const r = run;
+    $('#tu-msg').hidden = true;
+    try {
+      listener = await env.getListener();
+      listener.setA4(env.a4);
+    } catch (e) {
+      $('#tu-msg').textContent = env.micError ? env.micError(e).replace(' Die Übung läuft ohne Zuhören.', '') : 'Das Mikrofon ließ sich nicht starten.';
+      $('#tu-msg').hidden = false;
+      return;
+    }
+    if (r !== run) return;
+    $('#tu-go').textContent = '■ Stopp';
+    $('#tu-go').classList.add('stop');
+    tuned = false; okSince = null; lastOk = null; pts = []; shown = null; latest = null; hold = 0;
+    setFinch('normal');
+    say('Einen Moment still … ich höre, wie laut es im Zimmer ist.');
+    const quiet = [];
+    off = listener.onFrame((f) => quiet.push(f.rms));
+    timers.push(setTimeout(() => {
+      if (r !== run) return;
+      off(); off = null;
+      quiet.sort((a, b) => a - b);
+      if (quiet.length > 5) listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
+      say(`Jetzt spielen: am besten <b>${esc(noteName(TUNE_NOTE))}</b>, lang und gerade.`);
+      if (listener.sim) {
+        // Simulation: erst 30 Cent zu tief, dann (wie nach dem Reinschieben) fast genau
+        const t = performance.now();
+        const want = env.sim === 'hoch' ? 0.35 : -0.3;
+        listener.sim.play([{ at: t + 400, dur: 2600, midi: TUNE_NOTE + want }, { at: t + 3800, dur: 3500, midi: TUNE_NOTE + 0.04 }]);
+      }
+      off = listener.onFrame(onFrame);
+      const frame = () => {
+        if (r !== run) return;
+        show(latest);
+        $('#tu-hold').style.width = `${Math.min(100, hold * 100)}%`;
+        raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+    }, QUIET_MS));
+  }
+
+  $('#tu-go').addEventListener('click', () => { if (off || timers.length) stop(); else start(); });
+  $('#tu-hear').addEventListener('click', () => {
+    quietUntil = performance.now() + LISTEN_PAUSE_MS;   // den eigenen Ton nicht messen
+    tone.play(TUNE_NOTE + (env.transpose || 0));
+  });
+  const onHide = () => { if (document.visibilityState === 'hidden') { stop(); listener = null; } };
+  document.addEventListener('visibilitychange', onHide);
+
+  return {
+    stop,
+    destroy() { stop(); tone.close(); document.removeEventListener('visibilitychange', onHide); },
+  };
+}
+
+// ---------- Seite #/stimmen ----------
+export function viewTuner(root, env) {
+  root.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
+      <h1 class="bar-title">🎚️ Trompete stimmen</h1>
+    </header>
+    <main class="ear tune-page">
+      <div id="tu-box"></div>
+      <section class="panel tu-tips">
+        <h2>So geht's</h2>
+        <ol>
+          <li><b>Erst einspielen:</b> Eine kalte Trompete klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
+          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit den Lippen nach oben oder unten drücken.</li>
+          <li><b>Nadel links (zu tief):</b> Stimmzug reinschieben. <b>Nadel rechts (zu hoch):</b> Stimmzug rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
+          <li><b>Grün und still:</b> gestimmt! 🎉</li>
+        </ol>
+        <p class="muted">Kammerton: a' = ${env.a4} Hz (ändern unter Einstellungen). Die Töne werden in Trompeten-Noten angezeigt.</p>
+      </section>
+      ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt erst zu tief, dann richtig.</p>' : ''}
+    </main>`;
+  const t = mountTuner(root.querySelector('#tu-box'), env);
+  return () => t.destroy();
+}

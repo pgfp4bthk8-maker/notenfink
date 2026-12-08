@@ -39,11 +39,12 @@ import { problemSong, problemTitle, problemId, PROBLEM_TIPS } from './problems.j
 import { fingering } from './notehelp.js';
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
+import { viewTuner, tuneOffset, tuneTip } from './tuner.js';
 import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.36.0';
+export const APP_VERSION = '0.37.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,7 +166,7 @@ async function keepAwake(on) {
   } catch (e) { /* nicht unterstützt → iPad: Automatische Sperre auf „Nie“ */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen'))) keepAwake(true);
+  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen') || location.hash.startsWith('#/stimmen'))) keepAwake(true);
   if (document.visibilityState === 'hidden') {
     if (player) player.stop();   // App verlassen → anhalten
     closeListener();             // und Mikrofon aus
@@ -286,7 +287,10 @@ function exercisesHome(p, d) {
       </a>`;
   }).join('') + `<a class="card ex warm-card" href="#/aufwaermen">
         <span class="card-title">☀️ Aufwärmen</span>
-        <span class="card-meta">Atmen, Mundstück, lange Töne – etwa 5 Minuten.</span>
+        <span class="card-meta">Atmen, Mundstück, stimmen, lange Töne – etwa 5 Minuten.</span>
+      </a><a class="card ex tune-card" href="#/stimmen">
+        <span class="card-title">🎚️ Stimmen</span>
+        <span class="card-meta">Klingt die Trompete richtig? Die Nadel zeigt es.</span>
       </a><a class="card ex blitz-card" href="#/blitz">
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
@@ -813,7 +817,7 @@ function viewSong(id) {
     const top = Object.entries(result.reasons).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([k, n]) => `${n}× ${REASON_TEXT[k] || k}`).join(', ');
     if (newBest) stars.innerHTML += '<p class="record">🎧 Neue beste Aufnahme!</p>';
-    detail.innerHTML = `<b>${result.ok} von ${result.total}</b> Noten richtig${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}`;
+    detail.innerHTML = `<b>${result.ok} von ${result.total}</b> Noten richtig${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}${tapRun ? '' : tuneTip(tuneOffset(result.diag))}`;
   };
 
   player = createPlayer($('#notes'), song, {
@@ -1021,7 +1025,7 @@ function viewSong(id) {
         const l = await getListener();
         l.setA4(pr.a4);
         if (first) mountMicBadge($('#mic'), l);
-        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: simMode() === 'fehler' || simMode() === 'spaet' ? simMode() : false };
+        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: ['fehler', 'spaet', 'tief'].includes(simMode()) ? simMode() : false };
         msg.hidden = true;
       } catch (e) {
         msg.textContent = micError(e);
@@ -1034,7 +1038,7 @@ function viewSong(id) {
     if (listen && !loop && !waitOf.get(id) && profile && loadSettings().record) rec = listen.listener.startRecording();
     if (waitOf.get(id)) {
       if (!listen) { msg.textContent = s.listen ? msg.textContent : 'Der Warte-Modus braucht das Mikrofon: unter Einstellungen „Zuhören“ einschalten.'; msg.hidden = false; return; }
-      player.startWait({ listener: listen.listener, simErrors: !!listen.simErrors });
+      player.startWait({ listener: listen.listener, simErrors: listen.simErrors === 'fehler' || listen.simErrors === 'spaet' });
       return;
     }
     player.start(Number(tempo.value), listen);
@@ -1214,6 +1218,7 @@ function viewSettings() {
         </div>
         <p class="note-msg" id="tuner-msg" hidden></p>
         <button class="btn" id="tuner-btn" type="button">Mikrofon testen</button>
+        <p><a href="#/stimmen${simMode() ? '?sim' : ''}">🎚️ Trompete stimmen – mit Anleitung ›</a></p>
       </section>
       <p class="foot">Strenge und Kammerton gehören zum Profil, alles andere gilt für dieses Gerät.${simMode() ? ' <b>Simulation an.</b>' : ''}</p>
     </main>`;
@@ -1432,7 +1437,11 @@ async function route() {
   else if (parts[0] === 'aufwaermen') {
     keepAwake(true);
     const p = currentProfile();
-    cleanup.push(viewWarmup(app, { profile: p, prefs: prefs(), stage: currentStage(p), getListener, sim: simMode(), micError }));
+    cleanup.push(viewWarmup(app, { profile: p, prefs: prefs(), stage: currentStage(p), getListener, sim: simMode(), micError, transpose: instrument.transpose }));
+  }
+  else if (parts[0] === 'stimmen') {
+    keepAwake(true);
+    cleanup.push(viewTuner(app, { getListener, a4: prefs().a4, transpose: instrument.transpose, sim: simMode(), micError }));
   }
   else if (parts[0] === 'blitz') {
     keepAwake(true);

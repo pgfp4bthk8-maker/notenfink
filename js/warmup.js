@@ -1,17 +1,19 @@
 // Tägliches Aufwärmen (seit 0.26.0, aus der Marktrecherche 05.12.2026: Brass Routines, TonalEnergy,
-// Brass Player Assistant). Etwa fünf Minuten in vier Schritten, Route #/aufwaermen:
+// Brass Player Assistant). Etwa fünf Minuten in fünf Schritten, Route #/aufwaermen:
 //   1. Atmen: Kreis wächst beim Einatmen (4 Schläge), schrumpft beim Ausatmen (8 Schläge), drei Runden.
 //   2. Mundstück: nur mit dem Mundstück summen („Sirene“), eine Uhr läuft 20 Sekunden.
-//   3. Lange Töne: drei Töne aus der Lernstufe halten. Eine Linie zeigt die Tonhöhe (Mitte = genau richtig),
+//   3. Stimmen (seit 0.37.0): Stimmgerät aus tuner.js – gleich nach dem Mundstück, wenn die Trompete zusammengesteckt wird.
+//   4. Lange Töne: drei Töne aus der Lernstufe halten. Eine Linie zeigt die Tonhöhe (Mitte = genau richtig),
 //      die Uhr zählt, wie lange der Ton ruhig und richtig klingt.
-//   4. Bindungen: weiter zur Übung „Lange Töne & Bindungen“ der eigenen Stufe.
-// Ganz still (Regel 2): Die App macht keinen Ton, alles ist nur zu sehen.
+//   5. Bindungen: weiter zur Übung „Lange Töne & Bindungen“ der eigenen Stufe.
+// Ganz still (Regel 2): Die App macht keinen Ton, alles ist nur zu sehen (Ausnahme: „anhören“ beim Stimmen, nur auf Fingertipp).
 
 import { stageConfig, midiOf } from './exercises.js';
 import { fingering } from './notehelp.js';
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
+import { mountTuner } from './tuner.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BREATH_BEAT = 1000, BREATH_IN = 4, BREATH_OUT = 8, BREATH_ROUNDS = 3;
@@ -43,7 +45,7 @@ export function viewWarmup(root, env) {
     </header>
     <main class="ear warm">
       <ol class="warm-steps" id="wu-steps">
-        <li data-s="0">🫁 Atmen</li><li data-s="1">👄 Mundstück</li><li data-s="2">🎺 Lange Töne</li><li data-s="3">〰️ Bindungen</li>
+        <li data-s="0">🫁 Atmen</li><li data-s="1">👄 Mundstück</li><li data-s="2">🎚️ Stimmen</li><li data-s="3">🎺 Lange Töne</li><li data-s="4">〰️ Bindungen</li>
       </ol>
       <section class="panel ear-stage">
         <div class="ear-finch" id="wu-finch"></div>
@@ -59,7 +61,7 @@ export function viewWarmup(root, env) {
     </main>`;
   const $ = (s) => root.querySelector(s);
   const stageEl = $('#wu-stage'), sayEl = $('#wu-say'), msgEl = $('#wu-msg'), goBtn = $('#wu-go'), skipBtn = $('#wu-skip');
-  let step = -1, raf = 0, timers = [], offFrame = null, listener = null, run = 0, goFn = null;
+  let step = -1, raf = 0, timers = [], offFrame = null, listener = null, run = 0, goFn = null, tuner = null;
   const started = performance.now();
   const say = (h) => { sayEl.innerHTML = h; };
   const setFinch = (mood) => { $('#wu-finch').innerHTML = finchSvg(96, mood); };
@@ -71,6 +73,7 @@ export function viewWarmup(root, env) {
     timers.forEach(clearTimeout); timers = [];
     if (offFrame) { offFrame(); offFrame = null; }
     if (listener && listener.sim) listener.sim.cancel();
+    if (tuner) tuner.stop();
   }
   function showSteps() {
     root.querySelectorAll('#wu-steps li').forEach((li) => {
@@ -80,15 +83,17 @@ export function viewWarmup(root, env) {
   }
   function goStep(n) {
     abort();
+    if (tuner) { tuner.destroy(); tuner = null; }
     step = n;
     showSteps();
     msgEl.textContent = '';
     setFinch('normal');
-    skipBtn.hidden = n > 3;
+    skipBtn.hidden = n > 4;
     if (n === 0) breathIntro();
     else if (n === 1) buzzIntro();
-    else if (n === 2) toneIntro(0);
-    else if (n === 3) slurs();
+    else if (n === 2) tune();
+    else if (n === 3) toneIntro(0);
+    else if (n === 4) slurs();
     else finish();
   }
 
@@ -142,7 +147,18 @@ export function viewWarmup(root, env) {
     raf = requestAnimationFrame(frame);
   }
 
-  // ---------- 3. Lange Töne ----------
+  // ---------- 3. Stimmen ----------
+  function tune() {
+    say('Trompete zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob der Stimmzug rein oder raus muss.');
+    stageEl.innerHTML = '<div class="warm-tune" id="wu-tune"></div>';
+    setGo(null);
+    tuner = mountTuner($('#wu-tune'), {
+      getListener: env.getListener, a4: env.prefs.a4, transpose: env.transpose, sim: env.sim, micError: env.micError, say, setFinch,
+      onTuned: () => { setFinch('happy'); setGo('Weiter ›', () => goStep(3)); },
+    });
+  }
+
+  // ---------- 4. Lange Töne ----------
   let toneIdx = 0;
   function toneIntro(i) {
     toneIdx = i;
@@ -216,7 +232,7 @@ export function viewWarmup(root, env) {
           setFinch('happy');
           const last = toneIdx + 1 >= notes.length;
           say(`Geschafft – ${target} Sekunden ruhig gehalten! 🎉${last ? '' : ' Kurz ausruhen, dann der nächste Ton.'}`);
-          setGo(last ? 'Weiter ›' : 'Nächster Ton ›', () => (last ? goStep(3) : toneIntro(toneIdx + 1)));
+          setGo(last ? 'Weiter ›' : 'Nächster Ton ›', () => (last ? goStep(4) : toneIntro(toneIdx + 1)));
           return;
         }
         raf = requestAnimationFrame(frame);
@@ -226,7 +242,7 @@ export function viewWarmup(root, env) {
     }, 700);
   }
 
-  // ---------- 4. Bindungen ----------
+  // ---------- 5. Bindungen ----------
   let recorded = false;
   async function saveTime() {
     if (recorded) return;
@@ -238,7 +254,7 @@ export function viewWarmup(root, env) {
     say('Zum Schluss Lippenbindungen: gleicher Griff, nur Lippen und Luft wechseln den Ton.');
     stageEl.innerHTML = `<div class="cards"><a class="card ex" href="#/lied/ue-${env.stage}-ton">
       <span class="card-title">〰️ Lange Töne & Bindungen</span><span class="card-meta">Übung deiner Stufe ${env.stage}</span></a></div>`;
-    setGo('✓ Fertig', () => goStep(4));
+    setGo('✓ Fertig', () => goStep(5));
   }
   async function finish() {
     abort();
@@ -253,11 +269,11 @@ export function viewWarmup(root, env) {
 
   goBtn.addEventListener('click', () => { if (goFn) goFn(); });
   skipBtn.addEventListener('click', () => {
-    if (step === 2 && toneIdx + 1 < notes.length) { toneIntro(toneIdx + 1); abort(); return; }
+    if (step === 3 && toneIdx + 1 < notes.length) { toneIntro(toneIdx + 1); abort(); return; }
     goStep(step + 1);
   });
-  const onHide = () => { if (document.visibilityState === 'hidden') { abort(); listener = null; if (step === 2) setGo('▶ Los', holdTone); } };
+  const onHide = () => { if (document.visibilityState === 'hidden') { abort(); listener = null; if (step === 3) setGo('▶ Los', holdTone); } };
   document.addEventListener('visibilitychange', onHide);
   goStep(0);
-  return () => { abort(); document.removeEventListener('visibilitychange', onHide); };
+  return () => { abort(); if (tuner) tuner.destroy(); document.removeEventListener('visibilitychange', onHide); };
 }
