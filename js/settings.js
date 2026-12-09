@@ -55,6 +55,23 @@ export function saveSettings(patch) {
 
 // Instrumente: transpose = um wie viele Halbtöne der klingende Ton vom notierten abweicht.
 // Trompete in B: notiert c'' klingt b' → -2. Später: Klarinette -2, Altsaxofon -9, Horn -7, Flöte/Gesang 0.
+// Posaune in B im Violinschlüssel (seit 0.38.0, wie in Brass Bands): gleiches Notenbild wie die Trompete,
+// klingt eine None tiefer → -14. Naturtöne und Griffe entsprechen sich: Ventile 0/2/1/12/23/13/123 = Zug 1–7.
+// short: für Sätze („deine Trompete“, „die Posaune“ – beide weiblich). program: General-MIDI-Klang beim Vorspielen,
+// sounds: Ordner in sounds/ (Name wie bei abcjs: <Klang>-mp3), soundRange: klingend vorhandene MP3 (MIDI).
+// minHz: tiefster Ton, den die Tonerkennung sucht (Posaune: notiert fis = klingend E, 82 Hz, mit Luft nach unten).
+// grip: 'ventile' oder 'zug'. whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
+// der Trompete, Nutzer-Entscheidung 09.12.2026). test: Hinweis „(Test)“, solange nicht mit echtem Instrument geprüft.
 export const INSTRUMENTS = {
-  trompete: { name: 'Trompete in B', transpose: -2 },
+  trompete: { id: 'trompete', name: 'Trompete in B', short: 'Trompete', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'ventile', whistle: 12, minHz: 100 },
+  posaune: { id: 'posaune', name: 'Posaune in B', short: 'Posaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'zug', whistle: 24, minHz: 65, test: true },
 };
+export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
+// Unbekannte oder fehlende Kennung (ältere Sicherungen, neuere Versionen) → Trompete
+export const instrumentById = (id) => INSTRUMENTS[id] || INSTRUMENTS.trompete;
+// Instrument des aktuellen Profils – app.js setzt es bei jedem Ansichtswechsel (wie das Aussehen).
+// Module, die Klänge, Griffe oder Texte brauchen, lesen es über inst().
+let currentInst = INSTRUMENTS.trompete;
+export function setInstrument(id) { currentInst = instrumentById(id); return currentInst; }
+export const inst = () => currentInst;
+export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');

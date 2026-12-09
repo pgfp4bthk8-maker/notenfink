@@ -3,6 +3,7 @@
 // Still: Die App macht dabei keinen Ton (CLAUDE.md, Regel 2). Den Takt zeigen Vorzähler und Cursor.
 
 import { meterBeats } from './songs.js';
+import { inst } from './settings.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks } from './notemarks.js';
@@ -158,7 +159,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     await synth.init({
       visualObj: visual, audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
-      options: { ...SYNTH_OPTIONS, midiTranspose: opts.transpose || 0 },
+      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.transpose || 0 },   // Posaune: 57 (seit 0.38.0)
     });
     await synth.prime();
     return synth;

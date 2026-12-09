@@ -9,7 +9,13 @@
 // Still (Regel 2): Die App macht nur auf Fingertipp einen Ton („Anhören“), und solange der klingt, misst sie nicht.
 
 import { noteName } from './pitch.js';
-import { createTone } from './notehelp.js';
+import { createTone, gripWord, usesSlide } from './notehelp.js';
+import { inst } from './settings.js';
+// Posaune (seit 0.38.0): Der Stimmzug sitzt am Schallstück (bei manchen Posaunen im Zug), beim Stimmen bleibt der Zug ganz drin.
+const slideName = () => (usesSlide() ? 'Stimmzug' : 'Hauptstimmzug');
+const slideWhere = () => (usesSlide()
+  ? 'Der <b>Stimmzug</b> ist der Bogen hinten am Schallstück (bei manchen Posaunen sitzt er im Zug). Den Zug beim Stimmen ganz drin lassen (Zug 1).'
+  : 'Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete.');
 import { finchSvg } from './finch.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,13 +66,13 @@ export function tuneOffset(diag) {
 export function tuneTip(off) {
   if (!off || Math.abs(off.cents) < TUNE_TIP) return '';
   const low = off.cents < 0;
-  return `<span class="lag-tip tune-tip">🎚️ Deine Trompete klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
-    – deshalb können Töne rot werden, obwohl die Griffe stimmen. Stimmzug ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
+  return `<span class="lag-tip tune-tip">🎚️ Deine ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
+    – deshalb können Töne rot werden, obwohl die ${esc(gripWord(true))} stimmen. Stimmzug ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
     <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
 }
 
 // ---------- Anzeige ----------
-// Hauptstimmzug als einfache Zeichnung: Bogen vorne an der Trompete, Pfeil rein oder raus
+// Stimmzug als einfache Zeichnung: Bogen (Trompete vorne, Posaune am Schallstück), Pfeil rein oder raus
 function slideSvg(dir) {
   const arrow = dir === 'rein'
     ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
@@ -75,7 +81,7 @@ function slideSvg(dir) {
     <path class="tu-tube" d="M6 40 H80 M6 80 H80"/>
     <path class="tu-tube tu-move" d="M70 40 H120 A20 20 0 0 1 120 80 H70" transform="translate(${dir === 'raus' ? 10 : dir === 'rein' ? -10 : 0} 0)"/>
     ${arrow}
-    <text class="tu-cap" x="6" y="100">Hauptstimmzug</text>
+    <text class="tu-cap" x="6" y="100">${slideName()}</text>
   </svg>`;
 }
 
@@ -101,7 +107,7 @@ export function mountTuner(el, env) {
         <div class="tu-cents" id="tu-cents">&nbsp;</div>
         <div class="tu-hold"><span id="tu-hold"></span></div>
       </div>
-      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete. Rausziehen macht tiefer, reinschieben macht höher.</p></div>
+      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">${slideWhere()} Rausziehen macht tiefer, reinschieben macht höher.</p></div>
       <p class="note-msg" id="tu-msg" hidden></p>
       <div class="tu-buttons">
         <button class="play" id="tu-go" type="button">▶ Stimmen</button>
@@ -167,7 +173,7 @@ export function mountTuner(el, env) {
     if (!tuned && hold >= 1) {
       tuned = true;
       setFinch('happy');
-      say('🎉 <b>Gestimmt!</b> Die Trompete passt. Nach ein paar Minuten Spielen wird sie wärmer und etwas höher – dann ruhig nochmal prüfen.');
+      say(`🎉 <b>Gestimmt!</b> Die ${esc(inst().short)} passt. Nach ein paar Minuten Spielen wird sie wärmer und etwas höher – dann ruhig nochmal prüfen.`);
       if (env.onTuned) env.onTuned(Math.round((m - Math.round(m)) * 100));
     }
   }
@@ -234,19 +240,19 @@ export function viewTuner(root, env) {
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
-      <h1 class="bar-title">🎚️ Trompete stimmen</h1>
+      <h1 class="bar-title">🎚️ ${esc(inst().short)} stimmen</h1>
     </header>
     <main class="ear tune-page">
       <div id="tu-box"></div>
       <section class="panel tu-tips">
         <h2>So geht's</h2>
         <ol>
-          <li><b>Erst einspielen:</b> Eine kalte Trompete klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
-          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit den Lippen nach oben oder unten drücken.</li>
+          <li><b>Erst einspielen:</b> Eine kalte ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
+          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit den Lippen nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
           <li><b>Nadel links (zu tief):</b> Stimmzug reinschieben. <b>Nadel rechts (zu hoch):</b> Stimmzug rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
           <li><b>Grün und still:</b> gestimmt! 🎉</li>
         </ol>
-        <p class="muted">Kammerton: a' = ${env.a4} Hz (ändern unter Einstellungen). Die Töne werden in Trompeten-Noten angezeigt.</p>
+        <p class="muted">Kammerton: a' = ${env.a4} Hz (ändern unter Einstellungen). Die Töne werden so angezeigt, wie sie in deinen Noten stehen (${esc(inst().name)}).</p>
       </section>
       ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt erst zu tief, dann richtig.</p>' : ''}
     </main>`;

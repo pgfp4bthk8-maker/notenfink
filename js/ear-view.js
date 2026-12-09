@@ -13,15 +13,18 @@ import { finchSvg } from './finch.js';
 import { getState, mutate, recordPlay, earState, setEarLevel, earUnlock } from './store.js';
 import { startMetro } from './metronome.js';
 import { findOnsets, LEVELS } from './judge.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, inst } from './settings.js';
+// Texte nennen das Instrument des Profils (Trompete und Posaune sind beide weiblich: „auf der …“)
+const forInst = (t) => t.replace(/Trompete/g, inst().short);
 import { noteName } from './pitch.js';
+import { gripPhrase } from './notehelp.js';
 import { INTERVALS, spellInterval, intervalKeyboard, countLine } from './intervals.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const starsHtml = (n) => `<span class="stars big" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
 const SHEET = { add_classes: true, responsive: 'resize', staffwidth: 420, paddingtop: 6, paddingbottom: 6, paddingleft: 10, paddingright: 10 };
 const INTRO = {
-  nach: 'Ich pfeife dir ein paar Töne vor. Hör gut zu – und spiel sie dann auf der Trompete nach!',
+  get nach() { return forInst('Ich pfeife dir ein paar Töne vor. Hör gut zu – und spiel sie dann auf der Trompete nach!'); },
   quiz: 'Ich pfeife dir etwas vor – und du rätst!',
   rhythmus: 'Ich pfeife dir einen Rhythmus vor. Danach bist du dran!',
 };
@@ -62,7 +65,7 @@ export function viewEar(root, typeId, env) {
         <button class="play" id="ear-go" type="button">▶ Los</button>
         <button class="demo" id="ear-again" type="button" hidden></button>
       </div>
-      <p class="ex-tip">💡 ${esc(type.tip)}</p>
+      <p class="ex-tip">💡 ${esc(forInst(type.tip))}</p>
       <p class="info hint">Kein Pfiff zu hören? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
       ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt die Antworten selbst.</p>' : ''}
       <div class="done" id="done" hidden>
@@ -182,7 +185,7 @@ export function viewEar(root, typeId, env) {
   // Ton und Mikrofon holen – muss direkt im Fingertipp passieren (Safari), deshalb beide gleichzeitig
   async function ensureAudio() {
     const [w, l] = await Promise.all([
-      whistle ? whistle.resume().then(() => whistle) : createWhistle({ a4: env.prefs.a4, transpose: env.transpose }),
+      whistle ? whistle.resume().then(() => whistle) : createWhistle({ a4: env.prefs.a4, transpose: env.transpose, shift: inst().whistle }),
       type.mic ? env.getListener() : null,
     ]);
     whistle = w;
@@ -232,7 +235,7 @@ export function viewEar(root, typeId, env) {
   // ---------- Nachspielen ----------
   function presentNach() {
     showSheet(task.firstAbc);
-    say(`Hör gut zu! Der erste Ton ist <b>${esc(noteName(task.first.m))}</b>${task.first.griff ? ` (Griff ${esc(task.first.griff)})` : ''}.`);
+    say(`Hör gut zu! Der erste Ton ist <b>${esc(noteName(task.first.m))}</b>${task.first.griff ? ` (${esc(gripPhrase(task.first.griff))})` : ''}.`);
     playNach();
   }
   function playNach() {

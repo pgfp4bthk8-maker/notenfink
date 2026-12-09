@@ -76,6 +76,7 @@ button.card { font: inherit; text-align: left; cursor: pointer; color: inherit; 
 .new-profile { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
 .new-profile input { font: inherit; font-size: 22px; padding: 12px 16px; border-radius: 16px; border: 3px solid var(--line); min-width: 0; flex: 1 1 220px; max-width: 340px; }
 .new-profile input:focus { outline: none; border-color: var(--orange); }
+.new-profile select { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); max-width: 100%; }
 .panel .new-profile { justify-content: flex-start; }
 
 /* Wochenauswertung, Sicherung */
@@ -627,3 +628,6 @@ body.tapping { padding-bottom: 160px; }
 .tu-tips ol { padding-left: 1.3em; line-height: 1.45; }
 .tu-tips li { margin-bottom: 6px; }
 .tune-tip a { white-space: nowrap; }
+/* Posaunenzug im Kärtchen (seit 0.38.0) */
+.nh-slide path { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linejoin: round; }
+.nh-slide-in { stroke: var(--muted); stroke-width: 5; }

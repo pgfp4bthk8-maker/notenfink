@@ -12,7 +12,7 @@ import { KEYS } from './exercises.js';
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordBlitz, recordNotes, songResult, unlockedStage, currentStage } from './store.js';
 import { noteName } from './pitch.js';
-import { spellNote, fingering, valvesSvg, accLines } from './notehelp.js';
+import { spellNote, fingering, gripSvg, gripHtml, gripPhrase, usesSlide, accLines } from './notehelp.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const starsHtml = (n) => `<span class="stars big" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -51,7 +51,7 @@ export function viewBlitz(root, env) {
         <button class="play" id="bz-go" type="button">▶ Los</button>
         <button class="demo" id="bz-skip" type="button" hidden>Weiter ohne Ton ›</button>
       </div>
-      <p class="ex-tip">💡 Erst auf die Vorzeichen am Anfang schauen, dann die Note. Griff drücken, spielen – sobald der Ton stimmt, kommt die nächste.
+      <p class="ex-tip">💡 Erst auf die Vorzeichen am Anfang schauen, dann die Note. ${usesSlide() ? 'Zug einstellen' : 'Griff drücken'}, spielen – sobald der Ton stimmt, kommt die nächste.
         Für den dritten Stern im Schnitt schneller als ${BLITZ_FAST_MS / 1000} Sekunden je Note.</p>
       ${prefer.length ? `<p class="info">🎯 Diese Runde übt öfter: <b>${prefer.map((m) => esc(noteName(m))).join(', ')}</b></p>` : ''}
       ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt die Töne selbst.</p>' : ''}
@@ -110,7 +110,7 @@ export function viewBlitz(root, env) {
     const grip = fingering(n.midi);
     helpEl.innerHTML = `<div class="nh-name">${esc(name)}</div>
       ${what ? `<div class="nh-acc"><b>${esc(what)}</b>${why ? `<br>${esc(why)}` : ''}</div>` : ''}
-      ${grip ? `${valvesSvg(grip)}<div class="nh-grip">${grip === '0' ? '<b>Offen</b> – kein Ventil drücken' : `Griff: <b>${esc(grip.split('-').join(' + '))}</b>`}</div>` : ''}`;
+      ${grip ? `${gripSvg(grip)}<div class="nh-grip">${gripHtml(grip)}</div>` : ''}`;
     helpEl.hidden = false;
   }
 
@@ -260,7 +260,7 @@ export function viewBlitz(root, env) {
     $('#done-detail').innerHTML = `<b>${hits} von ${total}</b> sofort richtig · ${sec(avgMs)} je Note${avgMs <= BLITZ_FAST_MS ? ' ⚡' : ''}`;
     $('#done-weak').innerHTML = weakList.length ? `Noch einmal anschauen: ${weakList.map((m) => {
       const g = fingering(m);
-      return `<b>${esc(noteName(m))}</b>${g ? ` (${g === '0' ? 'offen' : esc(g.split('-').join('+'))})` : ''}`;
+      return `<b>${esc(noteName(m))}</b>${g ? ` (${esc(gripPhrase(g))})` : ''}`;
     }).join(' · ')}` : '';
     $('#done-buttons').innerHTML = `<button class="play" id="d-again" type="button">↺ Nochmal</button>
       ${weakList.length ? '<button class="btn" id="d-weak" type="button">🎯 Diese Töne üben</button>' : ''}

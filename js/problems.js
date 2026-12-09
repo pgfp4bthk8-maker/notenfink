@@ -3,10 +3,10 @@
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
 import { abcMidi } from './exercises.js';
-import { fingering } from './notehelp.js';
+import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { noteName } from './pitch.js';
 
-// Was bei einem Grund hilft (kindgerecht, kurz)
+// Was bei einem Grund hilft (kindgerecht, kurz). Posaune (seit 0.38.0): Zug statt Griff, siehe problemTip().
 export const PROBLEM_TIPS = {
   'zu-hoch': 'Oft zu hoch: Lippen etwas lockerer lassen und den Griff prüfen.',
   'zu-tief': 'Oft zu tief: schneller blasen, Mundwinkel fest – und den Griff prüfen.',
@@ -17,6 +17,15 @@ export const PROBLEM_TIPS = {
   falsch: 'Im Noten-Blitz verwechselt: Notenname und Griff noch einmal anschauen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname und Griff noch einmal anschauen.',
 };
+
+const TIPS_ZUG = {
+  'zu-hoch': 'Oft zu hoch: Lippen etwas lockerer lassen und prüfen, ob der Zug weit genug draußen ist.',
+  'zu-tief': 'Oft zu tief: schneller blasen, Mundwinkel fest – und prüfen, ob der Zug zu weit draußen ist.',
+  'zu-spaet': 'Oft zu spät: Zug schon vorher hinbewegen und rechtzeitig einatmen.',
+  falsch: 'Im Noten-Blitz verwechselt: Notenname und Zug noch einmal anschauen.',
+  hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname und Zug noch einmal anschauen.',
+};
+export const problemTip = (reason) => (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {
@@ -54,7 +63,7 @@ export function problemSong(id) {
   const bars = [];
   midis.forEach((m) => {
     const g = fingering(m);
-    bars.push(`"^${g || ''}"${barAbc([m], 4)}`);
+    bars.push(`"^${gripShort(g)}"${barAbc([m], 4)}`);
     bars.push(barAbc([neighbor(m, -1), m, neighbor(m, 1), m], ''));
   });
   const lines = [];

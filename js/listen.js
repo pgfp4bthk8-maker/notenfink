@@ -7,7 +7,7 @@ import { playClick } from './click.js';
 
 const FFT = 2048;   // bei 48 kHz ≈ 43 ms Signal pro Messung
 
-// opts: { sim: false | true, a4: 440, transpose: -2 }
+// opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' (nur Simulation) }
 // Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
 export async function createListener(opts = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -36,6 +36,7 @@ export async function createListener(opts = {}) {
   let raf = 0;
   let a4 = opts.a4 || 440;
   const transpose = opts.transpose || 0;
+  const minHz = opts.minHz || 100;
   let gate = 0.008;
   let recDest = null;     // nur Simulation: Ziel, aus dem die Aufnahme liest       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
 
@@ -44,7 +45,7 @@ export async function createListener(opts = {}) {
     const level = rms(buf);
     let hz = null, midi = null;
     if (level >= gate) {
-      const r = yin(buf, ctx.sampleRate);
+      const r = yin(buf, ctx.sampleRate, { minHz });
       // Klarheit ab 0,7 (bis 0.5.0: 0,8): Bei Hall mischt sich der Nachklang des vorigen Tons dazu,
       // der neue Ton ist dann etwas weniger „klar“, aber noch sicher erkennbar
       if (r && r.clarity > 0.7) { hz = r.hz; midi = midiFromHz(hz, a4) - transpose; }
@@ -107,11 +108,12 @@ export async function createListener(opts = {}) {
 }
 
 // ---------- Simulation (nur zum Testen) ----------
-// Erzeugt einen trompetenähnlichen Ton direkt im Analyser. play(list): [{ at: performance.now()-Zeit, dur, midi (notiert) | null }]
+// Erzeugt einen trompetenähnlichen Ton (Posaune: tiefer, dunkler) direkt im Analyser. play(list): [{ at: performance.now()-Zeit, dur, midi (notiert) | null }]
 function createSim(ctx, analyser, opts) {
   const a4 = opts.a4 || 440;
   const transpose = opts.transpose || 0;
-  const amps = [0.5, 0.9, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08];
+  // Obertöne: Trompete mit schwachem Grundton, Posaune mit kräftigerem Grundton und weniger hohen Obertönen
+  const amps = opts.timbre === 'posaune' ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04] : [0.5, 0.9, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08];
   const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);
   amps.forEach((a, k) => { imag[k + 1] = a; });
   const osc = ctx.createOscillator();

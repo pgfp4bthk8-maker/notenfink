@@ -11,6 +11,7 @@
 // ob daraus z. B. b oder fis wird (Vorzeichen in K:). Längen in Sechzehnteln (L:1/16): 4 = Viertel, 16 = Ganze.
 
 import { noteName } from './pitch.js';
+import { inst } from './settings.js';
 
 const LETTERS = 'CDEFGAB';
 const STEP = [0, 2, 4, 5, 7, 9, 11];
@@ -51,6 +52,16 @@ export const GRIFF = {
   64: '1-2', 65: '1', 66: '2', 67: '0', 68: '2-3', 69: '1-2', 70: '1', 71: '2', 72: '0', 73: '1-2', 74: '1',
   75: '2', 76: '0',
 };
+// Posaune in B (seit 0.38.0): gleiche Naturtonreihe wie die B-Trompete, deshalb ergibt sich die Zugposition
+// direkt aus dem Trompetengriff (notiert gleich): Ventile 0 / 2 / 1 / 1-2 / 2-3 / 1-3 / 1-2-3 = Zug 1 … 7.
+// Nur die übliche Position, keine Wechselpositionen (Nutzer-Entscheidung 09.12.2026).
+export const ZUG = { '0': 1, '2': 2, '1': 3, '1-2': 4, '2-3': 5, '1-3': 6, '1-2-3': 7 };
+export const usesSlide = () => inst().grip === 'zug';
+/** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“ */
+export const gripShort = (grip) => (!grip ? '' : usesSlide() ? String(ZUG[grip] || '') : grip);
+/** Text je nach Instrument: Trompete / Posaune (Zugpositionen) */
+export const byGrip = (trumpet, slide) => (usesSlide() && slide != null ? slide : trumpet);
+
 // Naturtöne je Griff (für Lippenbindungen: gleicher Griff, nur Lippen und Luft ändern sich)
 const HARMONICS = {
   '0': [60, 67, 72, 76], '2': [59, 66, 71, 75], '1': [58, 65, 70, 74], '1-2': [57, 64, 69, 73],
@@ -154,6 +165,30 @@ export const STAGES = [
     example: { m: '4/4', k: 'C', abc: 'c4 d4 e4 d4 | c16 |]' } },
 ];
 export const MAX_STAGE = STAGES.length;
+
+// Posaune (seit 0.38.0): Zeilen der Erklärung, die statt des Griffs die Zugposition nennen.
+// Schlüssel: Stufen-Index (0 = Stufe 1) → Zeilennummer in explain → Text.
+const STAGE_ZUG = {
+  0: { 2: "Die Töne: c' d' e' f' g'. Zug: c' 1 · d' 6 · e' 4 · f' 3 · g' 1." },
+  2: { 1: 'Zug: h 2 · a 4 · g 6 – je tiefer, desto weiter raus.' },
+  5: { 0: "Über dem g' kommen a' (Zug 4) und h' (Zug 2, auf der mittleren Linie)." },
+  6: { 1: "Das b' spielt man im Zug 3, das tiefe b auch im Zug 3. Diese Tonart heißt F-Dur." },
+  8: { 1: "Das fis' spielt man im Zug 2. Diese Tonart heißt G-Dur." },
+  9: { 1: "Zug 1 – wie c' und g'. Nur Luft und Lippen entscheiden, welcher Ton kommt." },
+  11: { 0: "Das d'' sitzt auf der vierten Linie. Zug 3." },
+  13: { 1: "Das es' spielt man im Zug 5. Diese Tonart heißt B-Dur." },
+  14: { 1: "Zug: cis' 7 (ganz draußen) · cis'' 4. Diese Tonart heißt D-Dur." },
+  15: { 0: "Das e'' liegt im vierten Zwischenraum, ganz oben im Notensystem. Zug 1." },
+};
+/** Erklärung einer Stufe für das Instrument des Profils */
+export function stageExplain(st) {
+  const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
+  return st.explain.map((t, i) => byGrip(t, zug[i]));
+}
+const TYPE_TIP_ZUG = {
+  rhythmus: "Alles auf dem g' (Zug 1). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.",
+  ton: 'Über den Noten steht der Zug. Lange Töne ruhig und gerade halten. Bei den Bindungen (Bogen) nicht neu stoßen und den Zug nicht bewegen – nur Lippen und Luft wechseln den Ton.',
+};
 
 // Übungsarten. qpm = Zieltempo in Vierteln pro Minute
 export const TYPES = [
@@ -303,7 +338,7 @@ function writeAbc(events, meter, key) {
       if (ev.rest) txt = 'z' + (len === 1 ? '' : len);
       else {
         if (first && ev.slurStart) txt += '(';
-        if (first && ev.ann) txt += `"^${ev.ann}"`;
+        if (first && ev.ann) txt += `"^${gripShort(ev.ann)}"`;
         txt += (ev.abc || abcName(ev.i)) + (len === 1 ? '' : len);
         if (more) txt += '-';
         if (!more && ev.slurEnd) txt += ')';
@@ -485,7 +520,7 @@ export function makeExercise(id, seed) {
       ? 'Übung von Notenfink – mit „🎲 Neue Noten“ jedes Mal anders'
       : 'Übung von Notenfink',
     check: false, abc,
-    exercise: { stage: p.stage, type: p.type.id, tip: p.type.tip },
+    exercise: { stage: p.stage, type: p.type.id, tip: byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id]) },
   };
 }
 

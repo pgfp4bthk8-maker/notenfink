@@ -1,21 +1,41 @@
 // Note antippen → Name und Griff (seit 0.19.0, Wunsch des Nutzers 05.12.2026: Kennt das Kind einen Ton nicht,
-// tippt es ihn im Notenblatt an. Ein Kärtchen zeigt Notennamen, Vorzeichen und die Ventile; der Ton klingt
-// kurz mit dem Trompetenklang vom Vorspielen).
+// tippt es ihn im Notenblatt an. Ein Kärtchen zeigt Notennamen, Vorzeichen und die Ventile (Posaune: Zugposition);
+// der Ton klingt kurz mit dem Klang vom Vorspielen).
 // Nur wenn gerade nichts läuft – während des Spielens und Vorspielens bleibt die App still (CLAUDE.md, Regel 2).
 // Die Note unter dem Finger findet player.noteAt().
 
-import { GRIFF } from './exercises.js';
+import { GRIFF, ZUG, usesSlide, gripShort } from './exercises.js';
+import { inst } from './settings.js';
 
 const DE = ['c', 'd', 'e', 'f', 'g', 'a', 'h'];
 const NATURAL = [0, 2, 4, 5, 7, 9, 11];   // Halbtöne über C
 const FILE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-const SOUND_RANGE = [52, 79];             // klingend, so weit reichen die MP3 in sounds/trumpet-mp3/
 const TONE_GAIN = 2;                      // etwa so laut wie beim Vorspielen (abcjs: × 3 bei Lautstärke ≈ 0,7)
 const TONE_SECONDS = 1.4;
 
 // Griffe oberhalb der Tabelle in exercises.js (dort nur, was die Übungen brauchen), bis c''' wie die Klaviatur im Editor
 const HIGH = { 77: '1', 78: '2', 79: '0', 80: '2-3', 81: '1-2', 82: '1', 83: '2', 84: '0' };
 export const fingering = (midi) => GRIFF[midi] || HIGH[midi] || null;
+
+// Posaune (seit 0.38.0): Zugposition aus dem Trompetengriff (Tabelle ZUG in exercises.js).
+// Alle Stellen, die einen Griff zeigen, nehmen die Hilfen unten – die richten sich nach dem Instrument (inst()).
+export { usesSlide, gripShort };
+export const slidePos = (grip) => ZUG[grip] || 0;
+/** Für Sätze: Trompete „Griff 1 + 3“ / „offen“, Posaune „Zug 6“ */
+export const gripPhrase = (grip) => (!grip ? '' : usesSlide() ? `Zug ${slidePos(grip)}`
+  : grip === '0' ? 'offen' : `Griff ${grip.split('-').join(' + ')}`);
+/** Zeile im Kärtchen (HTML) */
+export function gripHtml(grip) {
+  if (usesSlide()) {
+    const z = slidePos(grip);
+    return `Zug <b>${z}</b>${z === 1 ? ' – ganz drin' : z === 7 ? ' – ganz draußen' : ''}`;
+  }
+  return grip === '0' ? '<b>Offen</b> – kein Ventil drücken' : `Griff: <b>${esc(grip.split('-').join(' + '))}</b>`;
+}
+/** Zeichnung: Ventile oder Zug */
+export const gripSvg = (grip) => (usesSlide() ? slideSvg(slidePos(grip)) : valvesSvg(grip));
+/** „Griff“/„Griffe“ oder „Zug“/„Zugpositionen“ */
+export const gripWord = (plural) => (usesSlide() ? (plural ? 'Zugpositionen' : 'Zug') : (plural ? 'Griffe' : 'Griff'));
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -72,7 +92,23 @@ export function valvesSvg(grip) {
   </svg>`;
 }
 
-// Kurzer Trompetenton aus den MP3 von sounds/trumpet-mp3/ (dieselben Klänge wie beim Vorspielen)
+// Posaunenzug von der Seite: links das Mundstück, der Zug (U-Bogen) steht bei Position z (1 = ganz drin).
+// Sieben Markierungen, die richtige blau. Feste Farben wie die Ventile.
+export function slideSvg(z) {
+  const x = (k) => 44 + (k - 1) * 28;   // Position 1 … 7
+  const end = x(z || 1) + 10;
+  const ticks = [1, 2, 3, 4, 5, 6, 7].map((k) => `<g class="nh-valve${k === z ? ' on' : ''}">
+      <circle cx="${x(k)}" cy="72" r="${k === z ? 13 : 10}"/><text x="${x(k)}" y="${k === z ? 80 : 79}" text-anchor="middle" style="font-size:${k === z ? 19 : 15}px">${k}</text></g>`).join('');
+  return `<svg class="nh-valves" viewBox="0 0 230 98" role="img" aria-label="Zug ${z}${z === 1 ? ', ganz drin' : ''}">
+    <text class="nh-mouth" x="2" y="28">◀</text>
+    <g class="nh-slide"><path d="M18 16 H${end} a12 12 0 0 1 0 24 H18"/></g>
+    <line class="nh-slide-in" x1="18" y1="16" x2="44" y2="16"/><line class="nh-slide-in" x1="18" y1="40" x2="44" y2="40"/>
+    ${ticks}
+    <text class="nh-cap" x="2" y="96">Mundstück</text>
+  </svg>`;
+}
+
+// Kurzer Ton aus den MP3 des Instruments (sounds/trumpet-mp3/ bzw. trombone-mp3/, dieselben Klänge wie beim Vorspielen)
 export function createTone() {
   let ctx = null, src = null;
   const buffers = new Map();
@@ -83,17 +119,19 @@ export function createTone() {
     // Muss im Fingertipp aufgerufen werden (Safari erlaubt Ton nur dann); sounding = klingende MIDI-Tonhöhe
     async play(sounding) {
       stop();
-      if (sounding < SOUND_RANGE[0] || sounding > SOUND_RANGE[1]) return false;
+      const ins = inst();
+      if (sounding < ins.soundRange[0] || sounding > ins.soundRange[1]) return false;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       if (!ctx) ctx = new AC();
       if (ctx.state === 'suspended') ctx.resume();
-      let buf = buffers.get(sounding);
+      const key = `${ins.sounds}/${sounding}`;
+      let buf = buffers.get(key);
       if (!buf) {
-        const url = `./sounds/trumpet-mp3/${FILE_NAMES[sounding % 12]}${Math.floor(sounding / 12) - 1}.mp3`;
+        const url = `./sounds/${ins.sounds}/${FILE_NAMES[sounding % 12]}${Math.floor(sounding / 12) - 1}.mp3`;
         const data = await (await fetch(url)).arrayBuffer();
         buf = await new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail));
-        buffers.set(sounding, buf);
+        buffers.set(key, buf);
       }
       if (!ctx) return false;   // inzwischen geschlossen
       stop();
@@ -120,7 +158,7 @@ export function createTone() {
 
 /**
  * Antippen im Notenblatt einschalten. sheetEl: Behälter der Noten (#notes), player: aus createPlayer,
- * opts.transpose: Instrument (Trompete in B: -2) für den Klang, opts.canTap(): false, solange etwas läuft.
+ * opts.transpose: Instrument (Trompete in B: -2, Posaune in B: -14) für den Klang, opts.canTap(): false, solange etwas läuft.
  * → { hide(), close() } – hide() beim Start einer Übung, close() beim Verlassen der Ansicht.
  */
 export function attachNoteHelp(sheetEl, player, opts = {}) {
@@ -149,9 +187,9 @@ export function attachNoteHelp(sheetEl, player, opts = {}) {
       <button class="nh-close" type="button" aria-label="Schließen">×</button>
       <div class="nh-name">${esc(name)}</div>
       ${what ? `<div class="nh-acc"><b>${esc(what)}</b>${why ? `<br>${esc(why)}` : ''}</div>` : ''}
-      ${grip ? `${valvesSvg(grip)}
-        <div class="nh-grip">${grip === '0' ? '<b>Offen</b> – kein Ventil drücken' : `Griff: <b>${esc(grip.split('-').join(' + '))}</b>`}</div>`
-        : '<div class="nh-grip">Diesen Ton gibt es auf der Trompete hier nicht.</div>'}
+      ${grip ? `${gripSvg(grip)}
+        <div class="nh-grip">${gripHtml(grip)}</div>`
+        : `<div class="nh-grip">Für diesen Ton zeigt die App keinen ${esc(gripWord())}.</div>`}
       <button class="chip nh-again" type="button">🔊 Nochmal hören</button>`;
     card.hidden = false;
     card.querySelector('.nh-close').addEventListener('click', hide);

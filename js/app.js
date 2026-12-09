@@ -13,7 +13,7 @@ import { finchSvg, setFinchWear } from './finch.js';
 import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
-import { loadSettings, saveSettings, INSTRUMENTS } from './settings.js';
+import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel } from './settings.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
@@ -28,15 +28,18 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
 } from './store.js';
-import { problemSong, problemTitle, problemId, PROBLEM_TIPS } from './problems.js';
-import { fingering } from './notehelp.js';
+import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
+import { fingering, gripPhrase, gripWord, usesSlide } from './notehelp.js';
+// Knopf „Griffe“ unter den Noten: bei der Posaune „Zug“ (seit 0.38.0)
+const markWord = () => (usesSlide() ? 'Zug' : 'Griffe');
+const markLabel = (mode) => (!mode ? markWord() : mode === 'griff' ? markWord() : mode === 'beide' ? `Namen + ${markWord()}` : MARK_LABEL[mode] || markWord());
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { viewTuner, tuneOffset, tuneTip } from './tuner.js';
@@ -44,16 +47,17 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.37.1';
+export const APP_VERSION = '0.38.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const instrument = INSTRUMENTS.trompete;
+let instrument = inst();   // Instrument des aktuellen Profils, gesetzt in applyLook() (seit 0.38.0: Trompete oder Posaune)
 
-// Akkorde stehen in der Tonart der Trompetennoten (notiert). Damit das Klavier passt,
+// Akkorde stehen in der Tonart der Noten (notiert, wie die Trompetennoten). Damit das Klavier passt,
 // stellt der Klavierspieler am Instrument „Transpose“ ein – das sagt dieser Hinweis.
+// Posaune in B (−14): Für Akkorde reicht dieselbe Verschiebung ohne Oktave, also −2 wie bei der Trompete.
 function pianoTransposeText() {
-  const t = instrument.transpose;
+  const t = instrument.transpose % 12;
   if (!t) return 'Das Klavier spielt ohne Transponieren mit.';
   const how = { '-2': 'einen Ganzton tiefer', '2': 'einen Ganzton höher', '-1': 'einen Halbton tiefer', '1': 'einen Halbton höher' }[t]
     || `${Math.abs(t)} Halbtöne ${t < 0 ? 'tiefer' : 'höher'}`;
@@ -79,6 +83,7 @@ function applyLook() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
   setFinchWear(finchState(p).wear);   // was der Fink trägt (Fink-Album, seit 0.28.0)
+  instrument = setInstrument(p && p.instrument);
 }
 
 // Strenge und Kammerton gehören zum Profil; ohne Profil gelten die Geräte-Werte
@@ -178,7 +183,8 @@ const simMode = () => { const q = (location.hash.split('?')[1] || ''); const m =
 
 async function getListener() {
   if (listener) return listener;
-  listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', a4: prefs().a4, transpose: instrument.transpose });
+  listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', a4: prefs().a4, transpose: instrument.transpose,
+    minHz: instrument.minHz, timbre: instrument.id });
   return listener;
 }
 function closeListener() { if (listener) { listener.close(); listener = null; } }
@@ -269,7 +275,7 @@ function viewHome(earn = true) {
     ${p ? goalHome(p, d) : ''}
     <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
-    <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instrument.name)}</footer>`;
+    <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))}</footer>`;
   if (p && earn && !storageProblem()) earnOnHome(p);
 }
 
@@ -290,7 +296,7 @@ function exercisesHome(p, d) {
         <span class="card-meta">Atmen, Mundstück, stimmen, lange Töne – etwa 5 Minuten.</span>
       </a><a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
-        <span class="card-meta">Klingt die Trompete richtig? Die Nadel zeigt es.</span>
+        <span class="card-meta">Klingt die ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
       </a><a class="card ex blitz-card" href="#/blitz">
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
@@ -398,11 +404,11 @@ async function viewStage(n) {
         <p class="muted small">Für Eltern: Den Startwert stellt man unter „👤 Wechseln“ → Profil ändern ein.</p></section>` : `
       <section class="panel explain">
         <div class="explain-head">${finchSvg(64, 'happy')}<h2>Neu in dieser Stufe</h2></div>
-        ${st.explain.map((t) => `<p>${esc(t)}</p>`).join('')}
+        ${stageExplain(st).map((t) => `<p>${esc(t)}</p>`).join('')}
         <div class="metro" id="metro" hidden></div>
         <div class="sheet example"><div id="notes"></div></div>
         <p><button class="demo" id="demo" type="button">🔊 Anhören</button></p>
-        <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den Griff.</p>
+        <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den ${esc(gripWord())}.</p>
       </section>
       ${progress}
       <div class="cards">${cards}</div>`}
@@ -438,6 +444,13 @@ async function viewStage(n) {
   });
 }
 
+// Instrument wählen (seit 0.38.0): Trompete oder Posaune in B, je Profil
+const instSelect = (id, sel) => `<select id="${id}" aria-label="Instrument">${INSTRUMENT_IDS.map((k) =>
+  `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(instLabel(INSTRUMENTS[k]))}</option>`).join('')}</select>`;
+const pickedInst = (el) => (el && INSTRUMENTS[el.value] ? el.value : 'trompete');
+// Neue Posaunen-Profile beginnen auf „locker“, solange die Posaune noch im Test ist
+const newProfileLevel = (instId, level) => (INSTRUMENTS[instId].test ? 'locker' : level);
+
 // ---------- Begrüßung: erstes Profil anlegen ----------
 function viewWelcome() {
   app.innerHTML = `
@@ -448,6 +461,7 @@ function viewWelcome() {
       ${storageBanner()}
       <form id="new" class="new-profile">
         <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="Dein Name" aria-label="Name" required>
+        ${instSelect('inst', 'trompete')}
         <button class="play" type="submit">Los geht's</button>
       </form>
       <p class="muted small">Der Name bleibt nur auf diesem Gerät. Weitere Kinder lassen sich später unter „Wechseln“ dazunehmen.</p>
@@ -457,10 +471,10 @@ function viewWelcome() {
     e.preventDefault();
     const name = app.querySelector('#name').value.trim();
     if (!name) return;
-    const s = loadSettings();
+    const s = loadSettings(), instId = pickedInst(app.querySelector('#inst'));
     try {
       let created = null;
-      await mutate((d) => { created = addProfile(d, { name, level: s.level, a4: s.a4 }); });
+      await mutate((d) => { created = addProfile(d, { name, level: newProfileLevel(instId, s.level), a4: s.a4, instrument: instId }); });
       saveSettings({ profileId: created.id });
       location.hash = '#/';
       route();
@@ -487,7 +501,7 @@ function viewProfiles() {
     const st = streak(d, p.id);
     return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
       <span class="card-title">${esc(p.name)}</span>
-      <span class="card-meta">⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
+      <span class="card-meta">${p.instrument === 'posaune' ? 'Posaune · ' : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
     </button>`;
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
@@ -514,6 +528,7 @@ function viewProfiles() {
         <h2>Neues Profil</h2>
         <form id="new" class="new-profile">
           <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="Name" aria-label="Name" required>
+          ${instSelect('inst', 'trompete')}
           <button class="btn" type="submit">Anlegen</button>
         </form>
       </section>
@@ -544,6 +559,14 @@ function viewProfiles() {
           <input id="rename-name" type="text" maxlength="40" value="${esc(cur.name)}" aria-label="Neuer Name" required>
           <button class="btn" type="submit">Umbenennen</button>
         </form>
+        <h3>Instrument</h3>
+        <p class="muted">Die Noten stehen bei beiden im Violinschlüssel in B. Die Posaune klingt eine None tiefer
+          (eine Oktave und einen Ganzton) – die App hört entsprechend tiefer zu und zeigt Zugpositionen statt Ventilen.
+          Sterne und Verlauf bleiben beim Wechseln erhalten.${INSTRUMENTS.posaune.test ? ' Die Posaune ist noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.' : ''}</p>
+        <form id="inst-form" class="new-profile">
+          ${instSelect('inst-sel', INSTRUMENTS[cur.instrument] ? cur.instrument : 'trompete')}
+          <button class="btn" type="submit">Übernehmen</button>
+        </form>
         <h3>Lernstufe für die Übungen</h3>
         <p class="muted">Startwert: die Stufe, an der ${esc(cur.name)} gerade steht. Alles darunter gilt als geschafft.
           Höhere Stufen schaltet die App danach selbst frei. Jetzt freigeschaltet: bis Stufe ${unlockedStage(cur)}.</p>
@@ -568,9 +591,9 @@ function viewProfiles() {
     e.preventDefault();
     const name = app.querySelector('#name').value.trim();
     if (!name) return;
-    const s = loadSettings();
+    const s = loadSettings(), instId = pickedInst(app.querySelector('#inst'));
     let created = null;
-    try { await mutate((dd) => { created = addProfile(dd, { name, level: s.level, a4: s.a4 }); }); } catch (err) { route(); return; }
+    try { await mutate((dd) => { created = addProfile(dd, { name, level: newProfileLevel(instId, s.level), a4: s.a4, instrument: instId }); }); } catch (err) { route(); return; }
     saveSettings({ profileId: created.id });
     location.hash = '#/';
   });
@@ -587,6 +610,12 @@ function viewProfiles() {
     const minutes = Number(app.querySelector('#goal-min').value), days = Number(app.querySelector('#goal-days').value);
     if (!GOAL_MINUTES.includes(minutes) || !GOAL_DAYS.includes(days)) return;
     try { await updateProfile({ goal: { minutes, days } }); } catch (err) { /* Banner zeigt den Grund */ }
+    route();
+  });
+  app.querySelector('#inst-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = pickedInst(app.querySelector('#inst-sel'));
+    try { await updateProfile({ instrument: v }); } catch (err) { /* Banner zeigt den Grund */ }
     route();
   });
   app.querySelectorAll('.look-pick').forEach((b) => b.addEventListener('click', async () => {
@@ -672,7 +701,7 @@ function viewSong(id) {
       <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
       ${loop ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
       <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen">👆 Tippen</button>
-      ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="Griffe oder Notennamen unter den Noten">🎺 ${esc(MARK_LABEL[settings.noteMarks] === 'aus' ? 'Griffe' : MARK_LABEL[settings.noteMarks] || 'Griffe')}</button>`}
+      ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="${esc(markWord())} oder Notennamen unter den Noten">${usesSlide() ? '🔢' : '🎺'} ${esc(markLabel(settings.noteMarks))}</button>`}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
         <div class="tempo-row">
@@ -691,8 +720,8 @@ function viewSong(id) {
     <main class="sheet"><div id="notes"></div></main>
     <section class="panel recs" id="recs" hidden></section>
     <button class="tap-pad" id="tap-pad" type="button" ${tapOf.get(id) ? '' : 'hidden'}>👆 Hier tippen – und so lange halten, wie die Note dauert</button>
-    ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Trompetennoten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
-    <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den Griff.</p>
+    ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Noten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
+    <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den ${esc(gripWord())}.</p>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
       · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -806,7 +835,7 @@ function viewSong(id) {
     }
     if (tapRun) {
       // Tippen: record(null) liefert 0 Sterne – das sind keine echten 0 Sterne, nur keine Wertung
-      stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit der Trompete.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
+      stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit der ${esc(instrument.short)}.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
     } else if (earned) {
       // Seit 0.31.0: Prozent, Tempo und was zum nächsten Stern fehlt (js/stars.js)
       stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${starHintHtml(result.ok, result.total, Number(tempo.value), earned)}`;
@@ -1087,9 +1116,9 @@ function viewProblems() {
     const g = fingering(x.midi);
     return `<li class="prob-row">
         <span class="prob-name">${esc(noteName(x.midi))}</span>
-        <span class="prob-grip">${g ? (g === '0' ? 'offen' : `Griff ${esc(g.split('-').join(' + '))}`) : ''}</span>
+        <span class="prob-grip">${g ? esc(gripPhrase(g)) : ''}</span>
         <span class="prob-share">${Math.round(x.share * 100)} % daneben</span>
-        ${x.reason && PROBLEM_TIPS[x.reason] ? `<span class="prob-tip">${esc(PROBLEM_TIPS[x.reason])}</span>` : ''}
+        ${x.reason && problemTip(x.reason) ? `<span class="prob-tip">${esc(problemTip(x.reason))}</span>` : ''}
       </li>`;
   }).join('');
   const midis = probs.map((x) => x.midi);
@@ -1181,7 +1210,7 @@ function viewSettings() {
       <section class="panel">
         <h2>Klavier-Akkorde</h2>
         <p class="muted">Akkordsymbole über den Noten für die Begleitung am Klavier. Sie stehen in <b>derselben Tonart wie die
-          Trompetennoten</b> und passen so zu dem, was man liest. ${esc(pianoTransposeText())}
+          Noten</b> und passen so zu dem, was man liest. ${esc(pianoTransposeText())}
           Schnell umschalten geht auch beim Lied mit „🎹 Akkorde“.
           Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann „Zuhören“ ausschalten.</p>
         ${seg('chords', s.chords, [[true, 'An'], [false, 'Aus']])}
@@ -1218,7 +1247,7 @@ function viewSettings() {
         </div>
         <p class="note-msg" id="tuner-msg" hidden></p>
         <button class="btn" id="tuner-btn" type="button">Mikrofon testen</button>
-        <p><a href="#/stimmen${simMode() ? '?sim' : ''}">🎚️ Trompete stimmen – mit Anleitung ›</a></p>
+        <p><a href="#/stimmen${simMode() ? '?sim' : ''}">🎚️ ${esc(instrument.short)} stimmen – mit Anleitung ›</a></p>
       </section>
       <p class="foot">Strenge und Kammerton gehören zum Profil, alles andere gilt für dieses Gerät.${simMode() ? ' <b>Simulation an.</b>' : ''}</p>
     </main>`;

@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.38.0 – 09.12.2026
+- **Neu: Posaune in B** 🎶 (noch im Test). Beim Anlegen eines Profils oder unter „Wer übt?“ → „Profil ändern“ lässt sich jetzt das Instrument wählen: Trompete oder Posaune. Die Posaune liest dieselben Noten wie die Trompete (Violinschlüssel in B), klingt aber eine None tiefer, also eine Oktave und einen Ganzton. Alle Lieder, Übungen und der Lernpfad gelten deshalb für beide.
+- **Für die Posaune passt sich die App an:**
+  - Die Tonerkennung hört jetzt auch die tiefen Posaunentöne (bis klingend D).
+  - Statt Ventilen zeigt sie die **Zugposition** 1 bis 7: beim Antippen einer Note mit einer kleinen Zeichnung des Zugs, unter den Noten als Zahl (Knopf „Zug“), im Noten-Blitz, bei den Lippenbindungen und in den Erklärungen des Lernpfads. Gezeigt wird immer die übliche Position, ohne Wechselpositionen.
+  - Vorspielen und „Nochmal hören“ klingen wie eine Posaune.
+  - Beim Stimmen erklärt der Fink den Stimmzug am Schallstück. Den Zug lässt man dabei ganz drin.
+  - Der Fink pfeift beim Gehör so hoch wie bei der Trompete, also wie ein Vogel.
+- Neue Posaunen-Profile beginnen auf der Strenge „locker“. Rückmeldungen mit einer echten Posaune am iPad helfen, die Tonerkennung einzustellen (gern mit „Messdaten speichern“ nach einem Lied).
+- Bei der Trompete ändert sich nichts. Alte Sicherungen lassen sich wie immer einspielen.
+
 ## 0.37.1 – 08.12.2026
 - **Fink-Album, Zylinder:** Die Anzeige zeigt jetzt die laufende Übe-Serie („2 von 7 Tagen“) und den bisherigen Rekord. Vorher stand dort die längste Serie, die es je gab – riss sie, blieb die Anzeige tagelang gleich, obwohl wieder geübt wurde. Verdient wird der Zylinder wie bisher mit 7 Tagen hintereinander.
 

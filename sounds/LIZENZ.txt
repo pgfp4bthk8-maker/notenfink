@@ -13,3 +13,20 @@ Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
 
 Umfang:    28 Töne, klingend E3 bis G5 (MIDI 52–79). Unverändert übernommen.
            Für die B-Trompete entspricht das notiert fis bis a''.
+
+
+Posaunenklang (sounds/trombone-mp3/*.mp3)
+=========================================
+
+Quelle:    Fluid R3 GM SoundFont, Instrument "Trombone" (General MIDI Nr. 58),
+           als einzelne MP3-Töne aus dem Projekt "midi-js-soundfonts" von Benjamin Gleitzman,
+           https://github.com/gleitz/midi-js-soundfonts
+           geladen am 09.12.2026 von der Kopie, die abcjs verwendet:
+           https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/trombone-mp3/
+
+Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
+           https://creativecommons.org/licenses/by/3.0/
+           Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
+
+Umfang:    28 Töne, klingend E2 bis G4 (MIDI 40–67). Unverändert übernommen.
+           Für die Posaune in B (Violinschlüssel) entspricht das notiert fis bis a''.

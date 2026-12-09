@@ -270,7 +270,8 @@ export function judgeRhythm(targets, onsets, tol) {
 // Sinuston mit leisem Oberton, kurzem Hochgleiten am Anfang (wie ein Pfiff) und sanftem Vibrato.
 // Tonhöhe: notierter Ton → klingend (Transposition des Instruments) → eine Oktave höher.
 // Muss nach einem Fingertipp erzeugt werden (Safari erlaubt Ton nur dann).
-export async function createWhistle({ a4 = 440, transpose = -2 } = {}) {
+// shift: Halbtöne über dem klingenden Ton des Instruments (Trompete 12, Posaune 24 – der Pfiff liegt immer gleich hoch)
+export async function createWhistle({ a4 = 440, transpose = -2, shift = 12 } = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) throw new Error('kein-audio');
   const ctx = new AC();
@@ -278,7 +279,7 @@ export async function createWhistle({ a4 = 440, transpose = -2 } = {}) {
   const comp = ctx.createDynamicsCompressor();
   comp.connect(ctx.destination);
   const live = new Set();
-  const hzOf = (m) => hzFromMidi(m + transpose + 12, a4);
+  const hzOf = (m) => hzFromMidi(m + transpose + shift, a4);
 
   function tone(hz, t, dur, vol) {
     const g = ctx.createGain();

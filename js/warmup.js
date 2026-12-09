@@ -9,7 +9,8 @@
 // Ganz still (Regel 2): Die App macht keinen Ton, alles ist nur zu sehen (Ausnahme: „anhören“ beim Stimmen, nur auf Fingertipp).
 
 import { stageConfig, midiOf } from './exercises.js';
-import { fingering } from './notehelp.js';
+import { fingering, gripPhrase, gripWord } from './notehelp.js';
+import { inst } from './settings.js';
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
@@ -140,7 +141,7 @@ export function viewWarmup(root, env) {
     const clock = $('#wu-clock');
     const frame = () => {
       const left = BUZZ_SECONDS - (performance.now() - t0) / 1000;
-      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say('Gut gebrummt! Jetzt das Mundstück in die Trompete.'); setGo('Weiter ›', () => goStep(2)); return; }
+      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(`Gut gebrummt! Jetzt das Mundstück in die ${inst().short}.`); setGo('Weiter ›', () => goStep(2)); return; }
       clock.textContent = String(Math.ceil(left));
       raf = requestAnimationFrame(frame);
     };
@@ -149,7 +150,7 @@ export function viewWarmup(root, env) {
 
   // ---------- 3. Stimmen ----------
   function tune() {
-    say('Trompete zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob der Stimmzug rein oder raus muss.');
+    say(`${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob der Stimmzug rein oder raus muss.`);
     stageEl.innerHTML = '<div class="warm-tune" id="wu-tune"></div>';
     setGo(null);
     tuner = mountTuner($('#wu-tune'), {
@@ -164,7 +165,7 @@ export function viewWarmup(root, env) {
     toneIdx = i;
     const m = notes[i];
     const g = fingering(m);
-    say(`Langer Ton ${i + 1} von ${notes.length}: <b>${esc(noteName(m))}</b>${g ? ` (Griff ${g === '0' ? 'offen' : esc(g.split('-').join(' + '))})` : ''}. Halte ihn ruhig und gerade – ${target} Sekunden!`);
+    say(`Langer Ton ${i + 1} von ${notes.length}: <b>${esc(noteName(m))}</b>${g ? ` (${esc(gripPhrase(g))})` : ''}. Halte ihn ruhig und gerade – ${target} Sekunden!`);
     stageEl.innerHTML = `<div class="tone">
       <svg class="tone-line" id="wu-line" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Tonhöhe">
         <rect class="tone-band" x="0" y="${80 - CENTS_OK * 1.4}" width="600" height="${CENTS_OK * 2.8}"/>
@@ -251,7 +252,7 @@ export function viewWarmup(root, env) {
   }
   function slurs() {
     saveTime();   // schon hier: Tippt das Kind gleich auf die Bindungen, zählt die Zeit trotzdem
-    say('Zum Schluss Lippenbindungen: gleicher Griff, nur Lippen und Luft wechseln den Ton.');
+    say(`Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`);
     stageEl.innerHTML = `<div class="cards"><a class="card ex" href="#/lied/ue-${env.stage}-ton">
       <span class="card-title">〰️ Lange Töne & Bindungen</span><span class="card-meta">Übung deiner Stufe ${env.stage}</span></a></div>`;
     setGo('✓ Fertig', () => goStep(5));
