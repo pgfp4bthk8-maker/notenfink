@@ -154,13 +154,27 @@ Messdaten (seit 0.6.0): `onResult`-Ergebnis enthält `diag` (`type: 'messdaten'`
 
 ## Veröffentlichen (Ablauf für den Nutzer)
 
+**Seit 13.12.2026 ist `main` geschützt** (GitHub-Ruleset „main schützen“, ohne Ausnahme): Ein direktes `git push` auf `main` wird abgewiesen. Jede Änderung läuft über einen eigenen Branch und einen Pull Request; der Tag kommt erst nach dem Übernehmen auf den Commit in `main` (beim Übernehmen mit `--rebase` ändert sich die Commit-Kennung). Ein Befehl pro Zeile, `0.x.y` durch die neue Versionsnummer ersetzen.
+
 ```
 cd ~/Projekte/notenfink
+git switch -c version-0.x.y
 git add .
-git commit -m "Kurze Beschreibung"
+git commit -m "Version 0.x.y: Kurze Beschreibung"
+git push -u origin version-0.x.y
+gh pr create --fill
+gh pr merge --rebase --delete-branch
+git switch main
+git pull
 git tag v0.x.y
-git push
-git push --tags
+git push origin v0.x.y
 ```
 
 Vor `git add .` prüfen, dass `CLAUDE.local.md` in `.gitignore` steht. GitHub Pages aktualisiert sich danach automatisch nach 1–2 Minuten.
+
+## Nachtschicht (seit 13.12.2026)
+
+Eine geplante Cloud-Sitzung arbeitet nachts reihum an dieser und vier weiteren Apps. Anweisung und Plan: `docs/nachtschicht.md` und `docs/plan-nachtschicht.md` im Repo `soultape-stage`. Sie legt Vorschläge als Issues an (Etiketten `nachtschicht` + `fehler`/`bedienung`/`idee`) und baut nur Issues mit dem Etikett `bauen` – auf einem eigenen Branch `nacht/…` mit Pull Request. Übernehmen und Tag setzen nur nach Freigabe des Nutzers. Abgelehnte Vorschläge werden als „not planned“ geschlossen und nicht wieder vorgeschlagen.
+
+**Bewusst zurückgestellt – nicht vorschlagen:**
+- (noch nichts)
