@@ -2,7 +2,7 @@
 // Die App merkt sich je Profil, welche Töne oft rot werden (store.js: recordNotes, problemNotes), und baut daraus
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
-import { abcMidi } from './exercises.js';
+import { abcMidi, isNatural, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { noteName } from './pitch.js';
 
@@ -18,6 +18,14 @@ export const PROBLEM_TIPS = {
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname und Griff noch einmal anschauen.',
 };
 
+// Jagdhorn (seit 0.43.0): keine Griffe – falscher Ton heißt fast immer: der Nachbar-Naturton kam
+const TIPS_NATUR = {
+  'zu-hoch': 'Oft zu hoch: Lippen etwas lockerer lassen, langsamer blasen. Vorher kurz hören, wie der Ton klingen soll.',
+  'zu-tief': 'Oft zu tief: schneller blasen, Mundwinkel fest. Vorher kurz hören, wie der Ton klingen soll.',
+  'zu-spaet': 'Oft zu spät: rechtzeitig einatmen und den Ton im Kopf schon hören, bevor du anstößt.',
+  falsch: 'Im Noten-Blitz verwechselt: Notenname noch einmal anschauen – welcher Naturton ist es?',
+  hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname noch einmal anschauen – welcher Naturton ist es?',
+};
 const TIPS_ZUG = {
   'zu-hoch': 'Oft zu hoch: Lippen etwas lockerer lassen und prüfen, ob der Zug weit genug draußen ist.',
   'zu-tief': 'Oft zu tief: schneller blasen, Mundwinkel fest – und prüfen, ob der Zug zu weit draußen ist.',
@@ -25,7 +33,7 @@ const TIPS_ZUG = {
   falsch: 'Im Noten-Blitz verwechselt: Notenname und Zug noch einmal anschauen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname und Zug noch einmal anschauen.',
 };
-export const problemTip = (reason) => (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
+export const problemTip = (reason) => (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {
@@ -38,6 +46,11 @@ export const problemTitle = (id) => (parseProblemId(id) ? 'Problem-Töne üben' 
 
 // Nachbarton mit Griff: zwei Halbtöne weg, sonst einer
 function neighbor(m, dir) {
+  if (isNatural()) {   // Jagdhorn: der nächste Naturton darüber bzw. darunter
+    const nat = NATURAL.map((i) => midiOf(i, 'C'));
+    const k = nat.indexOf(m);
+    return k >= 0 && nat[k + dir] != null ? nat[k + dir] : m;
+  }
   for (const d of [2, 1]) if (fingering(m + dir * d)) return m + dir * d;
   return m;
 }
@@ -63,7 +76,7 @@ export function problemSong(id) {
   const bars = [];
   midis.forEach((m) => {
     const g = fingering(m);
-    bars.push(`"^${gripShort(g)}"${barAbc([m], 4)}`);
+    bars.push(`${g && gripShort(g) ? `"^${gripShort(g)}"` : ''}${barAbc([m], 4)}`);
     bars.push(barAbc([neighbor(m, -1), m, neighbor(m, 1), m], ''));
   });
   const lines = [];

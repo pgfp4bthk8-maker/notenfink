@@ -9,10 +9,11 @@ import {
 } from './pieces.js';
 import { noteName } from './pitch.js';
 import { formatChord, chordFromInput } from './chords.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, inst } from './settings.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BLACK = new Set([1, 3, 6, 8, 10]);
+const NATURAL_MIDI = new Set([60, 67, 72, 76, 79]);   // Naturtöne des Jagdhorns (notiert)
 
 const RENDER = {
   add_classes: true, responsive: 'resize', staffwidth: 560,
@@ -31,7 +32,9 @@ function keyboardHtml() {
   let html = whites.map((m) => {
     const name = noteName(m);
     const label = m % 12 === 0 ? name : name.replace(/['’,]/g, '');
-    return `<button class="key white${m % 12 === 0 ? ' c' : ''}" data-m="${m}" type="button" aria-label="${esc(name)}"><span>${esc(label)}</span></button>`;
+    // Jagdhorn (seit 0.43.0): die Naturtöne c' g' c'' e'' g'' sind markiert
+    const nat = inst().natural && NATURAL_MIDI.has(m) ? ' nat' : '';
+    return `<button class="key white${m % 12 === 0 ? ' c' : ''}${nat}" data-m="${m}" type="button" aria-label="${esc(name)}"><span>${esc(label)}</span></button>`;
   }).join('');
   whites.forEach((m, i) => {
     if (m + 1 <= KEY_RANGE[1] && BLACK.has((m + 1) % 12)) {

@@ -10,12 +10,16 @@
 
 import { noteName } from './pitch.js';
 import { createTone, gripWord, usesSlide, hasGrips } from './notehelp.js';
-import { inst } from './settings.js';
+import { inst, instDie, instDeine, instSie } from './settings.js';
+import { isReed, isNatural } from './exercises.js';
+// Jagdhorn (seit 0.43.0): Viele Fürst-Pless-Hörner haben einen kleinen Stimmzug; ohne ihn lässt sich nur wenig über das Mundstück ausgleichen.
 // Posaune (seit 0.38.0): Der Stimmzug sitzt am Schallstück (bei manchen Posaunen im Zug), beim Stimmen bleibt der Zug ganz drin.
 // Klarinette (seit 0.39.0): gestimmt wird an der Birne (zwischen Mundstück und Oberstück), Richtung wie beim Stimmzug.
-export const slideName = () => (!hasGrips() ? 'Birne' : usesSlide() ? 'Stimmzug' : 'Hauptstimmzug');
-const slideWhere = () => (!hasGrips()
+export const slideName = () => (isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
+const slideWhere = () => (isReed()
   ? 'Die <b>Birne</b> ist das kurze Stück zwischen Mundstück und Oberstück.'
+  : isNatural()
+  ? 'Der <b>Stimmzug</b> ist das kurze Rohr am Horn, das sich herausziehen lässt. Hat dein Jagdhorn keinen, das Mundstück höchstens ein kleines Stück herausziehen (macht tiefer) – oder einfach so spielen.'
   : usesSlide()
   ? 'Der <b>Stimmzug</b> ist der Bogen hinten am Schallstück (bei manchen Posaunen sitzt er im Zug). Den Zug beim Stimmen ganz drin lassen (Zug 1).'
   : 'Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete.');
@@ -69,7 +73,7 @@ export function tuneOffset(diag) {
 export function tuneTip(off) {
   if (!off || Math.abs(off.cents) < TUNE_TIP) return '';
   const low = off.cents < 0;
-  return `<span class="lag-tip tune-tip">🎚️ Deine ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
+  return `<span class="lag-tip tune-tip">🎚️ ${instDeine()} ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
     – deshalb können Töne rot werden, obwohl die ${esc(hasGrips() ? gripWord(true) : 'Töne')} stimmen. ${slideName()} ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
     <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
 }
@@ -77,7 +81,7 @@ export function tuneTip(off) {
 // ---------- Anzeige ----------
 // Stimmzug als einfache Zeichnung: Bogen (Trompete vorne, Posaune am Schallstück), Pfeil rein oder raus
 function slideSvg(dir) {
-  if (!hasGrips()) return '';   // Klarinette: keine Zeichnung, der Text reicht
+  if (isReed()) return '';   // Klarinette: keine Zeichnung, der Text reicht
   const arrow = dir === 'rein'
     ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
     : dir === 'raus' ? '<path class="tu-arrow" d="M150 60 H196 M184 48 L196 60 L184 72"/>' : '';
@@ -155,7 +159,7 @@ export function mountTuner(el, env) {
       shown = dir;
       const how = Math.abs(c) > 30 ? 'ein gutes Stück' : 'ein kleines Stück';
       adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${ok
-        ? `✓ ${!hasGrips() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
+        ? `✓ ${isReed() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
         : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, ${slideName()} ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.`}</p>`;
     }
   }
@@ -177,7 +181,7 @@ export function mountTuner(el, env) {
     if (!tuned && hold >= 1) {
       tuned = true;
       setFinch('happy');
-      say(`🎉 <b>Gestimmt!</b> Die ${esc(inst().short)} passt. Nach ein paar Minuten Spielen wird sie wärmer und etwas höher – dann ruhig nochmal prüfen.`);
+      say(`🎉 <b>Gestimmt!</b> ${instDie() === 'das' ? 'Das' : 'Die'} ${esc(inst().short)} passt. Nach ein paar Minuten Spielen wird ${instSie()} wärmer und etwas höher – dann ruhig nochmal prüfen.`);
       if (env.onTuned) env.onTuned(Math.round((m - Math.round(m)) * 100));
     }
   }
@@ -251,8 +255,8 @@ export function viewTuner(root, env) {
       <section class="panel tu-tips">
         <h2>So geht's</h2>
         <ol>
-          <li><b>Erst einspielen:</b> Eine kalte ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
-          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit ${hasGrips() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
+          <li><b>Erst einspielen:</b> ${inst().neuter ? 'Ein kaltes' : 'Eine kalte'} ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
+          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit ${!isReed() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
           <li><b>Nadel links (zu tief):</b> ${slideName()} reinschieben. <b>Nadel rechts (zu hoch):</b> ${slideName()} rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
           <li><b>Grün und still:</b> gestimmt! 🎉</li>
         </ol>

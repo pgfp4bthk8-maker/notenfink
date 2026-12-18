@@ -15,7 +15,10 @@ import { startMetro } from './metronome.js';
 import { findOnsets, LEVELS } from './judge.js';
 import { loadSettings, inst } from './settings.js';
 // Texte nennen das Instrument des Profils (Trompete und Posaune sind beide weiblich: „auf der …“)
-const forInst = (t) => t.replace(/Trompete/g, inst().short);
+// Jagdhorn (seit 0.43.0) ist sächlich: „auf dem Jagdhorn“, „als das Jagdhorn“
+const forInst = (t) => (inst().neuter
+  ? t.replace(/der Trompete/g, `dem ${inst().short}`).replace(/die Trompete/g, `das ${inst().short}`)
+  : t).replace(/Trompete/g, inst().short);
 import { noteName } from './pitch.js';
 import { gripPhrase } from './notehelp.js';
 import { INTERVALS, spellInterval, intervalKeyboard, countLine } from './intervals.js';

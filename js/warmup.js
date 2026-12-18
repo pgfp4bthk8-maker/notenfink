@@ -10,7 +10,8 @@
 
 import { stageConfig, midiOf } from './exercises.js';
 import { fingering, gripPhrase, gripWord, hasGrips } from './notehelp.js';
-import { inst } from './settings.js';
+import { inst, instDie } from './settings.js';
+import { isReed, isNatural } from './exercises.js';
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
@@ -131,7 +132,7 @@ export function viewWarmup(root, env) {
   // ---------- 2. Mundstück ----------
   function buzzIntro() {
     // Klarinette (seit 0.39.0): Mundstück mit Birne, ein gerader Ton statt Brummen
-    say(hasGrips() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
+    say(!isReed() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
       : 'Jetzt nur Mundstück und Birne: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.');
     stageEl.innerHTML = `<div class="buzz"><div class="buzz-clock" id="wu-clock">${BUZZ_SECONDS}</div><div class="muted">Sekunden</div></div>`;
     setGo('▶ Uhr starten', buzz);
@@ -143,7 +144,7 @@ export function viewWarmup(root, env) {
     const clock = $('#wu-clock');
     const frame = () => {
       const left = BUZZ_SECONDS - (performance.now() - t0) / 1000;
-      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(hasGrips() ? `Gut gebrummt! Jetzt das Mundstück in die ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', () => goStep(2)); return; }
+      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(!isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', () => goStep(2)); return; }
       clock.textContent = String(Math.ceil(left));
       raf = requestAnimationFrame(frame);
     };
@@ -152,7 +153,7 @@ export function viewWarmup(root, env) {
 
   // ---------- 3. Stimmen ----------
   function tune() {
-    say(`${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob ${!hasGrips() ? 'die' : 'der'} ${slideName()} rein oder raus muss.`);
+    say(`${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob ${isReed() ? 'die' : 'der'} ${slideName()} rein oder raus muss.`);
     stageEl.innerHTML = '<div class="warm-tune" id="wu-tune"></div>';
     setGo(null);
     tuner = mountTuner($('#wu-tune'), {
@@ -254,7 +255,8 @@ export function viewWarmup(root, env) {
   }
   function slurs() {
     saveTime();   // schon hier: Tippt das Kind gleich auf die Bindungen, zählt die Zeit trotzdem
-    say(hasGrips() ? `Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`
+    say(isNatural() ? 'Zum Schluss Lippenbindungen: von Naturton zu Naturton, ohne neu anzustoßen – nur Lippen und Luft wechseln den Ton.'
+      : hasGrips() ? `Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`
       : 'Zum Schluss Bindungen: die Töne weich verbinden, ohne neu anzustoßen.');
     stageEl.innerHTML = `<div class="cards"><a class="card ex" href="#/lied/ue-${env.stage}-ton">
       <span class="card-title">〰️ Lange Töne & Bindungen</span><span class="card-meta">Übung deiner Stufe ${env.stage}</span></a></div>`;

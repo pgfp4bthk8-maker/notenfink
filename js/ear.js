@@ -114,12 +114,14 @@ function nachTask(rng, lv, stage) {
   const cfg = stageConfig(stage);
   const key = lv.keys ? pick(rng, cfg.keys) : 'C';
   const [lo, hi] = cfg.range;
-  const step = Math.min(lv.step, hi - lo);
-  const idx = [lo + Math.floor(rng() * (hi - lo + 1))];
+  // Jagdhorn (seit 0.43.0): nur Naturtöne – Schritte zählen dann von Naturton zu Naturton
+  const A = cfg.allowed || [];
+  for (let i = lo; !cfg.allowed && i <= hi; i++) A.push(i);
+  const step = Math.min(lv.step, cfg.allowed ? Math.max(1, Math.ceil(lv.step / 2)) : hi - lo, A.length - 1);
+  const idx = [pick(rng, A)];
   while (idx.length < lv.n) {
-    const prev = idx[idx.length - 1];
-    const next = [];
-    for (let i = lo; i <= hi; i++) if (i !== prev && Math.abs(i - prev) <= step) next.push(i);
+    const prev = idx[idx.length - 1], pp = A.indexOf(prev);
+    const next = A.filter((i, q) => i !== prev && Math.abs(q - pp) <= step);
     // kleine Abstände etwas häufiger, damit es singbar bleibt
     idx.push(pickWeighted(rng, next, (i) => 1 / Math.abs(i - prev) + 0.3));
   }
