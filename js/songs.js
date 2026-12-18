@@ -448,6 +448,173 @@ B,C | "Bb"D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
 "Bb"D4 z2 B,D | "F7"C3 D E2 C2 | "Bb"D3 E F2 FF | "Eb"G2 G2 B2 "F7"AG | "Bb"F4 z2 B,D |
 F2 FG F2 FB | "F7"F2 FE "Bb"D4 | F2 FE D2 DF | "F7"E2 E2 C2 F2 | "Bb"D4 z2 |]`,
   },
+  // Jagdsignale (seit 0.44.0): aus J. Rosner, „Jagd-Signale und Fanfaren“, 17. Auflage, Pless 1898 – gemeinfrei
+  // (Rosner sammelte die Signale für Fürst Hans Heinrich XI. von Pless, † 1907; erste Ausgabe 1878). Nur die 1. Stimme,
+  // von Claude Code aus einem Bibliotheks-Scan Note für Note selbst in ABC abgeschrieben (18.12.2026). Vorschläge
+  // (kleine Ziernoten) weggelassen, Wiederholungen ausgeschrieben. Heutige Fassungen (DJV) können leicht abweichen.
+  // Jüngere Signale (Redslob 1930, Frevert/Clewing 1936, nach 1945) bewusst nicht – teils noch geschützt.
+  {
+    id: 'js-begruessung',
+    title: 'Begrüßung',
+    group: 'jagdsignale',
+    qpm: 108,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'g\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben; Vorschlag weggelassen; bei der Fermate am Ende des ersten Teils um eine Achtel verlängert',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/16
+K:C
+c4 | G8 (3G2c2e2 (3g2e2c2 | HG12 z4 ||
+[M:6/8] G2 | c2ccc2 c4G2 | c4e2 g2e2g2 | c2ccc2 c4G2 | c4e2 g2e2c2 | g2e2c2 Hg6 ||
+G2GGG2 G4e2 | c4g2 e4c2 | g2e2c2 g2e2c2 | G2GGG2 G4z2 |
+G2GGG2 G4e2 | c4g2 e4c2 | g2e2c2 g2e2c2 | G2GGG2 G6 |
+G2GGG2 G4e2 | c4g2 e4c2 | g2e2c2 g2e2c2 | G2GGG2 G4z2 |
+G2GGG2 G4e2 | c4g2 e4c2 | g2e2c2 g2e2c2 | G2GGG2 G6 |
+Hc8 z2 |]`,
+  },
+  {
+    id: 'js-aufbruch',
+    title: 'Aufbruch zur Jagd',
+    group: 'jagdsignale',
+    qpm: 92,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – c\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/16
+K:C
+CG3C | G7 CG3C | G7 CG3C | G4 Hc3 CG3C |
+G7 CG3C | G7 CG3C | G4 Hc3 CG3C |
+G7 CG3C | G7 CG3C | G4 Hc3 |]`,
+  },
+  {
+    id: 'js-sautod',
+    title: 'Sau tot',
+    group: 'jagdsignale',
+    qpm: 72,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben; Vorschlag am Schluss weggelassen',
+    check: true,
+    abc: `X:1
+M:2/4
+L:1/16
+K:C
+c3e c2G2 | cGec GGGz | c3e c2G2 | cGec G4 |
+e3g e2c2 | ecge cccz | e3g e2c2 | ecge c4 |
+G4 He2 zC | G4 Hc2 z2 |]`,
+  },
+  {
+    id: 'js-hirschtod',
+    title: 'Hirsch tot',
+    group: 'jagdsignale',
+    qpm: 72,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben; Wiederholung ausgeschrieben, Vorschlag weggelassen',
+    check: true,
+    abc: `X:1
+M:3/8
+L:1/16
+K:C
+g6 | e6 | c2e2c2 | G6 | c2e2c2 | G6 | c2e2c2 |
+G2GGG2 | c2e2c2 | G6 |
+g6 | e6 | c2e2c2 | G6 | c2e2c2 | G6 | c2e2c2 |
+G2GGG2 | c2e2c2 | G6 |
+G6 | He2 z3C | G6 | Hc2 z4 |]`,
+  },
+  {
+    id: 'js-rehtod',
+    title: 'Reh tot',
+    group: 'jagdsignale',
+    qpm: 80,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben; Wiederholung ausgeschrieben',
+    check: true,
+    abc: `X:1
+M:2/4
+L:1/16
+K:C
+c3G G4 | e3G G4 | c2G2 e2G2 | c3G G4 |
+c3G G4 | e3G G4 | c2G2 e2G2 | c3G G4 |
+G2ce g2ec | G2 zC G4 | He2 zC G4 | Hc4 z4 |]`,
+  },
+  {
+    id: 'js-fuchstod',
+    title: 'Fuchs tot',
+    group: 'jagdsignale',
+    qpm: 72,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben; Vorschlag weggelassen',
+    check: true,
+    abc: `X:1
+M:2/4
+L:1/16
+K:C
+g2e2 c2Ge | c2Ge c2Ge | ceGe c2Ge | c2Ge c2Ge |
+ceGe c2HG2 | g4 e4 | c4 HG4 | G4 He2 zC | G4 Hc2 z2 |]`,
+  },
+  {
+    id: 'js-hasentod',
+    title: 'Hase tot',
+    group: 'jagdsignale',
+    qpm: 96,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – e\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben',
+    check: true,
+    abc: `X:1
+M:6/8
+L:1/16
+K:C
+G2 | c4c2 c4G2 | c4e2 c4G2 | c4c2 c4G2 |
+c4e2 c4G2 | c4c2 He4-e C | G4G2 Hc4 |]`,
+  },
+  {
+    id: 'js-halali',
+    title: 'Halali',
+    group: 'jagdsignale',
+    qpm: 96,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'g\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben',
+    check: true,
+    abc: `X:1
+M:6/8
+L:1/16
+K:C
+c2 | c2G2c2 c2G2c2 | c6 G4e2 | e2c2e2 e2c2e2 | e6 c4g2 |
+g2e2g2 g2e2g2 | g2e2g2 g2e2g2 | g12- | g12- | g6 Hg4 |]`,
+  },
+  {
+    id: 'js-jagdvorbei',
+    title: 'Jagd vorbei',
+    group: 'jagdsignale',
+    qpm: 80,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – e\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/16
+K:C
+c8 e4 z2G2 | c8 e4 z2G2 | [M:2/4] c2G2 c2G2 | [M:4/4] c8 e4 z2C2 | G8 Hc8 |]`,
+  },
+  {
+    id: 'js-zumessen',
+    title: 'Zum Essen',
+    group: 'jagdsignale',
+    qpm: 72,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'g\' – g\'\'',
+    source: 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. Stimme, von Notenfink abgeschrieben; Wiederholungen ausgeschrieben',
+    check: true,
+    abc: `X:1
+M:3/8
+L:1/16
+K:C
+G2GGG2 | G2GGG2 | c4e2 | c4e2 | G2GGG2 | G2GGG2 | c2G2e2 | c6 |
+G2GGG2 | G2GGG2 | c4e2 | c4e2 | G2GGG2 | G2GGG2 | c2G2e2 | c6 |
+c4G2 | e4c2 | G2GGG2 | c2e2g2 | c4G2 | e4c2 | G2GGG2 | c4z2 |
+c4G2 | e4c2 | G2GGG2 | c2e2g2 | c4G2 | e4c2 | G2GGG2 | c4z2 |]`,
+  },
   // Jagdhorn-Stücke (seit 0.43.0, für das Fürst-Pless-Horn in B): von Claude Code selbst geschrieben, nur die
   // Naturtöne c' g' c'' e'' g'' – bewusst keine echten Jagdsignale, deren Alter und Herkunft sich nicht sicher belegen
   // ließ (Regel 1). Echte Signale tippt man unter „Eigenes Stück“ ab, sie bleiben auf dem Gerät.
@@ -567,6 +734,7 @@ export const GROUPS = [
   { id: 'weihnachten', title: 'Weihnachtslieder' },
   { id: 'klassiker', title: 'Trompeten-Klassiker' },
   { id: 'volkslieder', title: 'Volks- und Kinderlieder' },
+  { id: 'jagdsignale', title: 'Jagdsignale (Pless 1898)', natural: true },   // nur beim Jagdhorn sichtbar (seit 0.44.0)
   { id: 'jagdhorn', title: 'Jagdhorn-Stücke (nur Naturtöne)', natural: true },   // nur beim Jagdhorn sichtbar (seit 0.43.0)
 ];
 
@@ -574,13 +742,15 @@ export const songById = (id) => SONGS.find((s) => s.id === id);
 
 // Schläge für den Vorzähler aus der Taktart: wie viele Schläge pro Takt und wie lang einer ist (in Vierteln).
 // 6/8 wird in zwei punktierten Vierteln gezählt, 2/2 (C|) in zwei Halben.
+// tick = Schlag, in dem abcjs das Tempo (qpm) zählt, in Vierteln. Meist gleich len – aber abcjs zählt 3/8 in einer
+// punktierten Viertel je Takt, wir zählen drei Achtel (seit 0.44.0; vorher lief 3/8 dreimal zu schnell).
 export function meterBeats(abc) {
   const m = /^M:\s*(\S+)/m.exec(abc);
   const v = m ? m[1] : '4/4';
-  if (v === 'C') return { count: 4, len: 1 };
-  if (v === 'C|') return { count: 2, len: 2 };
+  if (v === 'C') return { count: 4, len: 1, tick: 1 };
+  if (v === 'C|') return { count: 2, len: 2, tick: 2 };
   const [num, den] = v.split('/').map(Number);
-  if (!num || !den) return { count: 4, len: 1 };
-  if (den === 8 && num % 3 === 0 && num > 3) return { count: num / 3, len: 1.5 };
-  return { count: num, len: 4 / den };
+  if (!num || !den) return { count: 4, len: 1, tick: 1 };
+  if (den === 8 && num % 3 === 0 && num > 3) return { count: num / 3, len: 1.5, tick: 1.5 };
+  return { count: num, len: 4 / den, tick: den === 8 && num === 3 ? 1.5 : 4 / den };
 }

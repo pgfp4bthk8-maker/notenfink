@@ -108,7 +108,11 @@ export function judgeNote(target, frames, level) {
   // Einsatz: erster Zeitpunkt im erlaubten Fenster, an dem der richtige Ton zweimal hintereinander klingt
   const win = frames.filter((f) => f.t >= target.start - early && f.t <= target.start + L.onsetMs);
   let onset = null;
-  const ws = heldStart(win);
+  let ws = heldStart(win);
+  // Ein Absetzen erst in der zweiten Hälfte der Note ist ihr Ende, nicht ihr Anfang: Ist die Note kürzer als das
+  // Fenster (Sechzehntel), reicht es bis hinter ihr Ende – vor einer Pause fand die App sonst dort den „Einsatz“
+  // und meldete „zu kurz“ (Sau tot, „G G G Pause“, seit 0.44.0 behoben).
+  if (ws > 0 && win[ws].t > target.start + dur / 2) ws = -1;
   // Wiederholter Ton ohne messbares Absetzen im Fenster (kurze Achtel, Hall im Zimmer): gilt als pünktlich,
   // die Länge wird unten wie sonst geprüft. (Weiter hinten zu suchen fände das Absetzen vor der NÄCHSTEN Note.)
   if (ws < 0) onset = target.start;
