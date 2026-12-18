@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.45.0 – 18.12.2026
+- **Neu: Cello** 🎻 (noch im Test) als fünftes Instrument im Profil. Die Noten stehen im Bassschlüssel, das Cello klingt so, wie es notiert ist.
+- **Eigener Lernpfad fürs Cello** mit 12 Stufen: erst die leeren Saiten D und A gezupft (pizz.), dann alle vier leeren Saiten und Pausen, danach die ersten Griffe auf der D- und A-Saite (D-Dur). Ab Stufe 6 mit dem Bogen, dann Achtel, G-Saite und G-Dur, 3/4-Takt, C-Saite und C-Dur, der 2. Finger und punktierte Viertel. Die Übungen nehmen nur Töne, die das Kind schon greifen kann.
+- **Gezupft** zählt nur, ob der Ton pünktlich kommt und stimmt – die Länge nicht, weil eine gezupfte Saite von selbst ausklingt.
+- **Griffe fürs Cello:** Mit dem Knopf „🎻 Griffe“ stehen unter den Noten Finger und Saite (z. B. „3“ über „A“ = A-Saite, 3. Finger; „0“ = leere Saite). Eine angetippte Note zeigt das Griffbrett mit Saite und Finger.
+- **Stimmen fürs Cello:** jede Saite einzeln (A, D, G, C) mit Anhören, Nadel und Tipp für den Feinstimmer.
+- Noten-Blitz, Gehör mit dem Fink und Problem-Töne gehen auch mit dem Cello. Vorspielen klingt wie ein Cello.
+- Lieder fürs Cello und eine dritte Stimme zum Zusammenspielen kommen später. Das Aufwärmen (Atmen, Mundstück) ist beim Cello vorerst ausgeblendet.
+- **Behoben:** Im Hör-Quiz fehlte manchmal das Auflösungszeichen ♮ – bei „as und a“ standen zum Beispiel zwei gleiche Noten im Notenbild.
+
+- **Neu beim Jagdhorn: Jagdsignale zweistimmig** 📯📯 Neun Signale gibt es jetzt auch mit der 2. Stimme aus derselben alten Sammlung (Rosner, Pless 1898): Begrüßung, Sau tot, Hirsch tot, Reh tot, Fuchs tot, Hase tot, Halali, Jagd vorbei und Zum Essen. „Aufbruch zur Jagd“ ist dort nur einstimmig.
+- Stimme A ist die 1. Stimme, Stimme B die 2. Stimme. Wie bei den anderen zweistimmigen Stücken: jede Stimme allein üben (mit Sternen), zur anderen Stimme aus der App mitspielen – beim Jagdhorn klingen beide Stimmen wie ein Blechblasinstrument – oder zu zweit zusammen spielen.
+- Beim Halali setzt die 2. Stimme wie im Original zwei Takte später ein.
+- Kleine Ziernoten (Vorschläge) sind weggelassen; wo die Vorlage zwei Töne übereinander zeigt, ist der obere genommen. Noch nicht am Horn gegengehört.
+- Die zweistimmigen Jagdsignale stehen nur beim Jagdhorn auf der Startseite, die zweistimmigen Lieder nur bei Trompete, Posaune und Klarinette.
+
 ## 0.44.0 – 18.12.2026
 - **Neu beim Jagdhorn: zehn echte Jagdsignale** 📯 in der Gruppe „Jagdsignale (Pless 1898)“: Begrüßung, Aufbruch zur Jagd, Sau tot, Hirsch tot, Reh tot, Fuchs tot, Hase tot, Halali, Jagd vorbei und Zum Essen.
 - Die Signale stammen aus der alten Sammlung „Jagd-Signale und Fanfaren“ von J. Rosner (Pless 1898). Sie ist so alt, dass sie frei verwendet werden darf. Abgeschrieben ist nur die 1. Stimme, ohne kleine Ziernoten (Vorschläge); Wiederholungen sind ausgeschrieben.

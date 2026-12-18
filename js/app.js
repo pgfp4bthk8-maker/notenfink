@@ -29,7 +29,7 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
@@ -41,7 +41,7 @@ import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp
 // Knopf „Griffe“ unter den Noten: bei der Posaune „Zug“ (seit 0.38.0), bei der Klarinette nur „Namen“ (seit 0.39.0)
 const markWord = () => (!hasGrips() ? 'Namen' : usesSlide() ? 'Zug' : 'Griffe');
 const markModes = () => (hasGrips() ? MARK_MODES : ['', 'name']);
-const markIcon = () => (!hasGrips() ? '🔤' : usesSlide() ? '🔢' : '🎺');
+const markIcon = () => (!hasGrips() ? '🔤' : usesSlide() ? '🔢' : isCello() ? '🎻' : '🎺');
 const tapHint = () => `👆 Tippe eine Note an – dann siehst du ihren Namen${hasGrips() ? ` und den ${gripWord()}` : ''}.`;
 const markLabel = (mode) => (!mode ? markWord() : mode === 'griff' ? markWord() : mode === 'beide' ? `Namen + ${markWord()}` : MARK_LABEL[mode] || markWord());
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
@@ -51,7 +51,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.44.0';
+export const APP_VERSION = '0.45.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -158,7 +158,6 @@ const DUET_MODES = [
   { id: 'mit', label: '🎶 Mitspielen' },
   { id: 'zusammen', label: '👫 Zusammen' },
 ];
-const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };   // Klang je Stimme beim Anhören und Mitspielen (js/duets.js)
 // Warte-Modus je Lied an/aus (seit 0.22.0). Seit 0.30.1 auf dem Gerät gemerkt (Einstellung waitSongs):
 // Das iPad beendet Web-Apps oft im Hintergrund – danach war der Warte-Modus aus und „Los“ lief im Tempo durch.
 const waitOf = {
@@ -256,15 +255,20 @@ function goalHome(p, d) {
 }
 
 // Zweistimmige Stücke (seit 0.39.0): eine Karte je Stück, Sterne je Stimme
+// Jagdhorn (seit 0.45.0): nur die zweistimmigen Jagdsignale, sonst nur die Lieder-Duette
 function duetsHome(p, d) {
-  const cards = DUETS.map((x) => `
+  if (isCello()) return '';   // Cello (seit 0.45.0): noch keine Stücke im Bassschlüssel
+  const nat = isNatural();
+  const list = DUETS.filter((x) => !!x.natural === nat);
+  if (!list.length) return '';
+  const cards = list.map((x) => `
       <a class="card" href="#/lied/${esc(voiceId(x, 'A'))}">
         <span class="card-title">${esc(x.title)}</span>
         <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))}</span>
         ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x, v)).stars || 0)}`).join(' ')}</span>` : ''}
       </a>`).join('');
-  return `<section><h2>Zweistimmig: A + B</h2>
-    <p class="muted">Jede Stimme allein üben, zur anderen Stimme aus der App mitspielen – oder mit einem Freund zusammen.</p>
+  return `<section><h2>${nat ? 'Jagdsignale zweistimmig' : 'Zweistimmig: A + B'}</h2>
+    <p class="muted">${nat ? 'Rosners 1. und 2. Stimme (Pless 1898): A ist die 1. Stimme, B die 2. Stimme. ' : ''}Jede Stimme allein üben, zur anderen Stimme aus der App mitspielen – oder mit einem Freund zusammen.</p>
     <div class="cards">${cards}</div></section>`;
 }
 
@@ -272,19 +276,20 @@ function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
   // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
-  const nat = isNatural();
-  const groups = GROUPS.filter((g) => !!g.natural === nat).map((g) => {
+  // Cello (seit 0.45.0, Test): noch keine Lieder im Bassschlüssel – nur Lernpfad, Gehör, Blitz und Stimmen
+  const nat = isNatural(), cello = isCello();
+  const groups = GROUPS.filter((g) => !cello && !!g.natural === nat).map((g) => {
     const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
       <a class="card" href="#/lied/${esc(s.id)}">
         <span class="card-title">${esc(s.title)}</span>
         <span class="card-meta">${esc(s.key)} · ${esc(timeSig(s.abc))}</span>
         ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
       </a>`).join('');
-    return `<section><h2>${esc(g.title)}</h2>${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), nur die 1. Stimme.
+    return `<section><h2>${esc(g.title)}</h2>${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), hier die 1. Stimme – zweistimmig weiter unten.
       Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.</p>` : ''}${g.id === 'jagdhorn' ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
       nur mit den Naturtönen c' g' c'' e'' g''. Weitere Jagdsignale aus deinen Noten kannst du oben unter
       „Meine Stücke“ → „＋ Stück abtippen“ eingeben – sie bleiben nur auf diesem Gerät.</p>` : ''}<div class="cards">${cards}</div></section>`;
-  }).join('') + (nat ? '' : duetsHome(p, d));
+  }).join('') + duetsHome(p, d);
   const st = p ? streak(d, p.id) : null;
   const b = backupStatus();
   app.innerHTML = `
@@ -305,7 +310,7 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello ? celloSoon() : piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))}</footer>`;
   if (p && earn && !storageProblem()) earnOnHome(p);
@@ -323,10 +328,10 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(t.text)}</span>
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
-  }).join('') + `<a class="card ex warm-card" href="#/aufwaermen">
+  }).join('') + (isCello() ? '' : `<a class="card ex warm-card" href="#/aufwaermen">
         <span class="card-title">☀️ Aufwärmen</span>
         <span class="card-meta">Atmen, Mundstück, stimmen, lange Töne – etwa 5 Minuten.</span>
-      </a><a class="card ex tune-card" href="#/stimmen">
+      </a>`) + `<a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
         <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
       </a><a class="card ex blitz-card" href="#/blitz">
@@ -365,6 +370,15 @@ function earHome(p, d) {
   return `<section>
       <h2>${finchSvg(30, 'sing')} Gehör mit dem Fink</h2>
       <div class="cards">${cards}</div>
+    </section>`;
+}
+
+// Cello (seit 0.45.0): Hinweis statt Liedern und eigener Stücke (die Eingabe kennt noch keinen Bassschlüssel)
+function celloSoon() {
+  return `<section>
+      <h2>Lieder</h2>
+      <p class="muted">Lieder fürs Cello im Bassschlüssel – auch als dritte Stimme zum Zusammenspielen – kommen in einer
+        der nächsten Versionen. Bis dahin: Schritt für Schritt durch den Lernpfad oben.</p>
     </section>`;
 }
 
@@ -533,7 +547,7 @@ function viewProfiles() {
     const st = streak(d, p.id);
     return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
       <span class="card-title">${esc(p.name)}</span>
-      <span class="card-meta">${p.instrument === 'posaune' ? 'Posaune · ' : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
+      <span class="card-meta">${p.instrument && p.instrument !== 'trompete' && INSTRUMENTS[p.instrument] ? `${esc(INSTRUMENTS[p.instrument].short)} · ` : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
     </button>`;
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
@@ -724,7 +738,7 @@ function viewSong(id) {
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (both ? '🔊 Beide anhören' : '🔊 Vorspielen');
   const duetTip = !duet ? '' : dmode === 'mit'
-    ? `🎶 <b>Mitspielen:</b> Die App spielt Stimme ${other} (klingt wie ${VOICE_SOUND[other]}), du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
+    ? `🎶 <b>Mitspielen:</b> Die App spielt Stimme ${other} (klingt wie ${duet.sounds[other]}), du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
     : dmode === 'zusammen'
       ? '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.'
       : `🎯 <b>Allein:</b> Nur Stimme ${duet.voice} (${esc(duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;

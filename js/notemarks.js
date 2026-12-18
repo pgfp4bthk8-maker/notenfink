@@ -3,7 +3,7 @@
 // Die Beschriftung kommt als ABC-Anmerkung ("_…" = unter der Note) direkt vor jede Note – so verteilt abcjs
 // den Platz selbst. Ziffern stehen untereinander wie in Trompetenschulen.
 
-import { fingering, spellNote, usesSlide, gripShort, hasGrips } from './notehelp.js';
+import { fingering, spellNote, usesSlide, gripShort, hasGrips, celloParts } from './notehelp.js';
 
 export const MARK_MODES = ['', 'griff', 'name', 'beide'];
 export const MARK_LABEL = { '': 'aus', griff: 'Griffe', name: 'Namen', beide: 'Namen + Griffe' };
@@ -36,7 +36,9 @@ export function withNoteMarks(abc, mode) {
       if (!has || p.endTie) return;   // Ende eines Haltebogens: derselbe Ton, nichts Neues
       const grip = fingering(midi);
       // Posaune: eine Zahl (Zugposition), Trompete: Ventile untereinander
-      const g = !grip ? '–' : usesSlide() ? gripShort(grip) : grip.split('-').join('\\n');
+      // Cello (seit 0.45.0): oben der Finger, darunter die Saite
+      const cp = celloParts(grip);
+      const g = !grip ? '–' : cp ? `${cp.finger}\\n${cp.string}` : usesSlide() ? gripShort(grip) : grip.split('-').join('\\n');
       const name = spellNote(p.pitch, midi).name;
       const text = mode === 'griff' ? g : mode === 'name' ? name : `${name}\\n${g}`;
       // abcjs zählt Leerraum vor der Note mit – die Anmerkung kommt direkt davor, sonst bricht der Balken

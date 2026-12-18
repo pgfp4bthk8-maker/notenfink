@@ -132,6 +132,9 @@ export function judgeNote(target, frames, level) {
     return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
   }
 
+  // Cello gezupft (seit 0.45.0): Der Ton klingt von selbst aus – Einsatz und Tonhöhe reichen, die Länge zählt nicht
+  if (target.pizz) return { ok: true, reason: 'ok', onset };
+
   // Länge: ab dem Einsatz so lange, wie die Note dauert – reicht der richtige Ton lange genug?
   // Am Ende etwas Luft lassen: Vor der nächsten Note setzt man kurz ab (Zunge).
   const from = Math.max(onset, target.start - early);

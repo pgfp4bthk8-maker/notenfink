@@ -11,6 +11,8 @@
 // Jede Stimme ist für Sterne und Verlauf ein eigenes Lied: Kennung <Stück>-a bzw. <Stück>-b.
 // check: B-Stimme noch nicht von einem Menschen gegengehört.
 
+import { songById } from './songs.js';
+
 export const DUETS = [
   {
     id: 'zw-bruder-jakob',
@@ -815,6 +817,79 @@ D2 DE D2 DG | A,2 A,C B,4 | D2 DC B,2 B,D | C2 C2 A,2 A,2 | B,4 z2 |]`,
   },
 ];
 
+// ---------- Jagdsignale zweistimmig (seit 0.45.0, nur beim Jagdhorn) ----------
+// Quelle wie in songs.js: J. Rosner, „Jagd-Signale und Fanfaren“, 17. Auflage, Pless 1898 (gemeinfrei).
+// Stimme A = die 1. Stimme, genau wie das einstimmige Signal in songs.js (wird von dort übernommen, damit beide
+// gleich bleiben). Stimme B = Rosners 2. Stimme, von Claude Code aus dem Scan Note für Note abgeschrieben
+// (Vorschläge weggelassen, Wiederholungen ausgeschrieben, wie bei der 1. Stimme). Je Zeile von A eine Zeile B
+// mit gleich vielen Takten. „Aufbruch zur Jagd“ ist bei Rosner einstimmig.
+const JAGD_SOURCE = 'J. Rosner: Jagd-Signale und Fanfaren, 17. Auflage, Pless 1898 (gemeinfrei) – 1. und 2. Stimme, von Notenfink abgeschrieben; Vorschläge weggelassen, Wiederholungen ausgeschrieben';
+
+function jagdDuet(songId, range, bLines) {
+  const song = songById(songId);
+  const lines = song.abc.split('\n');
+  const k = lines.findIndex((l) => /^K:/.test(l));
+  const head = lines.slice(0, k + 1), body = lines.slice(k + 1);
+  if (body.length !== bLines.length) throw new Error(`${songId}: ${body.length} Zeilen A, ${bLines.length} Zeilen B`);
+  const out = [...head];
+  body.forEach((a, i) => { out.push('V:A', a, 'V:B', bLines[i]); });
+  return {
+    id: 'zw-' + songId, title: song.title, qpm: song.qpm, key: song.key, signs: song.signs,
+    source: JAGD_SOURCE, check: true, natural: true, programs: { A: 56, B: 56 }, sounds: { A: 'Trompete', B: 'Trompete' },
+    voices: {
+      A: { range: song.range, text: '1. Stimme, oben' },
+      B: { range, text: '2. Stimme, meist tiefer' },
+    },
+    abc: out.join('\n'),
+  };
+}
+
+const BEG_B = ['G2GGG2 G4e2 | c4e2 c4c2 | e2c2c2 e2c2c2 | G2GGG2 G4z2 |', 'G2GGG2 G4e2 | c4e2 c4c2 | e2c2c2 e2c2c2 | G2GGG2 G6 |'];
+const HIRSCH_B = ['e6 | c6 | G2c2G2 | G6 | G2c2G2 | G6 | G2c2G2 |', 'G2GGG2 | G2c2G2 | G6 |'];
+const REH_B = 'C3C C4 | c3G G4 | C2G2 c2G2 | c3G G4 |';
+const ESSEN_B1 = 'G2GGG2 | G2GGG2 | C4C2 | C4C2 | G2GGG2 | G2GGG2 | C2G2c2 | C6 |';
+const ESSEN_B2 = 'C4C2 | C4C2 | G2GGG2 | C2c2e2 | C4C2 | C4C2 | G2GGG2 | C4z2 |';
+
+DUETS.push(
+  jagdDuet('js-begruessung', "g' – g''", [
+    'c4 | G8 (3G2c2e2 (3g2e2c2 | HG12 z4 ||',
+    '[M:6/8] G2 | c2ccc2 c4G2 | c4c2 e2c2e2 | c2ccc2 c4G2 | c4c2 e2c2c2 | e2c2c2 HG6 ||',
+    ...BEG_B, ...BEG_B,
+    'HG8 z2 |]',
+  ]),
+  jagdDuet('js-sautod', "c' – e''", [
+    'C3C C2G2 | cGec G4 | C3C C2G2 | cGec G4 |',
+    'c3e c2G2 | cGec GGGz | c3e c2G2 | cGec G4 |',
+    'G4 Hc2 zC | G4 HC2 z2 |]',
+  ]),
+  jagdDuet('js-hirschtod', "c' – e''", [
+    ...HIRSCH_B, ...HIRSCH_B,
+    'G6 | Hc2 z3C | G6 | HC2 z4 |]',
+  ]),
+  jagdDuet('js-rehtod', "c' – g''", [
+    REH_B, REH_B,
+    'G2ce g2ec | G2 zC G4 | Hc2 zC G4 | HC2 z6 |]',
+  ]),
+  jagdDuet('js-fuchstod', "c' – c''", [
+    'c2c2 c2Gc | G2Gc G2Gc | GcGc G2Gc | G2Gc G2Gc |',
+    'GcGc G2HG2 | C4 C4 | c4 HG4 | G4 Hc2 zC | G4 HC2 z2 |]',
+  ]),
+  jagdDuet('js-hasentod', "c' – c''", [
+    'G2 | C4C2 C4G2 | G4c2 G4G2 | C4C2 C4G2 |',
+    'G4c2 G4G2 | G4G2 Hc4-c C | G4G2 HC4 |]',
+  ]),
+  jagdDuet('js-halali', "g' – e''", [
+    'z2 | z12 | z6 z4c2 | c2G2c2 c2G2c2 | c6 G4e2 |',
+    'e2c2e2 e2c2e2 | e2c2e2 e2c2e2 | e12- | e12- | e6 He4 |]',
+  ]),
+  jagdDuet('js-jagdvorbei', "c' – c''", [
+    'C8 c4 z2G2 | C8 c4 z2G2 | [M:2/4] C4 C4 | [M:4/4] C8 c4 z2C2 | G8 HC8 |]',
+  ]),
+  jagdDuet('js-zumessen', "c' – e''", [
+    ESSEN_B1, ESSEN_B1, ESSEN_B2, ESSEN_B2.replace(/\|$/, '|]'),
+  ]),
+);
+
 export const VOICES = ['A', 'B'];
 const SUFFIX = { A: '-a', B: '-b' };
 
@@ -848,9 +923,10 @@ export function voiceAbc(abc, voice) {
 
 // Klang je Stimme beim Anhören und Mitspielen (General MIDI): A Trompete, B Klarinette
 export const VOICE_PROGRAM = { A: 56, B: 71 };
+export const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };
 
-/** Beide Stimmen untereinander, mit Namen am Zeilenanfang und Klang je Stimme */
-export function duetAbc(abc) {
+/** Beide Stimmen untereinander, mit Namen am Zeilenanfang und Klang je Stimme (programs: je Stück, sonst VOICE_PROGRAM) */
+export function duetAbc(abc, programs = VOICE_PROGRAM) {
   const { head, body } = splitAbc(abc);
   const out = [...head];
   const first = { A: true, B: true };
@@ -860,7 +936,7 @@ export function duetAbc(abc) {
     VOICES.forEach((v) => {
       if (!lines[v].length) return;
       if (first[v]) {
-        out.push(`V:${v} name="${v}" subname="${v}"`, `%%MIDI program ${VOICE_PROGRAM[v]}`);
+        out.push(`V:${v} name="${v}" subname="${v}"`, `%%MIDI program ${programs[v]}`);
         first[v] = false;
       } else out.push(`V:${v}`);
       out.push(lines[v].shift());
@@ -878,7 +954,8 @@ export function duetSong(id) {
     id, title: `${duet.title} · Stimme ${voice}`, group: 'zweistimmig', qpm: duet.qpm,
     key: duet.key, signs: duet.signs, range: duet.voices[voice].range, source: duet.source, check: duet.check,
     abc: voiceAbc(duet.abc, voice),
-    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc), index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text },
+    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, duet.programs), index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text,
+      sounds: duet.sounds || VOICE_SOUND, natural: !!duet.natural },
   };
 }
 

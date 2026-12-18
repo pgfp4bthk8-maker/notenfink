@@ -2,7 +2,7 @@
 // sobald der Ton stimmt, kommt die nächste. 20 Noten je Runde, die Zeit zählt (Nutzer-Entscheidung 05.12.2026).
 // Hier stehen die Regeln ohne Oberfläche: Noten würfeln, Ton fangen, Sterne. Die Ansicht steht in js/blitz-view.js.
 
-import { STAGES, MAX_STAGE, KEYS, stageConfig, midiOf, abcName, rngFrom, pickWeighted } from './exercises.js';
+import { STAGES, MAX_STAGE, KEYS, stageConfig, midiOf, abcName, rngFrom, pickWeighted, withClef } from './exercises.js';
 import { starsFor } from './store.js';
 
 export const BLITZ_NOTES = 20;
@@ -30,6 +30,7 @@ export function blitzPool(stage) {
   cfg.keys.forEach((key) => {
     for (let i = cfg.range[0]; i <= cfg.range[1]; i++) {
       const affected = !!KEYS[key].acc[mod7(i)];
+      if (cfg.okMidi && !cfg.okMidi(midiOf(i, key))) continue;   // Cello: nur schon bekannte Griffe
       // Ohne Vorzeichen klingt die Note in jeder Tonart gleich – die C-Dur-Fassung reicht dann
       if (key !== 'C' && !affected && cfg.keys.includes('C')) continue;
       pool.push({ i, key, midi: midiOf(i, key), affected });
@@ -67,7 +68,7 @@ export function makeBlitzRound(stage, seed, opts = {}) {
 
 // Eine einzelne Note als ganze Note mit Tonart, ohne Taktart
 export function blitzAbc(x) {
-  return `X:1\nM:none\nL:1/1\nK:${KEYS[x.key].abc}\n${abcName(x.i)}|]\n`;
+  return withClef(`X:1\nM:none\nL:1/1\nK:${KEYS[x.key].abc}\n${abcName(x.i)}|]\n`);
 }
 
 export const stageTitle = (n) => (STAGES[n - 1] || {}).title || '';

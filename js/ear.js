@@ -14,7 +14,8 @@
 // Alles hier ist reine Rechnung (Aufgaben, Tonfolge erkennen, bewerten) und ohne Bildschirm testbar – bis auf
 // createWhistle(). Die Ansicht steht in js/ear-view.js.
 
-import { stageConfig, midiOf, abcName, abcMidi, GRIFF, rngFrom, pick, pickWeighted } from './exercises.js';
+import { stageConfig, midiOf, abcName, abcMidi, gripOf, withClef, rngFrom, pick, pickWeighted } from './exercises.js';
+import { inst } from './settings.js';
 import { hzFromMidi } from './pitch.js';
 import { findOnsets } from './judge.js';
 import { INTERVALS, spellInterval, isWhite } from './intervals.js';
@@ -116,7 +117,7 @@ function nachTask(rng, lv, stage) {
   const [lo, hi] = cfg.range;
   // Jagdhorn (seit 0.43.0): nur Naturtöne – Schritte zählen dann von Naturton zu Naturton
   const A = cfg.allowed || [];
-  for (let i = lo; !cfg.allowed && i <= hi; i++) A.push(i);
+  for (let i = lo; !cfg.allowed && i <= hi; i++) if (!cfg.okMidi || cfg.okMidi(midiOf(i, key))) A.push(i);   // Cello: nur bekannte Griffe
   const step = Math.min(lv.step, cfg.allowed ? Math.max(1, Math.ceil(lv.step / 2)) : hi - lo, A.length - 1);
   const idx = [pick(rng, A)];
   while (idx.length < lv.n) {
@@ -128,12 +129,44 @@ function nachTask(rng, lv, stage) {
   const want = idx.map((i) => midiOf(i, key));
   const gap = 140;
   const notes = want.map((m, k) => ({ m, at: k * (lv.ms + gap), dur: lv.ms }));
-  const abcOf = (list) => `X:1\nM:none\nL:1/4\nK:${key}\n${list.map(abcName).join(' ')} |]`;
-  return { notes, want, key, abc: abcOf(idx), firstAbc: abcOf(idx.slice(0, 1)), first: { m: want[0], griff: GRIFF[want[0]] || '' } };
+  const abcOf = (list) => withClef(`X:1\nM:none\nL:1/4\nK:${key}\n${list.map(abcName).join(' ')} |]`);
+  return { notes, want, key, abc: abcOf(idx), firstAbc: abcOf(idx.slice(0, 1)), first: { m: want[0], griff: gripOf(want[0]) } };
 }
 
+// Cello (seit 0.45.0): Quiz zwei Oktaven tiefer notiert (Bassschlüssel) – der Pfiff klingt gleich hoch wie sonst
 function quizTask(rng, lv) {
-  const abcOf = (ms, chord) => `X:1\nM:none\nL:1/4\nK:C\n${ms.map(abcMidi).join(' ')}${chord ? ` [${ms.map(abcMidi).join('')}]2` : ''} |]`;
+  const t = quizTaskTreble(rng, lv);
+  if (inst().clef !== 'bass') return t;
+  t.notes = t.notes.map((n) => Object.assign({}, n, { m: n.m - 24 }));
+  // nur die Notenzeile (nach K:) umschreiben: jede Note zwei Oktaven tiefer
+  const k = t.abc.indexOf('\n', t.abc.indexOf('\nK:') + 1);
+  const body = t.abc.slice(k + 1).replace(/([_^=]*)([A-Ga-g])([,']*)/g, (all, acc, L, marks) => {
+    const lvl = (L === L.toLowerCase() ? 1 : 0) + (marks.match(/'/g) || []).length - (marks.match(/,/g) || []).length - 2;
+    return acc + (lvl >= 1 ? L.toLowerCase() + "'".repeat(lvl - 1) : L.toUpperCase() + ','.repeat(-lvl));
+  });
+  t.abc = withClef(t.abc.slice(0, k + 1) + body);
+  return t;
+}
+
+// Töne in K:C mit eigenen Vorzeichen. Ein Vorzeichen gilt bis zum Taktende: kommt derselbe Stammton danach ohne
+// Vorzeichen, braucht er ein ♮ (=) – sonst zeigte das Quiz z. B. „as – as“ statt „as – a“ (Fehler bis 0.44.0).
+function spellRun(ms) {
+  const cur = {};
+  return ms.map((m) => {
+    const a = abcMidi(m);
+    const acc = /^[\^_]/.test(a) ? a[0] : '';
+    const note = acc ? a.slice(1) : a;
+    const was = cur[note] || '';
+    cur[note] = acc;
+    return (acc !== was ? (acc || '=') : '') + note;
+  });
+}
+
+function quizTaskTreble(rng, lv) {
+  const abcOf = (ms, chord) => {
+    const run = spellRun(chord ? ms.concat(ms) : ms);
+    return `X:1\nM:none\nL:1/4\nK:C\n${run.slice(0, ms.length).join(' ')}${chord ? ` [${run.slice(ms.length).join('')}]2` : ''} |]`;
+  };
   if (lv.kind === 'dir') {
     const a = 62 + Math.floor(rng() * 11);   // d' … c'' (notiert)
     let answer = pick(rng, lv.opts.includes('gleich') && rng() < 0.3 ? ['gleich'] : ['hoeher', 'tiefer']);

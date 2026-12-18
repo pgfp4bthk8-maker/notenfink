@@ -404,6 +404,13 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .nh-valve text { font: 800 24px var(--font); fill: var(--muted); }
 .nh-valve.on circle { fill: var(--blue); stroke: var(--blue-dark); }
 .nh-valve.on text { fill: #fff; }
+/* Cello-Griffbrett (seit 0.45.0): Saiten C G D A, gegriffene Saite blau */
+.nh-cello .nh-nut { stroke: var(--muted); stroke-width: 6; stroke-linecap: round; }
+.nh-cello .nh-str line { stroke: var(--muted); stroke-width: 3; }
+.nh-cello .nh-str text { font: 800 16px var(--font); fill: var(--muted); }
+.nh-cello .nh-str.on line { stroke: var(--blue); stroke-width: 5; }
+.nh-cello .nh-str.on text { fill: var(--blue-dark); }
+.tu-strings { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 4px; }
 .nh-mouth { font: 18px var(--font); fill: var(--muted); }
 .nh-cap { font: 600 12px var(--font); fill: var(--muted); }
 .nh-grip { font-size: 20px; margin: 4px 0 10px; }

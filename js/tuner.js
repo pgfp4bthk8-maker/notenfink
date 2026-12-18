@@ -11,11 +11,12 @@
 import { noteName } from './pitch.js';
 import { createTone, gripWord, usesSlide, hasGrips } from './notehelp.js';
 import { inst, instDie, instDeine, instSie } from './settings.js';
-import { isReed, isNatural } from './exercises.js';
+import { isReed, isNatural, isCello, CELLO_STRINGS } from './exercises.js';
 // Jagdhorn (seit 0.43.0): Viele Fürst-Pless-Hörner haben einen kleinen Stimmzug; ohne ihn lässt sich nur wenig über das Mundstück ausgleichen.
 // Posaune (seit 0.38.0): Der Stimmzug sitzt am Schallstück (bei manchen Posaunen im Zug), beim Stimmen bleibt der Zug ganz drin.
 // Klarinette (seit 0.39.0): gestimmt wird an der Birne (zwischen Mundstück und Oberstück), Richtung wie beim Stimmzug.
-export const slideName = () => (isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
+// Cello (seit 0.45.0): jede Saite einzeln, mit dem Feinstimmer (kleine Schraube unten am Saitenhalter).
+export const slideName = () => (isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
 const slideWhere = () => (isReed()
   ? 'Die <b>Birne</b> ist das kurze Stück zwischen Mundstück und Oberstück.'
   : isNatural()
@@ -36,6 +37,8 @@ const SMOOTH_MS = 350;            // Anzeige = Median der letzten Messpunkte (di
 const QUIET_MS = 600;             // Raumgeräusch messen vor dem Zuhören
 const LISTEN_PAUSE_MS = 1700;     // nach „Anhören“ so lange nicht messen (Ton 1,4 s + Nachklang)
 
+const CELLO_HELLO = 'Saite antippen, dann die Saite lang streichen oder zupfen – die Nadel zeigt, ob sie stimmt.';
+const stringName = (m) => (CELLO_STRINGS.find(([, o]) => o === m) || ['?'])[0];
 const HELLO = `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – locker und gerade, nicht mit den Lippen nachdrücken.`;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 
@@ -73,6 +76,11 @@ export function tuneOffset(diag) {
 export function tuneTip(off) {
   if (!off || Math.abs(off.cents) < TUNE_TIP) return '';
   const low = off.cents < 0;
+  if (isCello()) {
+    return `<span class="lag-tip tune-tip">🎚️ ${instDeine()} ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
+      – deshalb können Töne rot werden, obwohl die Finger richtig stehen. Die Saiten nachstimmen.
+      <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
+  }
   return `<span class="lag-tip tune-tip">🎚️ ${instDeine()} ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
     – deshalb können Töne rot werden, obwohl die ${esc(hasGrips() ? gripWord(true) : 'Töne')} stimmen. ${slideName()} ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
     <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
@@ -81,7 +89,7 @@ export function tuneTip(off) {
 // ---------- Anzeige ----------
 // Stimmzug als einfache Zeichnung: Bogen (Trompete vorne, Posaune am Schallstück), Pfeil rein oder raus
 function slideSvg(dir) {
-  if (isReed()) return '';   // Klarinette: keine Zeichnung, der Text reicht
+  if (isReed() || isCello()) return '';   // Klarinette, Cello: keine Zeichnung, der Text reicht
   const arrow = dir === 'rein'
     ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
     : dir === 'raus' ? '<path class="tu-arrow" d="M150 60 H196 M184 48 L196 60 L184 72"/>' : '';
@@ -104,8 +112,10 @@ export function mountTuner(el, env) {
     <div class="tuner-box">
       ${env.say ? '' : `<div class="tu-top">
         <div class="tu-finch" id="tu-finch">${finchSvg(80, 'normal')}</div>
-        <p class="tu-say" id="tu-say" aria-live="polite">${HELLO}</p>
+        <p class="tu-say" id="tu-say" aria-live="polite">${isCello() ? CELLO_HELLO : HELLO}</p>
       </div>`}
+      ${isCello() ? `<div class="tu-strings" id="tu-strings" role="group" aria-label="Saite">${CELLO_STRINGS.slice().reverse().map(([n, m]) =>
+        `<button class="chip" type="button" data-m="${m}">${n}-Saite</button>`).join('')}</div>` : ''}
       <div class="tu-read">
         <div class="tu-note" id="tu-note">–</div>
         <div class="tu-scale" aria-hidden="true">
@@ -115,11 +125,13 @@ export function mountTuner(el, env) {
         <div class="tu-cents" id="tu-cents">&nbsp;</div>
         <div class="tu-hold"><span id="tu-hold"></span></div>
       </div>
-      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">${slideWhere()} Rausziehen macht tiefer, reinschieben macht höher.</p></div>
+      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">${isCello()
+        ? 'Der <b>Feinstimmer</b> ist die kleine Schraube unten am Saitenhalter. Nach rechts drehen macht höher, nach links tiefer.'
+        : `${slideWhere()} Rausziehen macht tiefer, reinschieben macht höher.`}</p></div>
       <p class="note-msg" id="tu-msg" hidden></p>
       <div class="tu-buttons">
         <button class="play" id="tu-go" type="button">▶ Stimmen</button>
-        <button class="demo" id="tu-hear" type="button">🔊 ${esc(noteName(TUNE_NOTE))} anhören</button>
+        <button class="demo" id="tu-hear" type="button">🔊 ${isCello() ? 'A-Saite' : esc(noteName(TUNE_NOTE))} anhören</button>
       </div>
     </div>`;
   const $ = (s) => el.querySelector(s);
@@ -128,6 +140,17 @@ export function mountTuner(el, env) {
   let pts = [];                        // [t, midi] der letzten SMOOTH_MS
   let quietUntil = 0;
   let okSince = null, lastOk = null, tuned = false, shown = null, latest = null, hold = 0;
+  // Cello: gewählte Saite (klingende MIDI-Tonhöhe), gestimmte Saiten
+  let target = isCello() ? 57 : null;
+  const done = new Set();
+  const markStrings = () => el.querySelectorAll('#tu-strings [data-m]').forEach((b) => {
+    const m = Number(b.dataset.m);
+    b.classList.toggle('on', m === target);
+    b.textContent = `${done.has(m) ? '✓ ' : ''}${stringName(m)}-Saite`;
+  });
+  // Abstand in Cent: zur gewählten Saite (Cello) oder zum nächsten Halbton
+  const centsOf = (m) => Math.round((target != null ? m - target : m - Math.round(m)) * 100);
+  const near = (m) => target == null || Math.abs(m - target) <= 1.5;
 
   const say = env.say || ((h) => { $('#tu-say').innerHTML = h; });
   const setFinch = env.setFinch || ((mood) => { $('#tu-finch').innerHTML = finchSvg(80, mood); });
@@ -148,8 +171,15 @@ export function mountTuner(el, env) {
       note.textContent = '–'; cents.innerHTML = '&nbsp;'; needle.style.left = '50%'; needle.classList.remove('ok');
       return;
     }
-    const c = Math.round((midi - Math.round(midi)) * 100);
-    note.textContent = noteName(Math.round(midi));
+    if (!near(midi)) {   // Cello: ganz anderer Ton als die gewählte Saite
+      note.textContent = noteName(Math.round(midi));
+      cents.textContent = `Das ist nicht die ${stringName(target)}-Saite`;
+      needle.style.left = '50%'; needle.classList.remove('ok');
+      if (shown !== 'far') { shown = 'far'; adv.innerHTML = `<p id="tu-adv-text">Andere Saite gemeint? Oben die Saite antippen, die du spielst. Klingt sie ganz anders als beim Anhören, stimmt sie besser jemand Erwachsenes oder deine Lehrkraft am Wirbel.</p>`; }
+      return;
+    }
+    const c = centsOf(midi);
+    note.textContent = target != null ? `${stringName(target)}-Saite` : noteName(Math.round(midi));
     needle.style.left = `${50 + Math.max(-50, Math.min(50, c))}%`;
     const ok = Math.abs(c) <= TUNE_OK;
     needle.classList.toggle('ok', ok);
@@ -158,7 +188,11 @@ export function mountTuner(el, env) {
     if (dir !== shown) {
       shown = dir;
       const how = Math.abs(c) > 30 ? 'ein gutes Stück' : 'ein kleines Stück';
-      adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${ok
+      adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${isCello()
+        ? (ok ? '✓ Die Saite stimmt. Noch kurz weiter klingen lassen …'
+          : Math.abs(c) > 45 ? `Zu ${c < 0 ? 'tief' : 'hoch'} – so weit, dass besser jemand Erwachsenes oder deine Lehrkraft am Wirbel stimmt. Bis dahin: Feinstimmer nach ${c < 0 ? 'rechts' : 'links'} drehen.`
+          : `Zu ${c < 0 ? 'tief' : 'hoch'}: Feinstimmer ${how} nach <b>${c < 0 ? 'rechts' : 'links'}</b> drehen, dann neu spielen.`)
+        : ok
         ? `✓ ${isReed() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
         : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, ${slideName()} ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.`}</p>`;
     }
@@ -171,7 +205,7 @@ export function mountTuner(el, env) {
     while (pts.length && pts[0][0] < f.t - SMOOTH_MS) pts.shift();
     const m = pts.length >= 4 ? median(pts.map((p) => p[1])) : null;
     // nur zählen, wenn die letzten Messpunkte zu einem Ton gehören (nicht beim Wechsel)
-    const ok = m != null && voiced && Math.abs((m - Math.round(m)) * 100) <= TUNE_OK;
+    const ok = m != null && voiced && near(m) && Math.abs(centsOf(m)) <= TUNE_OK;
     if (ok) {
       if (okSince == null || (lastOk != null && f.t - lastOk > GAP_MS)) okSince = f.t;
       lastOk = f.t;
@@ -181,6 +215,15 @@ export function mountTuner(el, env) {
     if (!tuned && hold >= 1) {
       tuned = true;
       setFinch('happy');
+      if (target != null) {
+        done.add(target);
+        markStrings();
+        const next = CELLO_STRINGS.map(([, o]) => o).find((o) => !done.has(o));
+        say(next ? `🎉 <b>${stringName(target)}-Saite gestimmt!</b> Jetzt die ${stringName(next)}-Saite antippen.`
+          : '🎉 <b>Alle vier Saiten gestimmt!</b> Wenn du an einer gedreht hast, die anderen noch einmal kurz prüfen.');
+        if (env.onTuned) env.onTuned(centsOf(m));
+        return;
+      }
       say(`🎉 <b>Gestimmt!</b> ${instDie() === 'das' ? 'Das' : 'Die'} ${esc(inst().short)} passt. Nach ein paar Minuten Spielen wird ${instSie()} wärmer und etwas höher – dann ruhig nochmal prüfen.`);
       if (env.onTuned) env.onTuned(Math.round((m - Math.round(m)) * 100));
     }
@@ -211,12 +254,13 @@ export function mountTuner(el, env) {
       off(); off = null;
       quiet.sort((a, b) => a - b);
       if (quiet.length > 5) listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
-      say(`Jetzt spielen: am besten <b>${esc(noteName(TUNE_NOTE))}</b>, lang und gerade.`);
+      say(target != null ? `Jetzt die <b>${stringName(target)}-Saite</b> lang streichen oder zupfen.` : `Jetzt spielen: am besten <b>${esc(noteName(TUNE_NOTE))}</b>, lang und gerade.`);
       if (listener.sim) {
         // Simulation: erst 30 Cent zu tief, dann (wie nach dem Reinschieben) fast genau
         const t = performance.now();
         const want = env.sim === 'hoch' ? 0.35 : -0.3;
-        listener.sim.play([{ at: t + 400, dur: 2600, midi: TUNE_NOTE + want }, { at: t + 3800, dur: 3500, midi: TUNE_NOTE + 0.04 }]);
+        const base = target != null ? target - (env.transpose || 0) : TUNE_NOTE;
+        listener.sim.play([{ at: t + 400, dur: 2600, midi: base + want }, { at: t + 3800, dur: 3500, midi: base + 0.04 }]);
       }
       off = listener.onFrame(onFrame);
       const frame = () => {
@@ -232,8 +276,18 @@ export function mountTuner(el, env) {
   $('#tu-go').addEventListener('click', () => { if (off || timers.length) stop(); else start(); });
   $('#tu-hear').addEventListener('click', () => {
     quietUntil = performance.now() + LISTEN_PAUSE_MS;   // den eigenen Ton nicht messen
-    tone.play(TUNE_NOTE + (env.transpose || 0));
+    tone.play(target != null ? target : TUNE_NOTE + (env.transpose || 0));
   });
+  // Cello: Saite wählen (läuft das Stimmen, geht es mit der neuen Saite weiter)
+  el.querySelectorAll('#tu-strings [data-m]').forEach((b) => b.addEventListener('click', () => {
+    target = Number(b.dataset.m);
+    tuned = false; okSince = null; lastOk = null; pts = []; shown = null; hold = 0;
+    markStrings();
+    el.querySelector('#tu-hear').textContent = `🔊 ${stringName(target)}-Saite anhören`;
+    if (!off) say(CELLO_HELLO);
+    else say(`Jetzt die <b>${stringName(target)}-Saite</b> lang streichen oder zupfen.`);
+  }));
+  markStrings();
   const onHide = () => { if (document.visibilityState === 'hidden') { stop(); listener = null; } };
   document.addEventListener('visibilitychange', onHide);
 
@@ -254,12 +308,18 @@ export function viewTuner(root, env) {
       <div id="tu-box"></div>
       <section class="panel tu-tips">
         <h2>So geht's</h2>
-        <ol>
+        ${isCello() ? `<ol>
+          <li><b>Saite antippen</b> (A, D, G oder C) und mit „anhören“ hören, wie sie klingen soll.</li>
+          <li><b>Saite lang streichen oder zupfen</b> und klingen lassen.</li>
+          <li><b>Nadel links (zu tief):</b> Feinstimmer nach rechts drehen. <b>Nadel rechts (zu hoch):</b> nach links drehen. Immer nur ein kleines Stück.</li>
+          <li><b>Sehr weit daneben?</b> Dann stimmt besser jemand Erwachsenes oder deine Lehrkraft mit dem Wirbel oben am Cello – Saiten können reißen.</li>
+          <li><b>Grün und still:</b> gestimmt! 🎉 Dann die nächste Saite.</li>
+        </ol>` : `<ol>
           <li><b>Erst einspielen:</b> ${inst().neuter ? 'Ein kaltes' : 'Eine kalte'} ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
           <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit ${!isReed() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
           <li><b>Nadel links (zu tief):</b> ${slideName()} reinschieben. <b>Nadel rechts (zu hoch):</b> ${slideName()} rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
           <li><b>Grün und still:</b> gestimmt! 🎉</li>
-        </ol>
+        </ol>`}
         <p class="muted">Kammerton: a' = ${env.a4} Hz (ändern unter Einstellungen). Die Töne werden so angezeigt, wie sie in deinen Noten stehen (${esc(inst().name)}).</p>
       </section>
       ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt erst zu tief, dann richtig.</p>' : ''}
