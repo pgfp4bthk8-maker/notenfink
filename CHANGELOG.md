@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.44.0 – 18.12.2026
+- **Neu beim Jagdhorn: zehn echte Jagdsignale** 📯 in der Gruppe „Jagdsignale (Pless 1898)“: Begrüßung, Aufbruch zur Jagd, Sau tot, Hirsch tot, Reh tot, Fuchs tot, Hase tot, Halali, Jagd vorbei und Zum Essen.
+- Die Signale stammen aus der alten Sammlung „Jagd-Signale und Fanfaren“ von J. Rosner (Pless 1898). Sie ist so alt, dass sie frei verwendet werden darf. Abgeschrieben ist nur die 1. Stimme, ohne kleine Ziernoten (Vorschläge); Wiederholungen sind ausgeschrieben.
+- Heute werden manche Signale etwas anders geblasen. Im Zweifel gilt, was die eigene Bläsergruppe spielt. Die Signale sind noch nicht am Horn gegengehört.
+- Die selbst geschriebenen Jagdhorn-Stücke bleiben darunter zum Üben.
+- **Behoben:** Stücke im 3/8-Takt liefen dreimal zu schnell (betraf bisher keine Lieder, erst „Hirsch tot“ und „Zum Essen“).
+- **Bewertung genauer:** Drei schnelle gleiche Töne vor einer Pause (wie am Ende von „Sau tot“) wurden manchmal als „zu kurz“ gewertet, obwohl sie richtig waren.
+
 ## 0.43.0 – 18.12.2026
 - **Neu: Jagdhorn in B (Fürst-Pless-Horn)** 📯 (noch im Test) als viertes Instrument im Profil. Das Jagdhorn hat keine Ventile und spielt nur Naturtöne: c' g' c'' e'' g''. Es liest Noten in C wie die Trompete und klingt einen Ganzton tiefer.
 - **Eigener Lernpfad fürs Jagdhorn** mit 10 Stufen, Schritt für Schritt: erst c' und g', dann Pausen, c'', Achtel, 3/4-Takt, e'', punktierte Viertel, 6/8-Takt, g'' und Sechzehntel. Alle Übungen nehmen nur Naturtöne. Statt der Tonleiter gibt es „Naturtöne“ hinauf und hinunter, die Lippenbindungen gehen von Naturton zu Naturton.

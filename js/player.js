@@ -310,7 +310,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // schreibt seine Verschiebung in die Noten hinein – danach stand jede erwartete Note einen Ganzton zu tief
     // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).
     if (!synth) visual.setUpAudio({ chordsOff: true });
-    timer = new ABCJS.TimingCallbacks(visual, { qpm: bpm, eventCallback: onEvent });
+    // abcjs zählt das Tempo in seinem eigenen Schlag (beats.tick) – bei 3/8 eine punktierte Viertel statt einer Achtel
+    timer = new ABCJS.TimingCallbacks(visual, { qpm: song.qpm * percent / 100 / (beats.tick || beats.len), eventCallback: onEvent });
     setState('play');
 
     // Zeitplan am Startzeitpunkt ausrichten, damit sich kleine Verzögerungen nicht aufsummieren

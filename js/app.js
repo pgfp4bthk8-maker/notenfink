@@ -51,7 +51,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.43.0';
+export const APP_VERSION = '0.44.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -280,8 +280,9 @@ function viewHome(earn = true) {
         <span class="card-meta">${esc(s.key)} · ${esc(timeSig(s.abc))}</span>
         ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
       </a>`).join('');
-    return `<section><h2>${esc(g.title)}</h2>${g.natural ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
-      nur mit den Naturtönen c' g' c'' e'' g''. Echte Jagdsignale aus deinen Noten kannst du oben unter
+    return `<section><h2>${esc(g.title)}</h2>${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), nur die 1. Stimme.
+      Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.</p>` : ''}${g.id === 'jagdhorn' ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
+      nur mit den Naturtönen c' g' c'' e'' g''. Weitere Jagdsignale aus deinen Noten kannst du oben unter
       „Meine Stücke“ → „＋ Stück abtippen“ eingeben – sie bleiben nur auf diesem Gerät.</p>` : ''}<div class="cards">${cards}</div></section>`;
   }).join('') + (nat ? '' : duetsHome(p, d));
   const st = p ? streak(d, p.id) : null;
