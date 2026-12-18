@@ -19,6 +19,7 @@ import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument,
 import { shownInfo } from './concert.js';
 import { hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
 import { BASS_KEY } from './cello-bass.js';
+import { loadNews, recentNews, newsHtml } from './news.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
@@ -55,7 +56,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.49.0';
+export const APP_VERSION = '0.50.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -364,8 +365,9 @@ function viewHome(earn = true) {
     ${p ? goalHome(p, d) : ''}
     <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
-    <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))}</footer>`;
+    <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
   if (p && earn && !storageProblem()) earnOnHome(p);
+  showNewsOnce();
 }
 
 // Übungen der aktuellen Stufe auf der Startseite. Ist eine höhere Stufe freigeschaltet, lädt ein Feld dazu ein –
@@ -1302,6 +1304,45 @@ function viewSong(id) {
 
 // ---------- Problem-Töne (seit 0.24.0) ----------
 // Welche Töne oft rot werden und warum – mit gezielten Übungen (Noten-Blitz und lange Töne mit Nachbartönen)
+// „Was ist neu?“ (seit 0.50.0, Nutzer-Entscheidungen 18.12.2026): nach jedem Update einmal beim Start auf der
+// Startseite ein Fenster mit den CHANGELOG-Einträgen der letzten 7 Tage – nie während einer Übung (Regel 2).
+// „Alles klar“ merkt die Version (Gerät, seenVersion); neue Geräte ohne Profil sehen es nicht (route → markNewsSeen).
+let newsShown = false;
+const onHome = () => ['', '#', '#/'].includes(location.hash.split('?')[0]);
+function markNewsSeen() { if (loadSettings().seenVersion !== APP_VERSION) saveSettings({ seenVersion: APP_VERSION }); }
+async function showNewsOnce() {
+  if (newsShown || loadSettings().seenVersion === APP_VERSION) return;
+  newsShown = true;
+  const list = recentNews(await loadNews());
+  if (!list.length || !onHome() || app.querySelector('.news')) return;
+  const box = document.createElement('div');
+  box.className = 'done news';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'news-title');
+  box.innerHTML = `<div class="done-box news-box">
+      <div class="news-finch">${finchSvg(70, 'happy')}</div>
+      <h2 id="news-title">✨ Was ist neu?</h2>
+      ${newsHtml(list)}
+      <div class="done-buttons news-buttons"><button class="play" id="news-ok" type="button">Alles klar</button></div>
+    </div>`;
+  app.appendChild(box);
+  box.querySelector('#news-ok').addEventListener('click', () => { markNewsSeen(); box.remove(); });
+}
+
+// Seite #/neu: alle Versionen zum Nachlesen (Link unten auf der Startseite)
+async function viewNews() {
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
+      <h1 class="bar-title">✨ Was ist neu?</h1>
+    </header>
+    <main class="ear"><section class="panel news-page" id="news-list"><p class="muted">Einen Moment …</p></section></main>`;
+  const list = await loadNews();
+  const el = document.querySelector('#news-list');
+  if (el) el.innerHTML = list.length ? newsHtml(list) : '<p class="muted">Die Neuigkeiten lassen sich gerade nicht laden.</p>';
+}
+
 function viewProblems() {
   const p = currentProfile();
   if (!p) { location.hash = '#/'; return; }
@@ -1634,7 +1675,7 @@ async function route() {
   const noProfile = !getState().profiles.length && !storageProblem();
   applyLook();
   if (parts[0] === 'einstellungen') { keepAwake(false); viewSettings(); }
-  else if (noProfile) { keepAwake(false); viewWelcome(); }
+  else if (noProfile) { keepAwake(false); markNewsSeen(); viewWelcome(); }
   else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
   else if (parts[0] === 'profile') { keepAwake(false); viewProfiles(); }
   else if (parts[0] === 'stufe' && parts[1]) { keepAwake(false); viewStage(Number(parts[1])); }
@@ -1653,6 +1694,7 @@ async function route() {
     keepAwake(false);
     cleanup.push(viewReport(app, { profile: currentProfile(), getState, titleOf, instrumentName: instrument.name }));
   }
+  else if (parts[0] === 'neu') { keepAwake(false); viewNews(); }
   else if (parts[0] === 'sterne') { keepAwake(false); cleanup.push(viewStars(app, { profile: currentProfile(), getState, titleOf })); }
   else if (parts[0] === 'album') {
     keepAwake(false);
