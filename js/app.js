@@ -14,7 +14,9 @@ import { finchSvg, setFinchWear } from './finch.js';
 import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
-import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer } from './settings.js';
+import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
+  instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields } from './settings.js';
+import { shownInfo } from './concert.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
@@ -51,7 +53,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.45.0';
+export const APP_VERSION = '0.46.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +63,8 @@ let instrument = inst();   // Instrument des aktuellen Profils, gesetzt in apply
 // stellt der Klavierspieler am Instrument „Transpose“ ein – das sagt dieser Hinweis.
 // Posaune in B (−14): Für Akkorde reicht dieselbe Verschiebung ohne Oktave, also −2 wie bei der Trompete.
 function pianoTransposeText() {
-  const t = instrument.transpose % 12;
+  // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Noten und Akkorde stehen klingend → kein Transponieren
+  const t = (instrument.transpose - instShift()) % 12;
   if (!t) return 'Das Klavier spielt ohne Transponieren mit.';
   const how = { '-2': 'einen Ganzton tiefer', '2': 'einen Ganzton höher', '-1': 'einen Halbton tiefer', '1': 'einen Halbton höher' }[t]
     || `${Math.abs(t)} Halbtöne ${t < 0 ? 'tiefer' : 'höher'}`;
@@ -87,7 +90,7 @@ function applyLook() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
   setFinchWear(finchState(p).wear);   // was der Fink trägt (Fink-Album, seit 0.28.0)
-  instrument = setInstrument(p && p.instrument);
+  instrument = setInstrument(p && p.instrument, p && p.clef);   // clef: Posaune im Bassschlüssel (seit 0.46.0)
   setStageCap(syncStages());   // Lernpfad zum Instrument (Jagdhorn: nur Naturtöne, seit 0.43.0)
 }
 
@@ -264,7 +267,7 @@ function duetsHome(p, d) {
   const cards = list.map((x) => `
       <a class="card" href="#/lied/${esc(voiceId(x, 'A'))}">
         <span class="card-title">${esc(x.title)}</span>
-        <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))}</span>
+        <span class="card-meta">${esc(shownInfo(x).key)} · ${esc(timeSig(x.abc))}</span>
         ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x, v)).stars || 0)}`).join(' ')}</span>` : ''}
       </a>`).join('');
   return `<section><h2>${nat ? 'Jagdsignale zweistimmig' : 'Zweistimmig: A + B'}</h2>
@@ -282,7 +285,7 @@ function viewHome(earn = true) {
     const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
       <a class="card" href="#/lied/${esc(s.id)}">
         <span class="card-title">${esc(s.title)}</span>
-        <span class="card-meta">${esc(s.key)} · ${esc(timeSig(s.abc))}</span>
+        <span class="card-meta">${esc(shownInfo(s).key)} · ${esc(timeSig(s.abc))}</span>
         ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
       </a>`).join('');
     return `<section><h2>${esc(g.title)}</h2>${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), hier die 1. Stimme – zweistimmig weiter unten.
@@ -310,7 +313,7 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello ? celloSoon() : piecesHome(p, d)}${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello ? celloSoon() : instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))}</footer>`;
   if (p && earn && !storageProblem()) earnOnHome(p);
@@ -379,6 +382,15 @@ function celloSoon() {
       <h2>Lieder</h2>
       <p class="muted">Lieder fürs Cello im Bassschlüssel – auch als dritte Stimme zum Zusammenspielen – kommen in einer
         der nächsten Versionen. Bis dahin: Schritt für Schritt durch den Lernpfad oben.</p>
+    </section>`;
+}
+
+// Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Die Eingabe eigener Stücke kennt noch keinen Bassschlüssel.
+// Schon abgetippte Stücke bleiben gespeichert (Violinschlüssel-Profile sehen sie weiter).
+function bassPiecesNote() {
+  return `<section>
+      <h2>Meine Stücke</h2>
+      <p class="muted">Eigene Stücke im Bassschlüssel abtippen kommt in einer der nächsten Versionen.</p>
     </section>`;
 }
 
@@ -490,12 +502,13 @@ async function viewStage(n) {
   });
 }
 
-// Instrument wählen (seit 0.38.0): Trompete oder Posaune in B, je Profil
-const instSelect = (id, sel) => `<select id="${id}" aria-label="Instrument">${INSTRUMENT_IDS.map((k) =>
-  `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(instLabel(INSTRUMENTS[k]))}</option>`).join('')}</select>`;
-const pickedInst = (el) => (el && INSTRUMENTS[el.value] ? el.value : 'trompete');
-// Neue Posaunen-Profile beginnen auf „locker“, solange die Posaune noch im Test ist
-const newProfileLevel = (instId, level) => (INSTRUMENTS[instId].test ? 'locker' : level);
+// Instrument wählen (seit 0.38.0), je Profil. Seit 0.46.0 eine Auswahl (INST_CHOICES): dazu „Posaune im Bassschlüssel“
+// = instrument 'posaune' + clef 'bass'
+const instSelect = (id, sel) => `<select id="${id}" aria-label="Instrument">${INST_CHOICES.map((k) =>
+  `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(instLabel(choiceInst(k)))}</option>`).join('')}</select>`;
+const pickedInst = (el) => (el && choiceInst(el.value) ? el.value : 'trompete');
+// Neue Profile mit Instrumenten im Test beginnen auf „locker“
+const newProfileLevel = (choice, level) => (choiceInst(choice).test ? 'locker' : level);
 
 // ---------- Begrüßung: erstes Profil anlegen ----------
 function viewWelcome() {
@@ -520,7 +533,7 @@ function viewWelcome() {
     const s = loadSettings(), instId = pickedInst(app.querySelector('#inst'));
     try {
       let created = null;
-      await mutate((d) => { created = addProfile(d, { name, level: newProfileLevel(instId, s.level), a4: s.a4, instrument: instId }); });
+      await mutate((d) => { created = addProfile(d, { name, level: newProfileLevel(instId, s.level), a4: s.a4, ...choiceFields(instId) }); });
       saveSettings({ profileId: created.id });
       location.hash = '#/';
       route();
@@ -547,7 +560,7 @@ function viewProfiles() {
     const st = streak(d, p.id);
     return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
       <span class="card-title">${esc(p.name)}</span>
-      <span class="card-meta">${p.instrument && p.instrument !== 'trompete' && INSTRUMENTS[p.instrument] ? `${esc(INSTRUMENTS[p.instrument].short)} · ` : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
+      <span class="card-meta">${choiceOf(p) !== 'trompete' ? `${esc(choiceInst(choiceOf(p)).short)}${p.clef === 'bass' ? ' (Bassschlüssel)' : ''} · ` : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
     </button>`;
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
@@ -606,14 +619,17 @@ function viewProfiles() {
           <button class="btn" type="submit">Umbenennen</button>
         </form>
         <h3>Instrument</h3>
-        <p class="muted">Die Noten stehen bei allen im Violinschlüssel in B. Die Posaune klingt eine None tiefer
+        <p class="muted">Euphonium in C und Posaune im Bassschlüssel lesen klingende Noten im Bassschlüssel – dieselben
+          Lieder und derselbe Lernpfad wie die Trompete, nur eine None tiefer umgeschrieben (aus C-Dur wird B-Dur), Griffe wie bei
+          der Trompete bzw. Zugpositionen. Das Cello hat einen eigenen Lernpfad im Bassschlüssel. Sonst gilt:
+          Die Noten stehen im Violinschlüssel in B. Die Posaune klingt eine None tiefer
           (eine Oktave und einen Ganzton) – die App hört entsprechend tiefer zu und zeigt Zugpositionen statt Ventilen.
           Die Klarinette liest dieselben Noten wie die Trompete; Griffe zeigt die App bei ihr nicht, nur Notennamen.
           Das Jagdhorn in B (Fürst-Pless-Horn) hat keine Ventile: Es bekommt einen eigenen Lernpfad nur mit den Naturtönen
           c' g' c'' e'' g'' und eigene Stücke statt der Lieder.
           Sterne und Verlauf bleiben beim Wechseln erhalten. Posaune, Klarinette und Jagdhorn sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
         <form id="inst-form" class="new-profile">
-          ${instSelect('inst-sel', INSTRUMENTS[cur.instrument] ? cur.instrument : 'trompete')}
+          ${instSelect('inst-sel', choiceOf(cur))}
           <button class="btn" type="submit">Übernehmen</button>
         </form>
         <h3>Lernstufe für die Übungen</h3>
@@ -642,7 +658,7 @@ function viewProfiles() {
     if (!name) return;
     const s = loadSettings(), instId = pickedInst(app.querySelector('#inst'));
     let created = null;
-    try { await mutate((dd) => { created = addProfile(dd, { name, level: newProfileLevel(instId, s.level), a4: s.a4, instrument: instId }); }); } catch (err) { route(); return; }
+    try { await mutate((dd) => { created = addProfile(dd, { name, level: newProfileLevel(instId, s.level), a4: s.a4, ...choiceFields(instId) }); }); } catch (err) { route(); return; }
     saveSettings({ profileId: created.id });
     location.hash = '#/';
   });
@@ -664,7 +680,7 @@ function viewProfiles() {
   app.querySelector('#inst-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = pickedInst(app.querySelector('#inst-sel'));
-    try { await updateProfile({ instrument: v }); } catch (err) { /* Banner zeigt den Grund */ }
+    try { await updateProfile(choiceFields(v)); } catch (err) { /* Banner zeigt den Grund */ }
     route();
   });
   app.querySelectorAll('.look-pick').forEach((b) => b.addEventListener('click', async () => {
@@ -734,6 +750,7 @@ function viewSong(id) {
   const duet = song.duet || null;
   const dmode = duet ? (loop ? 'allein' : duetModeOf.get(duet.id) || 'allein') : null;
   const both = dmode === 'mit' || dmode === 'zusammen';
+  const info = shownInfo(song);   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
   const other = duet ? otherVoice(duet.voice) : null;
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (both ? '🔊 Beide anhören' : '🔊 Vorspielen');
@@ -796,7 +813,7 @@ function viewSong(id) {
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Noten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     <p class="info hint">${esc(tapHint())}</p>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
-    <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
+    <p class="info">${esc(info.key)} · Vorzeichen: ${esc(info.signs)} · Tonumfang ${esc(info.range)}
       · Zuhören: ${both ? 'aus (zwei Stimmen)' : settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(song.source)}</span></p>
     <div class="done" id="done" hidden>
@@ -1000,7 +1017,8 @@ function viewSong(id) {
     marks: (ex && ex.type === 'ton') || both ? '' : shownMarks,   // Griffe/Namen unter den Noten (seit 0.21.0)
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
-    abc: chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: 0, notation: settings.notation }),
+    // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Akkorde klingend wie die Noten (steps = instShift())
+    abc: chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: instShift(), notation: settings.notation }),
   });
   if (!player) return;
   const demoBtn = $('#demo');

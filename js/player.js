@@ -3,9 +3,9 @@
 // Still: Die App macht dabei keinen Ton (CLAUDE.md, Regel 2). Den Takt zeigen Vorzähler und Cursor.
 
 import { meterBeats } from './songs.js';
-import { inst } from './settings.js';
+import { inst, instShift } from './settings.js';
+import { showAbc } from './concert.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
-import { withClef } from './exercises.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks } from './notemarks.js';
 import { createCatcher } from './blitz.js';
@@ -55,8 +55,12 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
   // opts.abc: das Lied so, wie es angezeigt wird (z. B. mit klingenden Klavier-Akkorden, js/chords.js)
   // opts.marks: Griffe/Namen unter den Noten ('griff' | 'name' | 'beide', js/notemarks.js, seit 0.21.0)
-  // Cello (seit 0.45.0): Bassschlüssel in jede K:-Zeile (die Tonhöhen im ABC bleiben, wie sie sind)
-  const abc = withClef(opts.marks ? withNoteMarks(opts.abc || song.abc, opts.marks) : (opts.abc || song.abc));
+  // Cello (seit 0.45.0): Bassschlüssel in jede K:-Zeile (die Tonhöhen im ABC bleiben, wie sie sind).
+  // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): angezeigt wird klingend, um shift verschoben (showAbc).
+  // Intern (Bewertung, Griffe, Antippen) bleibt alles in B-Notation – deshalb rechnet audioSetup() die Tonhöhen zurück.
+  const shift = instShift();
+  const shown = showAbc(opts.abc || song.abc);
+  const abc = opts.marks ? withNoteMarks(shown, opts.marks, shift) : shown;
   // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
   const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...RENDER, paddingbottom: BEAT_PADDING })[0];
   let visual;
@@ -67,7 +71,14 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   } else visual = ABCJS.renderAbc(el, abc, RENDER)[0];
   // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab.
   // chordsOff: Akkorde dürfen nicht als Töne in die Bewertung rutschen.
-  visual.setUpAudio({ chordsOff: true });
+  // shift: angezeigte (klingende) Tonhöhen zurück in B-Notation, wie sie das Mikrofon liefert (transpose -14)
+  function audioSetup() {
+    visual.setUpAudio({ chordsOff: true });
+    if (shift) visual.lines.forEach((l) => (l.staff || []).forEach((st) => st.voices.forEach((v) => v.forEach((e) => {
+      if (e.midiPitches) e.midiPitches.forEach((p) => { p.pitch -= shift; });
+    }))));
+  }
+  audioSetup();
   const svg = el.querySelector('svg');
 
   // Noten zum Antippen (js/notehelp.js): Stammton (abcjs-Stufe, 0 = c'), notierte Tonhöhe und SVG-Gruppen.
@@ -93,7 +104,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       const letter = LETTERS[((step % 7) + 7) % 7];
       const ka = ((key && key.accidentals) || []).find((a) => a.note.toLowerCase() === letter);
       const keyAcc = !ka ? 0 : ka.acc === 'sharp' ? 1 : ka.acc === 'flat' ? -1 : 0;
-      tapNotes.push({ step, midi, written: p.accidental || null, keyAcc, tie: !!p.endTie, els: e.abselem.elemset || [], idx });
+      // midi = B-Notation (Griff, Klang), shown = angezeigte Tonhöhe (Name mit Vorzeichen)
+      tapNotes.push({ step, midi, shown: midi + shift, written: p.accidental || null, keyAcc, tie: !!p.endTie, els: e.abselem.elemset || [], idx });
     });
   })));
   // Note unter dem Finger (Bildschirm-Koordinaten); nimmt die nächste bis maxDist Pixel Abstand – Finger sind breit
@@ -164,7 +176,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     await synth.init({
       visualObj: visual, audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
-      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.transpose || 0,   // Posaune: 57 (seit 0.38.0)
+      // Klingend angezeigte Noten (Euphonium) brauchen keine Verschiebung mehr: transpose -14, shift -14 → 0
+      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: (opts.transpose || 0) - shift,   // Posaune: 57 (seit 0.38.0)
         ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}) },
     });
     await synth.prime();
@@ -311,7 +324,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // Tonhöhen für die Bewertung immer frisch aus den Noten rechnen: Das Vorspielen (synth.init mit midiTranspose)
     // schreibt seine Verschiebung in die Noten hinein – danach stand jede erwartete Note einen Ganzton zu tief
     // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).
-    if (!synth) visual.setUpAudio({ chordsOff: true });
+    if (!synth) audioSetup();
     // abcjs zählt das Tempo in seinem eigenen Schlag (beats.tick) – bei 3/8 eine punktierte Viertel statt einer Achtel
     timer = new ABCJS.TimingCallbacks(visual, { qpm: song.qpm * percent / 100 / (beats.tick || beats.len), eventCallback: onEvent });
     setState('play');
@@ -388,7 +401,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   function startWait(listen) {
     stopTimer();
     mode = 'wait';
-    visual.setUpAudio({ chordsOff: true });
+    audioSetup();
     const tc = new ABCJS.TimingCallbacks(visual, { qpm: 60 });
     const evOf = new Map();
     tc.noteTimings.forEach((e) => { if (e.type === 'event') (e.elements || []).flat().forEach((g) => evOf.set(g, e)); });

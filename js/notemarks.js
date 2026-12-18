@@ -16,8 +16,9 @@ const noteCount = (tune) => {
   return n;
 };
 
-/** ABC mit Beschriftung unter jeder Note. mode: 'griff' | 'name' | 'beide'. Klappt etwas nicht → ABC unverändert. */
-export function withNoteMarks(abc, mode) {
+/** ABC mit Beschriftung unter jeder Note. mode: 'griff' | 'name' | 'beide'. Klappt etwas nicht → ABC unverändert.
+ *  shift: das ABC ist schon klingend umgeschrieben (Euphonium, seit 0.46.0) – Griff aus der B-Notation (Tonhöhe − shift). */
+export function withNoteMarks(abc, mode, shift = 0) {
   const ABCJS = window.ABCJS;
   if (!mode || !ABCJS) return abc;
   if (!hasGrips()) mode = 'name';   // Klarinette (seit 0.39.0): nur Notennamen
@@ -34,7 +35,7 @@ export function withNoteMarks(abc, mode) {
       if (midi === undefined) return;
       tiedFrom.set(p.pitch, midi);
       if (!has || p.endTie) return;   // Ende eines Haltebogens: derselbe Ton, nichts Neues
-      const grip = fingering(midi);
+      const grip = fingering(midi - shift);
       // Posaune: eine Zahl (Zugposition), Trompete: Ventile untereinander
       // Cello (seit 0.45.0): oben der Finger, darunter die Saite
       const cp = celloParts(grip);

@@ -53,9 +53,15 @@ export const midiFromHz = (hz, a4 = 440) => 69 + 12 * Math.log2(hz / a4);
 export const hzFromMidi = (midi, a4 = 440) => a4 * Math.pow(2, (midi - 69) / 12);
 
 // Deutscher Notenname in Helmholtz-Schreibweise: 60 → c', 71 → h', 70 → b', 55 → g
+// Euphonium in C und Posaune im Bassschlüssel (seit 0.46.0): Intern steht alles in B-Notation wie bei der Trompete,
+// angezeigt wird klingend, eine None tiefer. setNameShift(-14) (aus setInstrument) → noteName(60) = 'B' statt c'.
 const NAMES = ['c', 'cis', 'd', 'es', 'e', 'f', 'fis', 'g', 'gis', 'a', 'b', 'h'];
+let nameShift = 0;
+export function setNameShift(n) { nameShift = n || 0; }
+/** Name in B-Notation, ohne Verschiebung (für Texte, die später selbst umgerechnet werden, z. B. Tonumfang) */
+export const rawNoteName = (midi) => noteName(midi - nameShift);
 export function noteName(midi) {
-  const m = Math.round(midi);
+  const m = Math.round(midi) + nameShift;
   const name = NAMES[((m % 12) + 12) % 12];
   const octave = Math.floor(m / 12) - 1;   // 60 → 4
   if (octave >= 4) return name + "'".repeat(octave - 3);

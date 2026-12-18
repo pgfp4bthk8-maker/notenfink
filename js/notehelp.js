@@ -216,7 +216,7 @@ export function attachNoteHelp(sheetEl, player, opts = {}) {
   const sound = (n) => tone.play(n.midi + (opts.transpose || 0)).catch(() => false);
 
   function show(n) {
-    const { name, base, acc } = spellNote(n.step, n.midi);
+    const { name, base, acc } = spellNote(n.step, n.shown != null ? n.shown : n.midi);
     const grip = fingering(n.midi);
     const [what, why] = accLines(base, acc, n);
     card.innerHTML = `

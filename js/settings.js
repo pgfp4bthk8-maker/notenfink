@@ -1,3 +1,5 @@
+import { setNameShift } from './pitch.js';
+
 // Einstellungen dieses Geräts (localStorage). Klein und gerätebezogen: Die Verzögerung des Mikrofons
 // hängt vom Gerät ab. Später kommen Kammerton und Strenge in die Profile (IndexedDB, siehe CLAUDE.md).
 
@@ -64,7 +66,7 @@ export function saveSettings(patch) {
 // der Trompete, Nutzer-Entscheidung 09.12.2026). test: Hinweis „(Test)“, solange nicht mit echtem Instrument geprüft.
 export const INSTRUMENTS = {
   trompete: { id: 'trompete', name: 'Trompete in B', short: 'Trompete', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'ventile', whistle: 12, minHz: 100 },
-  posaune: { id: 'posaune', name: 'Posaune in B', short: 'Posaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'zug', whistle: 24, minHz: 65, test: true },
+  posaune: { id: 'posaune', name: 'Posaune in B (Violinschlüssel)', short: 'Posaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'zug', whistle: 24, minHz: 65, test: true },
   // Klarinette in B (seit 0.39.0, für zweistimmige Stücke mit einem Freund): gleiche Noten wie die Trompete.
   // Tiefster Ton notiert e = klingend d (147 Hz). Klänge klingend D3–B5 (notiert e–c''').
   klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'keine', whistle: 12, minHz: 120, test: true },
@@ -78,17 +80,38 @@ export const INSTRUMENTS = {
   // (clef, siehe withClef in exercises.js), grip 'saite' = Saite + Finger (celloGrip), eigener Lernpfad. Tiefster Ton
   // C (65 Hz) → minHz 58. Pfiff zwei Oktaven über dem klingenden Ton. Klang: sounds/cello-mp3 (C2–A4).
   cello: { id: 'cello', name: 'Cello', short: 'Cello', transpose: 0, program: 42, sounds: 'cello-mp3', soundRange: [36, 69], grip: 'saite', clef: 'bass', neuter: true, whistle: 24, minHz: 58, test: true },
+  // Euphonium in C (seit 0.46.0, Wunsch des Nutzers 18.12.2026 für ein Kind in der Bläserklasse): klingt wie notiert,
+  // Bassschlüssel. Gleiche Naturtonreihe wie die B-Trompete, eine Oktave tiefer – deshalb rechnet die App intern genau
+  // wie bei der Posaune in B (transpose -14, Griffe = Trompetengriffe) und schreibt die Noten erst beim Anzeigen eine
+  // None tiefer in klingende Bassschlüssel-Noten um (shift -14, showAbc in js/concert.js). Aus Trompete C-Dur wird B-Dur.
+  // Klang: die Posaunen-MP3 (General MIDI hat kein Euphonium).
+  euphonium: { id: 'euphonium', name: 'Euphonium in C', short: 'Euphonium', transpose: -14, shift: -14, clef: 'bass', program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', neuter: true, whistle: 24, minHz: 65, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
+// Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.
+// Im Profil: instrument 'posaune' + clef 'bass' (darf fehlen → Violinschlüssel in B wie bisher).
+const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüssel)', clef: 'bass', shift: -14 };
+// Auswahl im Profil: alle Instrumente, nach der Posaune zusätzlich „Posaune im Bassschlüssel“ (Wert 'posaune:bass')
+export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
+export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
+export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
+/** Profil-Felder zu einer Auswahl: { instrument, clef } */
+export const choiceFields = (c) => (c === 'posaune:bass' ? { instrument: 'posaune', clef: 'bass' } : { instrument: INSTRUMENTS[c] ? c : 'trompete', clef: '' });
 // Unbekannte oder fehlende Kennung (ältere Sicherungen, neuere Versionen) → Trompete
 export const instrumentById = (id) => INSTRUMENTS[id] || INSTRUMENTS.trompete;
 // Instrument des aktuellen Profils – app.js setzt es bei jedem Ansichtswechsel (wie das Aussehen).
 // Module, die Klänge, Griffe oder Texte brauchen, lesen es über inst().
 let currentInst = INSTRUMENTS.trompete;
-export function setInstrument(id) { currentInst = instrumentById(id); return currentInst; }
+export function setInstrument(id, clef) {
+  currentInst = id === 'posaune' && clef === 'bass' ? POSAUNE_BASS : instrumentById(id);
+  setNameShift(currentInst.shift);
+  return currentInst;
+}
 export const inst = () => currentInst;
+/** Um wie viele Halbtöne die Noten beim Anzeigen verschoben werden (Euphonium, Posaune im Bassschlüssel: -14) */
+export const instShift = () => currentInst.shift || 0;
 export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');
-// Artikel für Sätze: Trompete, Posaune und Klarinette sind weiblich, das Jagdhorn sächlich (seit 0.43.0)
+// Artikel für Sätze: Trompete, Posaune und Klarinette sind weiblich, Jagdhorn, Cello und Euphonium sächlich
 export const instDie = () => (currentInst.neuter ? 'das' : 'die');       // Nominativ/Akkusativ: „die Trompete“, „das Jagdhorn“
 export const instDer = () => (currentInst.neuter ? 'dem' : 'der');       // Dativ: „auf der Trompete“, „auf dem Jagdhorn“
 export const instDeine = () => (currentInst.neuter ? 'Dein' : 'Deine');  // „Deine Trompete“, „Dein Jagdhorn“

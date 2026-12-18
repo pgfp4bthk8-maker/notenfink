@@ -4,7 +4,7 @@
 
 import { abcMidi, isNatural, isCello, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
-import { noteName } from './pitch.js';
+import { rawNoteName } from './pitch.js';
 
 // Was bei einem Grund hilft (kindgerecht, kurz). Posaune (seit 0.38.0): Zug statt Griff, siehe problemTip().
 export const PROBLEM_TIPS = {
@@ -94,7 +94,7 @@ export function problemSong(id) {
   const lo = Math.min(...midis.map((m) => neighbor(m, -1))), hi = Math.max(...midis.map((m) => neighbor(m, 1)));
   return {
     id, title: 'Problem-Töne üben', group: 'uebung', qpm: 72, key: 'C-Dur (Vorzeichen stehen an den Noten)', signs: 'an den Noten',
-    range: `${noteName(lo)} – ${noteName(hi)}`, source: 'Übung von Notenfink aus deinen schwierigen Tönen', check: false,
+    range: `${rawNoteName(lo)} – ${rawNoteName(hi)}`, source: 'Übung von Notenfink aus deinen schwierigen Tönen', check: false,
     abc: `X:1\nM:4/4\nL:1/4\nK:C\n${lines.join(' |\n')} |]\n`,
     problem: midis,
   };

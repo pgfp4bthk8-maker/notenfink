@@ -10,8 +10,8 @@
 // Tonhöhen intern als Stufen-Index i: 0 = c', 1 = d', … 7 = c'', -1 = h, -3 = g. Die Tonart entscheidet,
 // ob daraus z. B. b oder fis wird (Vorzeichen in K:). Längen in Sechzehnteln (L:1/16): 4 = Viertel, 16 = Ganze.
 
-import { noteName } from './pitch.js';
-import { inst } from './settings.js';
+import { rawNoteName } from './pitch.js';
+import { inst, instShift } from './settings.js';
 
 const LETTERS = 'CDEFGAB';
 const STEP = [0, 2, 4, 5, 7, 9, 11];
@@ -79,10 +79,11 @@ export function celloGrip(m) {
 }
 /** Griff eines notierten Tons fürs Instrument des Profils (Trompete/Posaune: Ventile, Cello: Saite-Finger) oder '' */
 export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : GRIFF[m] || '');
-/** ABC mit Bassschlüssel, wenn das Instrument ihn braucht (Cello): an jede K:-Zeile ohne eigenen Schlüssel */
+/** ABC mit Bassschlüssel, wenn das Instrument ihn braucht (Cello): an jede K:-Zeile ohne eigenen Schlüssel.
+ *  Euphonium/Posaune im Bassschlüssel (seit 0.46.0): nichts – deren ABC bleibt in B-Notation, bis showAbc (concert.js) umschreibt. */
 export function withClef(abc) {
   const c = inst().clef;
-  if (!c || !abc) return abc;
+  if (!c || !abc || instShift()) return abc;
   return abc.replace(/^(K:[^\n%]*?)(\s*)$/gm, (all, k, sp) => (/clef=/.test(k) ? all : `${k} clef=${c}${sp}`));
 }
 /** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“, Klarinette leer */
@@ -303,6 +304,52 @@ const CELLO_STAGES = [
     example: { m: '4/4', k: 'D', abc: 'D,6E,2 F,4 D,4 | F,6G,2 A,8 |]' } },
 ];
 
+// Euphonium in C und Posaune im Bassschlüssel (seit 0.46.0): derselbe Lernpfad wie die Trompete, angezeigt eine None
+// tiefer (aus C-Dur wird B-Dur, siehe js/concert.js). Titel und Erklärungen hier mit klingenden Namen und den Linien
+// im Bassschlüssel (Linien von unten: G B d f a, Zwischenräume: A c e g). Griff bzw. Zug aus der B-Notation (m = MIDI).
+const gw = (m) => (usesSlide() ? `Zug ${ZUG[GRIFF[m]]}` : GRIFF[m] === '0' ? 'Griff 0 (offen)' : `Griff ${GRIFF[m]}`);
+const gl = (list) => `${usesSlide() ? 'Zug' : 'Griffe'}: ${list.map(([n, m]) => `${n} ${usesSlide() ? ZUG[GRIFF[m]] : GRIFF[m]}`).join(' · ')}.`;
+function bassTexts() {
+  return {
+    0: { title: 'Ganze, Halbe und Viertel', explain: [
+      'Eine Viertelnote dauert einen Schlag – so lange, wie der Ball von einer Zahl zur nächsten springt.',
+      'Eine Halbe (hohler Kopf mit Hals) dauert zwei Schläge, eine Ganze (hohler Kopf ohne Hals) vier.',
+      `Die Töne: B c d es f. ${gl([['B', 60], ['c', 62], ['d', 64], ['es', 65], ['f', 67]])}`,
+      'Die Noten stehen im Bassschlüssel. Das B liegt auf der zweiten Linie von unten, das f auf der vierten.',
+      'Die zwei ♭ am Anfang jeder Zeile gelten immer: Jedes h wird zum b, jedes e zum es. Diese Tonart heißt B-Dur.'] },
+    2: { title: 'Tiefe Töne: A, G und F', explain: [
+      'Unter dem B geht es weiter nach unten: A (im ersten Zwischenraum), G (auf der untersten Linie) und F (unter dem Notensystem).',
+      gl([['A', 59], ['G', 57], ['F', 55]]),
+      'Für tiefe Töne: Lippen locker lassen, Mund etwas weiter öffnen und warme Luft blasen.'] },
+    5: { title: 'Hohe Töne: g und a', explain: [
+      `Über dem f kommen g (${gw(69)}, im obersten Zwischenraum) und a (${gw(71)}, auf der obersten Linie).`,
+      'Für hohe Töne: Luft schneller blasen und die Mundwinkel fest halten – nicht stärker aufs Mundstück drücken!'] },
+    6: { title: 'Das as: Es-Dur', explain: [
+      'Jetzt stehen drei ♭ am Anfang jeder Zeile: Zu b und es kommt das as – jedes a wird einen Halbton tiefer.',
+      `Das hohe as spielt man mit ${gw(70)}, das tiefe As auch. Diese Tonart heißt Es-Dur.`,
+      'Die Vorzeichen gelten für das ganze Stück, auch wenn sie nicht bei jeder Note stehen.'] },
+    8: { title: 'Nur ein ♭: F-Dur', explain: [
+      'Jetzt steht nur ein ♭ am Anfang (das b). Das es fällt weg – jedes e bleibt ein normales e.',
+      `Das e (im dritten Zwischenraum) spielt man mit ${gw(66)}. Diese Tonart heißt F-Dur.`] },
+    9: { title: 'Das hohe b', explain: [
+      'Das hohe b sitzt direkt über der obersten Linie, eine Oktave über dem B.',
+      `${gw(72)} – wie B und f. Nur Luft und Lippen entscheiden, welcher Ton kommt.`] },
+    11: { title: "Das c'", explain: [
+      `Das c' hat eine kleine Hilfslinie über dem Notensystem. ${gw(74)}.`,
+      'Je höher, desto wichtiger: viel Luft, schnelle Luft, Mundwinkel fest.'] },
+    13: { title: 'Vier ♭: As-Dur', explain: [
+      'Vier ♭ am Anfang: Zu b, es und as kommt das des – jedes d wird einen Halbton tiefer.',
+      `Das des spielt man mit ${gw(63)}. Diese Tonart heißt As-Dur.`] },
+    14: { title: 'Ohne Vorzeichen: C-Dur', explain: [
+      'Gar keine Vorzeichen am Anfang: Jetzt ist jedes h ein echtes h und jedes e ein echtes e. Diese Tonart heißt C-Dur.',
+      gl([['H', 61], ['h', 73]])] },
+    15: { title: "Das d'", explain: [
+      `Das d' sitzt über der kleinen Hilfslinie, ganz oben über dem Notensystem. ${gw(76)}.`,
+      'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen ausschütteln.'] },
+  };
+}
+const bassStages = () => { const t = bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
+
 // Der Lernpfad des Instruments (live gebunden: app.js ruft syncStages() bei jedem Ansichtswechsel nach setInstrument)
 export let STAGES = BRASS_STAGES;
 export let MAX_STAGE = STAGES.length;
@@ -338,7 +385,7 @@ const STAGE_KL = {
 export function stageExplain(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
   const kl = STAGE_KL[STAGES.indexOf(st)] || {};
-  if (isNatural() || isCello()) return st.explain.slice();
+  if (isNatural() || isCello() || instShift()) return st.explain.slice();
   return st.explain.map((t, i) => byGrip(t, zug[i], kl[i]));
 }
 const TYPE_TIP_ZUG = {
@@ -383,7 +430,7 @@ export const typeById = (id) => TYPES.find((t) => t.id === id);
 /** Lernpfad und Übungsarten zum Instrument des Profils wählen (nach setInstrument aufrufen) */
 export function syncStages() {
   const nat = isNatural(), cello = isCello();
-  STAGES = cello ? CELLO_STAGES : nat ? JAGD_STAGES : BRASS_STAGES;
+  STAGES = cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
   TYPES = cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
   return MAX_STAGE;
@@ -792,12 +839,14 @@ export function makeExercise(id, seed) {
   return {
     id, title: exerciseTitle(id), group: 'uebung', qpm,
     key: KEYS[g.key].name, signs: g.key === 'C' && p.type.id === 'ton' ? 'nach Bedarf' : KEYS[g.key].signs,
-    range: `${noteName(lo)} – ${noteName(hi)}`,
+    range: `${rawNoteName(lo)} – ${rawNoteName(hi)}`,   // B-Notation, angezeigt über shownInfo (concert.js)
     source: p.type.id === 'blatt' || p.type.id === 'rhythmus'
       ? 'Übung von Notenfink – mit „🎲 Neue Noten“ jedes Mal anders'
       : 'Übung von Notenfink',
     check: false, abc, pizz: cfg.pizz,
-    exercise: { stage: p.stage, type: p.type.id, tip: byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id], p.type.tip) },
+    exercise: { stage: p.stage, type: p.type.id, tip: instShift() && p.type.id === 'rhythmus'
+      ? `Alles auf dem f (${usesSlide() ? 'Zug 1' : 'Griff 0'}). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.`
+      : byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id], p.type.tip) },
   };
 }
 

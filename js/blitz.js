@@ -4,6 +4,7 @@
 
 import { STAGES, MAX_STAGE, KEYS, stageConfig, midiOf, abcName, rngFrom, pickWeighted, withClef } from './exercises.js';
 import { starsFor } from './store.js';
+import { showAbc } from './concert.js';
 
 export const BLITZ_NOTES = 20;
 export const BLITZ_FAST_MS = 3000;   // dritter Stern: im Schnitt schneller als 3 s je Note
@@ -68,7 +69,7 @@ export function makeBlitzRound(stage, seed, opts = {}) {
 
 // Eine einzelne Note als ganze Note mit Tonart, ohne Taktart
 export function blitzAbc(x) {
-  return withClef(`X:1\nM:none\nL:1/1\nK:${KEYS[x.key].abc}\n${abcName(x.i)}|]\n`);
+  return showAbc(withClef(`X:1\nM:none\nL:1/1\nK:${KEYS[x.key].abc}\n${abcName(x.i)}|]\n`));
 }
 
 export const stageTitle = (n) => (STAGES[n - 1] || {}).title || '';

@@ -165,8 +165,10 @@ export async function startOver() {
 // ---------- Profile ----------
 export const profileById = (id) => state.profiles.find((p) => p.id === id) || null;
 
-export function addProfile(d, { name, level = 'locker', a4 = 440, instrument = 'trompete' }) {
+// clef (seit 0.46.0, darf fehlen): 'bass' = Posaune im Bassschlüssel
+export function addProfile(d, { name, level = 'locker', a4 = 440, instrument = 'trompete', clef = '' }) {
   const p = { id: uid(), name: String(name).trim().slice(0, 40), instrument, level, a4, look: 'verspielt', created: new Date().toISOString() };
+  if (clef) p.clef = clef;
   d.profiles.push(p);
   return p;
 }

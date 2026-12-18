@@ -16,6 +16,7 @@
 
 import { stageConfig, midiOf, abcName, abcMidi, gripOf, withClef, rngFrom, pick, pickWeighted } from './exercises.js';
 import { inst } from './settings.js';
+import { showAbc, clefAbc } from './concert.js';
 import { hzFromMidi } from './pitch.js';
 import { findOnsets } from './judge.js';
 import { INTERVALS, spellInterval, isWhite } from './intervals.js';
@@ -129,22 +130,25 @@ function nachTask(rng, lv, stage) {
   const want = idx.map((i) => midiOf(i, key));
   const gap = 140;
   const notes = want.map((m, k) => ({ m, at: k * (lv.ms + gap), dur: lv.ms }));
-  const abcOf = (list) => withClef(`X:1\nM:none\nL:1/4\nK:${key}\n${list.map(abcName).join(' ')} |]`);
+  const abcOf = (list) => showAbc(withClef(`X:1\nM:none\nL:1/4\nK:${key}\n${list.map(abcName).join(' ')} |]`));
   return { notes, want, key, abc: abcOf(idx), firstAbc: abcOf(idx.slice(0, 1)), first: { m: want[0], griff: gripOf(want[0]) } };
 }
 
-// Cello (seit 0.45.0): Quiz zwei Oktaven tiefer notiert (Bassschlüssel) – der Pfiff klingt gleich hoch wie sonst
+// Bassschlüssel (Cello seit 0.45.0, Euphonium/Posaune seit 0.46.0): Quiz zwei Oktaven tiefer notiert – der Pfiff
+// klingt gleich hoch wie sonst. Die Buchstaben bleiben dabei gleich (passt zur Klaviatur der Intervalle).
 function quizTask(rng, lv) {
   const t = quizTaskTreble(rng, lv);
   if (inst().clef !== 'bass') return t;
-  t.notes = t.notes.map((n) => Object.assign({}, n, { m: n.m - 24 }));
+  // Cello: Töne wirklich zwei Oktaven tiefer (klingt wie notiert). Euphonium/Posaune rechnen intern in B-Notation
+  // (transpose -14) – dort bleiben die Töne, sonst pfiffe der Fink zwei Oktaven zu tief.
+  if (!inst().shift) t.notes = t.notes.map((n) => Object.assign({}, n, { m: n.m - 24 }));
   // nur die Notenzeile (nach K:) umschreiben: jede Note zwei Oktaven tiefer
   const k = t.abc.indexOf('\n', t.abc.indexOf('\nK:') + 1);
   const body = t.abc.slice(k + 1).replace(/([_^=]*)([A-Ga-g])([,']*)/g, (all, acc, L, marks) => {
     const lvl = (L === L.toLowerCase() ? 1 : 0) + (marks.match(/'/g) || []).length - (marks.match(/,/g) || []).length - 2;
     return acc + (lvl >= 1 ? L.toLowerCase() + "'".repeat(lvl - 1) : L.toUpperCase() + ','.repeat(-lvl));
   });
-  t.abc = withClef(t.abc.slice(0, k + 1) + body);
+  t.abc = clefAbc(t.abc.slice(0, k + 1) + body);
   return t;
 }
 

@@ -12,6 +12,7 @@
 // check: B-Stimme noch nicht von einem Menschen gegengehört.
 
 import { songById } from './songs.js';
+import { instShift } from './settings.js';
 
 export const DUETS = [
   {
@@ -950,12 +951,17 @@ export function duetSong(id) {
   const x = duetOf(id);
   if (!x) return null;
   const { duet, voice } = x;
+  // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): beide Stimmen werden eine None tiefer angezeigt und gespielt –
+  // dort reichen die Trompeten- und Klarinettenklänge nicht hinunter, deshalb klingen beide wie eine Posaune.
+  const low = !!instShift();
+  const programs = low ? { A: 57, B: 57 } : duet.programs;
+  const sounds = low ? { A: 'Posaune', B: 'Posaune' } : duet.sounds || VOICE_SOUND;
   return {
     id, title: `${duet.title} · Stimme ${voice}`, group: 'zweistimmig', qpm: duet.qpm,
     key: duet.key, signs: duet.signs, range: duet.voices[voice].range, source: duet.source, check: duet.check,
     abc: voiceAbc(duet.abc, voice),
-    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, duet.programs), index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text,
-      sounds: duet.sounds || VOICE_SOUND, natural: !!duet.natural },
+    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text,
+      sounds, natural: !!duet.natural },
   };
 }
 
