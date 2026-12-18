@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.41.0 – 18.12.2026
+- **Fünf Volks- und Kinderlieder jetzt auch zweistimmig:** Kuckuck, Alle Vögel sind schon da, Kommt ein Vogel geflogen, Der Mond ist aufgegangen und Die Gedanken sind frei. Stimme A ist die bekannte Melodie, Stimme B eine eigene zweite Stimme, meist tiefer. Bei „Die Gedanken sind frei“ liegt die Melodie stellenweise schon ganz unten – dort hält Stimme B einen tiefen Ton.
+- Die neuen B-Stimmen sind noch nicht am Instrument gegengehört.
+
 ## 0.40.0 – 18.12.2026
 - **Sechs weitere zweistimmige Weihnachtslieder:** Alle Jahre wieder, Leise rieselt der Schnee, O du fröhliche, Kling Glöckchen, Ihr Kinderlein kommet und Lasst uns froh und munter sein. Stimme A ist die bekannte Melodie, Stimme B eine eigene zweite Stimme, meist eine Terz tiefer. Wie bei den anderen zweistimmigen Stücken: allein üben, mitspielen oder zusammen spielen.
 - Die neuen B-Stimmen sind noch nicht am Instrument gegengehört.
