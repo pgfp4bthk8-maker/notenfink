@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.42.0 – 18.12.2026
+- **Jetzt sind alle Lieder auch zweistimmig.** Neu unter „Zweistimmig: A + B“: Morgen kommt der Weihnachtsmann, Jingle Bells, Kommet ihr Hirten, Süßer die Glocken, Es ist ein Ros entsprungen, Morgen Kinder wird’s was geben, Te Deum, Trumpet Voluntary, Tochter Zion, Fuchs du hast die Gans gestohlen und Muss i denn. Stimme A ist die bekannte Melodie, Stimme B eine eigene zweite Stimme, meist tiefer.
+- Die neuen B-Stimmen sind noch nicht am Instrument gegengehört.
+
 ## 0.41.0 – 18.12.2026
 - **Fünf Volks- und Kinderlieder jetzt auch zweistimmig:** Kuckuck, Alle Vögel sind schon da, Kommt ein Vogel geflogen, Der Mond ist aufgegangen und Die Gedanken sind frei. Stimme A ist die bekannte Melodie, Stimme B eine eigene zweite Stimme, meist tiefer. Bei „Die Gedanken sind frei“ liegt die Melodie stellenweise schon ganz unten – dort hält Stimme B einen tiefen Ton.
 - Die neuen B-Stimmen sind noch nicht am Instrument gegengehört.
