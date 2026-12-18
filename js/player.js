@@ -5,6 +5,7 @@
 import { meterBeats } from './songs.js';
 import { inst } from './settings.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
+import { withClef } from './exercises.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks } from './notemarks.js';
 import { createCatcher } from './blitz.js';
@@ -54,7 +55,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
   // opts.abc: das Lied so, wie es angezeigt wird (z. B. mit klingenden Klavier-Akkorden, js/chords.js)
   // opts.marks: Griffe/Namen unter den Noten ('griff' | 'name' | 'beide', js/notemarks.js, seit 0.21.0)
-  const abc = opts.marks ? withNoteMarks(opts.abc || song.abc, opts.marks) : (opts.abc || song.abc);
+  // Cello (seit 0.45.0): Bassschlüssel in jede K:-Zeile (die Tonhöhen im ABC bleiben, wie sie sind)
+  const abc = withClef(opts.marks ? withNoteMarks(opts.abc || song.abc, opts.marks) : (opts.abc || song.abc));
   // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
   const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...RENDER, paddingbottom: BEAT_PADDING })[0];
   let visual;
@@ -321,7 +323,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     if (listen && listen.listener) {
       run = {
         listener: listen.listener, level: LEVELS[listen.level] ? listen.level : 'locker', latency: listen.latencyMs || 0,
-        targets: buildTargets(timer.noteTimings, targetOpts), frames: [], next: 0, results: [], musicStart: null, percent,
+        targets: buildTargets(timer.noteTimings, targetOpts).map((t) => (song.pizz ? Object.assign(t, { pizz: true }) : t)),
+        frames: [], next: 0, results: [], musicStart: null, percent,
         lag: 0, offsets: [],   // mitlaufende Bewertung („locker“): Abstand hinter dem Ball
       };
       const r = run;
@@ -486,7 +489,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 function simPlan(targets, musicAt, simErrors) {
   const last = targets.length ? targets[targets.length - 1].end : 1;
   return targets.map((tg, i) => {
-    const n = { at: musicAt + tg.start, dur: tg.end - tg.start, midi: tg.midi };
+    const n = { at: musicAt + tg.start, dur: tg.end - tg.start, midi: tg.midi, pizz: !!tg.pizz };
     if (simErrors === 'tief') { if (n.midi != null) n.midi -= 0.4; }
     else if (simErrors === 'spaet') { n.at += 260 + 300 * tg.start / last + (i % 3 - 1) * 40; n.dur = Math.max(60, n.dur - 60); }
     else if (simErrors && tg.midi != null) {

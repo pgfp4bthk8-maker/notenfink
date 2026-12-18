@@ -74,6 +74,10 @@ export const INSTRUMENTS = {
   // Naturtönen (exercises.js). Vorspielen mit dem Trompetenklang (klingend b – f'' liegt in trumpet-mp3).
   // neuter: „das Jagdhorn“ (für Sätze, siehe instDie() usw.)
   jagdhorn: { id: 'jagdhorn', name: 'Jagdhorn in B (Fürst-Pless)', short: 'Jagdhorn', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'natur', natural: true, neuter: true, whistle: 12, minHz: 100, test: true },
+  // Cello (seit 0.45.0, Wunsch des Nutzers 18.12.2026 für ein Kind, das Cello lernt): klingt wie notiert, Bassschlüssel
+  // (clef, siehe withClef in exercises.js), grip 'saite' = Saite + Finger (celloGrip), eigener Lernpfad. Tiefster Ton
+  // C (65 Hz) → minHz 58. Pfiff zwei Oktaven über dem klingenden Ton. Klang: sounds/cello-mp3 (C2–A4).
+  cello: { id: 'cello', name: 'Cello', short: 'Cello', transpose: 0, program: 42, sounds: 'cello-mp3', soundRange: [36, 69], grip: 'saite', clef: 'bass', neuter: true, whistle: 24, minHz: 58, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Unbekannte oder fehlende Kennung (ältere Sicherungen, neuere Versionen) → Trompete

@@ -2,7 +2,7 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.44.0';
+const CACHE = 'notenfink-v0.45.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
@@ -17,6 +17,8 @@ for (let m = 52; m <= 79; m++) FILES.push(`./sounds/trumpet-mp3/${NOTE_NAMES[m %
 for (let m = 40; m <= 67; m++) FILES.push(`./sounds/trombone-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Klarinettenklang (seit 0.39.0): klingend D3 bis B5 (MIDI 50–82) = notiert e bis c''' für die Klarinette in B
 for (let m = 50; m <= 82; m++) FILES.push(`./sounds/clarinet-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
+// Cello (seit 0.45.0): klingend C2–A4
+for (let m = 36; m <= 69; m++) FILES.push(`./sounds/cello-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 
 // Dateien immer frisch vom Server holen (cache: 'reload'). GitHub Pages erlaubt dem Browser,
 // Dateien 10 Minuten zwischenzuspeichern – ohne 'reload' könnte eine alte Datei im neuen Cache landen.

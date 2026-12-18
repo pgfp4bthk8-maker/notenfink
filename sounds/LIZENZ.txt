@@ -47,3 +47,20 @@ Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
 
 Umfang:    33 Töne, klingend D3 bis B5 (MIDI 50–82). Unverändert übernommen.
            Für die Klarinette in B entspricht das notiert e bis c'''.
+
+
+Celloklang (sounds/cello-mp3/*.mp3)
+===================================
+
+Quelle:    Fluid R3 GM SoundFont, Instrument "Cello" (General MIDI Nr. 43),
+           als einzelne MP3-Töne aus dem Projekt "midi-js-soundfonts" von Benjamin Gleitzman,
+           https://github.com/gleitz/midi-js-soundfonts
+           geladen am 18.12.2026 von der Kopie, die abcjs verwendet:
+           https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/cello-mp3/
+
+Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
+           https://creativecommons.org/licenses/by/3.0/
+           Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
+
+Umfang:    34 Töne, klingend C2 bis A4 (MIDI 36–69). Unverändert übernommen.
+           Das Cello klingt wie notiert (Bassschlüssel): leere C-Saite bis a'.

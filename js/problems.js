@@ -2,7 +2,7 @@
 // Die App merkt sich je Profil, welche Töne oft rot werden (store.js: recordNotes, problemNotes), und baut daraus
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
-import { abcMidi, isNatural, NATURAL, midiOf } from './exercises.js';
+import { abcMidi, isNatural, isCello, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { noteName } from './pitch.js';
 
@@ -33,13 +33,23 @@ const TIPS_ZUG = {
   falsch: 'Im Noten-Blitz verwechselt: Notenname und Zug noch einmal anschauen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname und Zug noch einmal anschauen.',
 };
-export const problemTip = (reason) => (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
+// Cello (seit 0.45.0): Finger und Bogen statt Lippen und Luft
+const TIPS_CELLO = {
+  'zu-hoch': 'Oft zu hoch: den Finger ein kleines Stück weiter nach oben (Richtung Schnecke) setzen und genau hinhören.',
+  'zu-tief': 'Oft zu tief: den Finger ein kleines Stück weiter nach unten (Richtung Steg) setzen und genau hinhören.',
+  'zu-spaet': 'Oft zu spät: den Finger schon vorher aufsetzen und Bogen oder Zupffinger bereithalten.',
+  'zu-kurz': 'Oft zu kurz: den Bogen bis zum Ende der Note weiterziehen.',
+  'nicht-gehoert': 'Oft nicht gehört: kräftiger zupfen oder mehr Gewicht auf den Bogen – und das iPad nah ans Cello stellen.',
+  falsch: 'Im Noten-Blitz verwechselt: Notenname, Saite und Finger noch einmal anschauen.',
+  hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname, Saite und Finger noch einmal anschauen.',
+};
+export const problemTip = (reason) => (isCello() && TIPS_CELLO[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {
   const m = /^pt-(\d+(?:-\d+)*)$/.exec(id || '');
   if (!m) return null;
-  const list = m[1].split('-').map(Number).filter((x) => x >= 52 && x <= 84);
+  const list = m[1].split('-').map(Number).filter((x) => x >= 36 && x <= 84);   // ab 0.45.0 auch Cello-Töne (ab C)
   return list.length ? list.slice(0, 6) : null;
 }
 export const problemTitle = (id) => (parseProblemId(id) ? 'Problem-Töne üben' : '');
