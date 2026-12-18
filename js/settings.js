@@ -21,6 +21,7 @@ export const DEFAULTS = {
   record: true,        // Durchgänge mit Mikrofon aufnehmen, nur auf dem Gerät (seit 0.25.0)
   recBackup: false,    // Aufnahmen in die Sicherung (seit 0.25.0, CLAUDE.md: abwählbar)
   waitSongs: [],       // Lieder/Übungen mit eingeschaltetem Warte-Modus (Ids, seit 0.30.1 – vorher nur in der Sitzung)
+  duetCello: false,    // Duett „Zusammen“/„Mitspielen“: dritte Stimme C (Cello-Bass) dazu (seit 0.49.0)
   duetPartner: {},     // Duett „Zusammen“/„Mitspielen“: Instrument der anderen Stimme je eigenem Instrument,
                        // z. B. { euphonium: 'trompete' }; fehlt = gleiches Instrument (seit 0.47.0)
 };
@@ -47,6 +48,7 @@ export function loadSettings() {
     if (typeof raw.profileId === 'string') s.profileId = raw.profileId;
     if (typeof raw.chords === 'boolean') s.chords = raw.chords;
     if (raw.notation === 'de' || raw.notation === 'en') s.notation = raw.notation;
+    if (typeof raw.duetCello === 'boolean') s.duetCello = raw.duetCello;
     if (raw.duetPartner && typeof raw.duetPartner === 'object') {
       s.duetPartner = {};
       Object.keys(raw.duetPartner).forEach((k) => {

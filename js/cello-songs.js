@@ -7,7 +7,7 @@
 // Lage um die D-Saite. Ändern sich die Cello-Stufen, bleibt die Tabelle gültig; nur „ab Stufe …“ rechnet neu.
 // Leise rieselt braucht in jeder Lage ein cis bzw. dis außerhalb der Griffe des Lernpfads („noch nicht im Lernpfad“).
 
-import { stageConfig, midiOf, MAX_STAGE } from './exercises.js';
+import { stageConfig, celloPitchStage } from './exercises.js';
 import { transposeAbc } from './concert.js';
 import { noteName } from './pitch.js';
 
@@ -49,26 +49,14 @@ export function celloPitches(song) {
   return list;
 }
 
-// Töne, die das Kind in Stufe n greifen kann (Tonumfang, nur leere Saiten am Anfang, erlaubte Finger)
-const playCache = new Map();
-function playable(n) {
-  if (playCache.has(n)) return playCache.get(n);
-  const c = stageConfig(n);
-  const lo = midiOf(c.range[0], 'C'), hi = midiOf(c.range[1], 'C');
-  const only = c.allowed ? c.allowed.map((i) => midiOf(i, 'C')) : null;
-  const set = new Set();
-  for (let m = lo; m <= hi; m++) if ((!only || only.includes(m)) && (!c.okMidi || c.okMidi(m))) set.add(m);
-  playCache.set(n, set);
-  return set;
-}
-
-/** Erste Stufe, ab der alle Töne des Lieds bekannte Griffe sind – null = noch nicht im Lernpfad */
-export function celloStage(song) {
-  const ps = celloPitches(song);
+/** Erste Stufe, ab der alle Töne (MIDI) bekannte Griffe sind – null = noch nicht im Lernpfad */
+export function stageOfPitches(ps) {
   if (!ps.length) return null;
-  for (let n = 1; n <= MAX_STAGE; n++) if (ps.every((m) => playable(n).has(m))) return n;
-  return null;
+  let n = 0;
+  for (const m of ps) { const st = celloPitchStage(m); if (!st) return null; n = Math.max(n, st); }
+  return n;
 }
+export const celloStage = (song) => stageOfPitches(celloPitches(song));
 
 /** Das Lied fürs Cello: Noten und Akkorde umgeschrieben, Bassschlüssel; stage = Stufe des Kindes (gezupft bis Stufe 5) */
 export function celloSong(song, stage) {
