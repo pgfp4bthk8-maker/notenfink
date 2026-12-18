@@ -322,6 +322,148 @@ V:A
 V:B
 E2 E2 EF ED | C2 B,2 C2 z2 |]`,
   },
+  // Volks- und Kinderlieder (seit 0.41.0, Wunsch des Nutzers 18.12.2026): A-Stimme wie in songs.js,
+  // B-Stimme von Claude Code. Wo die Melodie ganz unten liegt (Die Gedanken sind frei), hält B einen tiefen Ton.
+  {
+    id: 'zw-kuckuck',
+    title: 'Kuckuck, Kuckuck, ruft’s aus dem Wald',
+    qpm: 120,
+    key: 'G-Dur', signs: '1 ♯ (fis)',
+    source: 'Volksweise aus Österreich und Bayern, um 1817 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'g\' – d\'\'', text: 'Melodie' },
+      B: { range: 'h – a\'', text: 'Zweite Stimme, tiefer' },
+    },
+    abc: `X:1
+M:3/4
+L:1/8
+K:G
+V:A
+"G"d2 B2 z2 | d2 B2 z2 | "D7"A2 G2 A2 | "G"G6 |
+V:B
+G2 D2 z2 | G2 D2 z2 | F2 E2 F2 | B,6 |
+V:A
+"D7"A2 A2 B2 | c4 A2 | "G"B2 B2 c2 | d4 B2 |
+V:B
+F2 F2 G2 | A4 F2 | G2 G2 A2 | G4 G2 |
+V:A
+d4 B2 | d4 B2 | "D7"c2 B2 A2 | "G"G6 |]
+V:B
+G4 G2 | G4 D2 | A2 G2 F2 | B,6 |]`,
+  },
+  {
+    id: 'zw-alle-voegel',
+    title: 'Alle Vögel sind schon da',
+    qpm: 104,
+    key: 'C-Dur', signs: 'keine',
+    source: 'Volksweise, gedruckt 1844 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – c\'\'', text: 'Melodie' },
+      B: { range: 'g – a\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+V:A
+"C"C3 E G2 c2 | "F"A2 cA "C"G4 | "G7"F3 G "C"E2 C2 | "G7"D4 "C"C2 z2 |
+V:B
+G,3 C E2 E2 | F2 AF E4 | D3 B, C2 G,2 | B,4 C2 z2 |
+V:A
+"C"G2 G2 "G7"F2 F2 | "C"E2 GE "G"D4 | "C"G2 G2 "G7"F2 F2 | "C"E2 GE "G"D4 |
+V:B
+E2 E2 D2 D2 | C2 EC B,4 | E2 E2 D2 D2 | C2 EC B,4 |
+V:A
+"C"C3 E G2 c2 | "F"A2 cA "C"G4 | "G7"F3 G "C"E2 C2 | "G7"D4 "C"C2 z2 |]
+V:B
+G,3 C E2 E2 | F2 AF E4 | D3 B, C2 G,2 | B,4 C2 z2 |]`,
+  },
+  {
+    id: 'zw-kommt-ein-vogel',
+    title: 'Kommt ein Vogel geflogen',
+    qpm: 108,
+    key: 'F-Dur', signs: '1 ♭ (b)',
+    source: 'Volksweise aus Österreich, um 1824 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'e\' – d\'\'', text: 'Melodie' },
+      B: { range: 'a – a\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:3/4
+L:1/8
+K:F
+V:A
+AB | "F"c2 A2 A2 | A2 "C7"G2 GA | B2 G2 Gd | "F"c2 z2 AB |
+V:B
+FG | A2 F2 F2 | F2 E2 EF | G2 E2 EF | A2 z2 FG |
+V:A
+"F"c2 A2 A2 | A2 "C7"G2 GA | B2 E2 E2 | "F"F2 z2 |]
+V:B
+A2 F2 F2 | F2 E2 EF | G2 C2 C2 | A,2 z2 |]`,
+  },
+  {
+    id: 'zw-der-mond',
+    title: 'Der Mond ist aufgegangen',
+    qpm: 80,
+    key: 'F-Dur', signs: '1 ♭ (b)',
+    source: 'Melodie: Johann Abraham Peter Schulz, 1790 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'f\' – d\'\'', text: 'Melodie' },
+      B: { range: 'a – a\'', text: 'Zweite Stimme, tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:F
+V:A
+F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 | A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 |
+V:B
+C2 | E2 D2 G2 F2 | E4 C2 F2 | F2 F2 F2 A2 | D4 F2 F2 |
+V:A
+A2 A2 "Bb"B2 "F"A2 | "C"G6 "F"F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 |
+V:B
+F2 F2 D2 F2 | E6 C2 | E2 D2 G2 F2 | E4 C2 F2 |
+V:A
+A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 | A2 A2 "Bb"B2 "F"A2 | "C7"G2 G2 "F"F2 |]
+V:B
+F2 F2 F2 A2 | D4 F2 F2 | F2 F2 D2 F2 | E2 E2 A,2 |]`,
+  },
+  {
+    id: 'zw-gedanken-frei',
+    title: 'Die Gedanken sind frei',
+    qpm: 112,
+    key: 'G-Dur', signs: '1 ♯ (fis)',
+    source: 'Volksweise, um 1810–1820, gedruckt 1842 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'g – h\'', text: 'Melodie' },
+      B: { range: 'g – g\'', text: 'Zweite Stimme, tiefer; wo die Melodie ganz unten ist, ein Halteton' },
+    },
+    abc: `X:1
+M:3/4
+L:1/8
+K:G
+V:A
+DD | "G"G2 G2 BG | D4 D2 | "D7"C2 A,2 D2 | "G"B,2 G,2 D2 |
+V:B
+B,B, | D2 D2 GD | B,4 B,2 | A,4 A,2 | G,4 B,2 |
+V:A
+G2 G2 BG | D4 D2 | "D7"C2 A,2 D2 | "G"B,2 G,2 G2 |
+V:B
+D2 D2 GD | B,4 B,2 | A,4 A,2 | G,4 B,2 |
+V:A
+"D"F2 A2 A2 | "G"G2 B2 B2 | "D"F2 A2 A2 | "G"G2 B2 G2 |
+V:B
+D2 F2 F2 | B,2 G2 G2 | D2 F2 F2 | B,2 G2 D2 |
+V:A
+"C"E2 E2 GE | "G"D4 DB | BA G2 "D7"F2 | "G"G4 |]
+V:B
+C2 C2 EC | B,4 B,G | D2 E2 D2 | B,4 |]`,
+  },
 ];
 
 export const VOICES = ['A', 'B'];
