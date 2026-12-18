@@ -304,6 +304,25 @@ const CELLO_STAGES = [
     example: { m: '4/4', k: 'D', abc: 'D,6E,2 F,4 D,4 | F,6G,2 A,8 |]' } },
 ];
 
+/**
+ * Erste Cello-Stufe, in der der Ton m (MIDI) greifbar ist – sonst null. Rechnet direkt mit CELLO_STAGES (wie
+ * stageConfig: Tonumfang, only, fingers), also unabhängig vom Instrument des Profils: Die Cello-Bassstimme in den
+ * Duetten (cello-bass.js) muss für alle Profile gleich aussehen (seit 0.49.0).
+ */
+export function celloPitchStage(m) {
+  let range = null, only = null, fingers = null;
+  for (let s = 1; s <= CELLO_STAGES.length; s++) {
+    const st = CELLO_STAGES[s - 1];
+    if (st.range) { range = st.range; only = st.only || null; }
+    if (st.fingers) fingers = st.fingers;
+    if (!range || m < midiOf(range[0], 'C') || m > midiOf(range[1], 'C')) continue;
+    if (only && !only.some((i) => midiOf(i, 'C') === m)) continue;
+    if (fingers && !fingers.includes(celloOffset(m))) continue;
+    return s;
+  }
+  return null;
+}
+
 // Euphonium in C und Posaune im Bassschlüssel (seit 0.46.0): derselbe Lernpfad wie die Trompete, angezeigt eine None
 // tiefer (aus C-Dur wird B-Dur, siehe js/concert.js). Titel und Erklärungen hier mit klingenden Namen und den Linien
 // im Bassschlüssel (Linien von unten: G B d f a, Zwischenräume: A c e g). Griff bzw. Zug aus der B-Notation (m = MIDI).

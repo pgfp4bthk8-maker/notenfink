@@ -8,7 +8,7 @@
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
-import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, pairAbc } from './duets.js';
+import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, pairAbc, duetBass } from './duets.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear } from './finch.js';
 import { viewReport } from './report.js';
@@ -17,7 +17,8 @@ import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
   instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES } from './settings.js';
 import { shownInfo } from './concert.js';
-import { hasCelloVersion, celloSong, celloStage, celloKey } from './cello-songs.js';
+import { hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
+import { BASS_KEY } from './cello-bass.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
@@ -54,7 +55,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.48.0';
+export const APP_VERSION = '0.49.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -263,7 +264,7 @@ function goalHome(p, d) {
 // Zweistimmige Stücke (seit 0.39.0): eine Karte je Stück, Sterne je Stimme
 // Jagdhorn (seit 0.45.0): nur die zweistimmigen Jagdsignale, sonst nur die Lieder-Duette
 function duetsHome(p, d) {
-  if (isCello()) return '';   // Cello (seit 0.45.0): noch keine Duette (dritte Stimme kommt später)
+  if (isCello()) return trioHome(p, d);
   const nat = isNatural();
   const list = DUETS.filter((x) => !!x.natural === nat);
   if (!list.length) return '';
@@ -275,6 +276,26 @@ function duetsHome(p, d) {
       </a>`).join('');
   return `<section><h2>${nat ? 'Jagdsignale zweistimmig' : 'Zweistimmig: A + B'}</h2>
     <p class="muted">${nat ? 'Rosners 1. und 2. Stimme (Pless 1898): A ist die 1. Stimme, B die 2. Stimme. ' : ''}Jede Stimme allein üben, zur anderen Stimme aus der App mitspielen – oder mit einem Freund zusammen.</p>
+    <div class="cards">${cards}</div></section>`;
+}
+
+// Cello (seit 0.49.0): die Lied-Duette als Trio – das Cello spielt Stimme C (Bass aus den Akkorden), klingend in der
+// Tonart der Bläser (meist B-, Es-, F-Dur). Wie bei den Liedern mit „ab Stufe …“, wenn Griffe noch fehlen.
+function trioHome(p, d) {
+  const u = p ? unlockedStage(p) : 1;
+  const list = DUETS.filter((x) => !x.natural).map((x) => ({ x, b: duetBass(x) })).filter((y) => y.b)
+    .map((y) => ({ ...y, st: stageOfPitches(y.b.pitches) }));
+  if (!list.length) return '';
+  const cards = list.map(({ x, b, st }) => `
+      <a class="card" href="#/lied/${esc(voiceId(x, 'C'))}">
+        <span class="card-title">${esc(x.title)}</span>
+        <span class="card-meta">${esc((BASS_KEY[b.key] || [b.key])[0])} · ${esc(timeSig(x.abc))}${st && st <= u ? '' : ` · ${st ? `ab Stufe ${st}` : 'noch nicht im Lernpfad'}`}</span>
+        ${p ? starsHtml(songResult(d, p.id, voiceId(x, 'C')).stars || 0) : ''}
+      </a>`).join('');
+  return `<section><h2>Zusammenspielen: A + B + Cello</h2>
+    <p class="muted">Das Cello spielt Stimme C – den Bass, lange Töne. Sie steht in der Tonart, in der Trompete und Klarinette
+      klingen, deshalb kommen hier Töne wie b und es vor (oft mit dem 2. Finger). Allein üben, zu A und B aus der App
+      mitspielen – oder mit Geschwistern und Freunden zusammen.</p>
     <div class="cards">${cards}</div></section>`;
 }
 
@@ -769,22 +790,32 @@ function viewSong(id) {
   const dmode = duet ? (loop ? 'allein' : duetModeOf.get(duet.id) || 'allein') : null;
   const both = dmode === 'mit' || dmode === 'zusammen';
   const info = shownInfo(song);   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
-  const other = duet ? otherVoice(duet.voice) : null;
+  const celloVoice = !!duet && duet.voice === 'C';   // Cello-Profil spielt Stimme C (seit 0.49.0)
+  const other = duet ? (celloVoice ? 'A' : otherVoice(duet.voice)) : null;
   // Zwei Instrumente im Duett (seit 0.47.0, Wunsch des Nutzers 18.12.2026: Trompete + Euphonium auf einem iPad):
   // Bei „Mitspielen“ und „Zusammen“ steht die andere Stimme in der Schreibweise und im Klang des Partners
   // (z. B. Trompete im Violinschlüssel in B über dem Euphonium im Bassschlüssel). Gemerkt je eigenem Instrument.
   const myChoice = choiceOf(currentProfile());
   const canPair = !!duet && !duet.natural && !isCello();
   const partner = canPair && both ? loadSettings().duetPartner[myChoice] || '' : '';
-  const mixed = !!partner && partner !== myChoice;
-  const partnerInst = mixed ? choiceInst(partner) : null;
-  const pairInst = mixed ? { [duet.voice]: instrument, [other]: partnerInst } : null;
+  const partnerInst = !!partner && partner !== myChoice ? choiceInst(partner) : null;
+  // Trio mit Cello-Bass (seit 0.49.0): beim Cello immer, sonst mit dem Schalter „+ Cello“ (Gerät, duetCello)
+  const trio = both && !!duet && !!duet.bass && (celloVoice || loadSettings().duetCello);
+  const mixed = !!partnerInst || trio;
+  // Instrumente je Stimme: Cello-Profil liest A und B wie im Stück (B-Noten, Trompete und Klarinette);
+  // sonst eigene Stimme = eigenes Instrument, andere = Partner (oder wie ich). Klang ohne Partner wie bisher je Stück.
+  const pairInst = !mixed ? null : celloVoice ? { A: choiceInst('trompete'), B: choiceInst('klarinette') }
+    : { [duet.voice]: instrument, [other]: partnerInst || instrument };
+  const pairPrograms = mixed && !partnerInst ? duet.programs : null;
+  const others = celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
+    : `Stimme ${other} (klingt wie ${partnerInst ? esc(partnerInst.short) : esc(duet.sounds[other])})${trio ? ' und den Cello-Bass (Stimme C)' : ''}`;
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
-  const demoLabel = () => (both ? '🔊 Beide anhören' : '🔊 Vorspielen');
+  const demoLabel = () => (trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');
   const duetTip = !duet ? '' : dmode === 'mit'
-    ? `🎶 <b>Mitspielen:</b> Die App spielt Stimme ${other} (klingt wie ${mixed ? partnerInst.short : duet.sounds[other]}), du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
+    ? `🎶 <b>Mitspielen:</b> Die App spielt ${others}, du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
     : dmode === 'zusammen'
-      ? (mixed ? `👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
+      ? (trio ? `👫 <b>Zusammen:</b> Für drei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)}, Stimme C fürs Cello (unten), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
+        : mixed ? `👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
         : '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.')
       : `🎯 <b>Allein:</b> Nur Stimme ${duet.voice} (${esc(duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
   const hasChords = !ex && /"[A-H]/.test(both ? duet.abc : song.abc);
@@ -826,9 +857,11 @@ function viewSong(id) {
     </div>
     ${duet && !loop ? `<div class="duet-bar">
       <span class="duet-label">Stimme</span>
-      ${VOICES.map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v}</a>`).join('')}
+      ${celloVoice ? '<span class="chip on" aria-current="true">C · Cello</span>'
+    : VOICES.map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v}</a>`).join('')}
       <span class="duet-label">So üben</span>
       ${DUET_MODES.map((m) => `<button class="chip${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${m.label}</button>`).join('')}
+      ${canPair && both && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme C: Bass fürs Cello">🎻 + Cello</button>` : ''}
       ${canPair && both ? `<label class="duet-label" for="partner">Stimme ${other} für</label>
       <select id="partner" class="duet-partner">
         <option value="">${esc(instrument.short)} (wie ich)</option>
@@ -1052,7 +1085,8 @@ function viewSong(id) {
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
     // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Akkorde klingend wie die Noten (steps = instShift())
     // Zwei Instrumente: Akkorde gehören zu Stimme A und stehen in deren Schreibweise (pairAbc verschiebt sie nicht mehr)
-    abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst)
+    abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst,
+      { programs: pairPrograms, bass: trio ? duet.bass : null })
       : chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: instShift(), notation: settings.notation }),
     mixed,
   });
@@ -1147,6 +1181,13 @@ function viewSong(id) {
   });
   // Zweistimmig: Übe-Art wechseln (Stimme wechseln = Link auf die andere Stimme)
   // Instrument der anderen Stimme (seit 0.47.0), gemerkt je eigenem Instrument
+  // Cello-Bass dazu an/aus (seit 0.49.0)
+  const trioBtn = $('#trio');
+  if (trioBtn) trioBtn.addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    saveSettings({ duetCello: !loadSettings().duetCello });
+    route();
+  });
   const partnerSel = $('#partner');
   if (partnerSel) partnerSel.addEventListener('change', () => {
     if (player.state === 'play' || player.state === 'loading') { partnerSel.value = partner; return; }

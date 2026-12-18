@@ -14,6 +14,7 @@
 import { songById } from './songs.js';
 import { instShift } from './settings.js';
 import { transposeAbc } from './concert.js';
+import { celloBass, BASS_KEY } from './cello-bass.js';
 
 export const DUETS = [
   {
@@ -893,14 +894,28 @@ DUETS.push(
 );
 
 export const VOICES = ['A', 'B'];
-const SUFFIX = { A: '-a', B: '-b' };
+const SUFFIX = { A: '-a', B: '-b', C: '-c' };
+// Dritte Stimme „C“ fürs Cello (seit 0.49.0): einfacher Bass aus den Akkorden (cello-bass.js), nur Lied-Duette
+export const TRIO = ['A', 'B', 'C'];
+const bassCache = new Map();
+/** Cello-Bass eines Duetts (einmal erzeugt) – null bei Jagdsignalen oder ohne Akkorde */
+export function duetBass(duet) {
+  if (duet.natural) return null;
+  if (!bassCache.has(duet.id)) {
+    let b = null;
+    try { b = celloBass(duet.abc); } catch (e) { b = null; }
+    bassCache.set(duet.id, b);
+  }
+  return bassCache.get(duet.id);
+}
 
 /** Stück und Stimme aus einer Lied-Kennung wie 'zw-o-tannenbaum-b' → { duet, voice } oder null */
 export function duetOf(id) {
-  const m = /^(zw-.+)-(a|b)$/.exec(id || '');
+  const m = /^(zw-.+)-(a|b|c)$/.exec(id || '');
   if (!m) return null;
   const duet = DUETS.find((d) => d.id === m[1]);
-  return duet ? { duet, voice: m[2].toUpperCase() } : null;
+  if (!duet || (m[2] === 'c' && duet.natural)) return null;
+  return { duet, voice: m[2].toUpperCase() };
 }
 export const voiceId = (duet, voice) => duet.id + SUFFIX[voice];
 export const otherVoice = (voice) => (voice === 'A' ? 'B' : 'A');
@@ -936,7 +951,9 @@ export const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };
  * Akkorde stehen in Stimme A und werden mit ihr umgeschrieben (vorher chordsForDisplay mit steps = shift von A).
  * Der Player bekommt dazu opts.mixed: keine weitere Verschiebung, Vorspielen ohne midiTranspose.
  */
-export function pairAbc(abc, insts) {
+// opts.programs: Klang je Stimme statt dem des Instruments (Stück ohne gewählten Partner: wie bisher Trompete/Klarinette).
+// opts.bass (seit 0.49.0): Cello-Bass aus duetBass() als dritte Stimme C (klingend, Bassschlüssel, Cello-Klang).
+export function pairAbc(abc, insts, opts = {}) {
   const { head, body } = splitAbc(abc);
   const per = {};
   VOICES.forEach((v) => {
@@ -946,13 +963,16 @@ export function pairAbc(abc, insts) {
     const lines = one.split('\n');
     const k = lines.findIndex((l) => /^K:/.test(l));
     const key = lines[k].replace(/^K:\s*/, '').replace(/\s*clef=\S+/, '').trim();
-    per[v] = { key, clef, lines: lines.slice(k + 1).filter((l) => l.trim()), program: i.program, tr: s ? 0 : i.transpose };
+    per[v] = { key, clef, lines: lines.slice(k + 1).filter((l) => l.trim()),
+      program: opts.programs ? opts.programs[v] : i.program, tr: s ? 0 : i.transpose };
   });
+  const voices = opts.bass ? TRIO : VOICES;
+  if (opts.bass) per.C = { key: opts.bass.key, clef: 'bass', lines: opts.bass.lines.slice(), program: 42, tr: 0 };
   const out = head.filter((l) => !/^K:/.test(l)).concat(`K:${per.A.key} clef=${per.A.clef}`);
-  const cur = { A: per.A.key, B: per.B.key };
-  const first = { A: true, B: true };
-  while (per.A.lines.length || per.B.lines.length) {
-    VOICES.forEach((v) => {
+  const cur = {}, first = {};
+  voices.forEach((v) => { cur[v] = per[v].key; first[v] = true; });
+  while (voices.some((v) => per[v].lines.length)) {
+    voices.forEach((v) => {
       const p = per[v];
       if (!p.lines.length) return;
       if (first[v]) {
@@ -993,17 +1013,26 @@ export function duetSong(id) {
   const x = duetOf(id);
   if (!x) return null;
   const { duet, voice } = x;
+  const bass = duetBass(duet);
+  if (voice === 'C' && !bass) return null;
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): beide Stimmen werden eine None tiefer angezeigt und gespielt –
   // dort reichen die Trompeten- und Klarinettenklänge nicht hinunter, deshalb klingen beide wie eine Posaune.
   const low = !!instShift();
   const programs = low ? { A: 57, B: 57 } : duet.programs;
   const sounds = low ? { A: 'Posaune', B: 'Posaune' } : duet.sounds || VOICE_SOUND;
+  // Stimme C (Cello, seit 0.49.0): klingend im Bassschlüssel, Tonart der Bläser (einen Ganzton unter den B-Noten)
+  const cello = voice === 'C';
+  const head = voiceAbc(duet.abc, 'A').split('\n');
+  const k = head.findIndex((l) => /^K:/.test(l));
+  const bk = bass ? BASS_KEY[bass.key] || [bass.key, ''] : null;
   return {
-    id, title: `${duet.title} · Stimme ${voice}`, group: 'zweistimmig', qpm: duet.qpm,
-    key: duet.key, signs: duet.signs, range: duet.voices[voice].range, source: duet.source, check: duet.check,
-    abc: voiceAbc(duet.abc, voice),
-    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), raw: duet.abc, index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text,
-      sounds, natural: !!duet.natural },
+    id, title: `${duet.title} · Stimme ${voice}${cello ? ' (Cello)' : ''}`, group: 'zweistimmig', qpm: duet.qpm,
+    key: cello ? bk[0] : duet.key, signs: cello ? bk[1] : duet.signs,
+    range: cello ? bass.range : duet.voices[voice].range, source: duet.source + (cello ? '. Cello-Bass aus den Akkorden, von Notenfink erzeugt' : ''), check: duet.check,
+    abc: cello ? [...head.slice(0, k), `K:${bass.key} clef=bass`, ...bass.lines].join('\n') : voiceAbc(duet.abc, voice),
+    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), raw: duet.abc, index: TRIO.indexOf(voice),
+      voiceText: cello ? 'Bass fürs Cello – der Grundton jedes Akkords' : duet.voices[voice].text,
+      sounds, programs: programs || VOICE_PROGRAM, natural: !!duet.natural, bass },
   };
 }
 

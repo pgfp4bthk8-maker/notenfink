@@ -649,5 +649,9 @@ body.tapping { padding-bottom: 160px; }
 .sheet.duet-mit.duet-own-0 .abcjs-v1, .sheet.duet-mit.duet-own-1 .abcjs-v0 { opacity: .45; }
 /* Akkorde fürs Klavier stehen in Stimme A – sie bleiben auch beim Mitspielen in Stimme B gut lesbar */
 .sheet.duet-mit.duet-own-1 .abcjs-v0.abcjs-chord { opacity: 1; }
+/* Trio mit Cello-Bass (seit 0.49.0): beim Mitspielen sind alle fremden Stimmen blass, Akkorde bleiben lesbar */
+.sheet.duet-mit.duet-own-0 .abcjs-v2, .sheet.duet-mit.duet-own-1 .abcjs-v2,
+.sheet.duet-mit.duet-own-2 .abcjs-v0, .sheet.duet-mit.duet-own-2 .abcjs-v1 { opacity: .45; }
+.sheet.duet-mit.duet-own-2 .abcjs-v0.abcjs-chord { opacity: 1; }
 /* Duett mit zwei Instrumenten: Instrument der anderen Stimme (seit 0.47.0) */
 .duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-radius: 12px; border: 3px solid var(--line); background: var(--card); color: var(--ink); max-width: 100%; }

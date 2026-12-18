@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.49.0 – 18.12.2026
+- **Dritte Stimme fürs Cello** 🎻: Alle 27 zweistimmigen Lieder haben jetzt eine Stimme C – einen einfachen Bass mit dem Grundton jedes Akkords, lange Töne im Bassschlüssel.
+- Die Cellostimme steht in der Tonart, in der Trompete und Klarinette klingen (meist B-, Es- oder F-Dur). So klingt alles zusammen. Deshalb kommen Töne wie b und es vor, oft mit dem 2. Finger. Wo Griffe noch fehlen, steht wie bei den Liedern „ab Stufe …“ oder „noch nicht im Lernpfad“.
+- **Im Cello-Profil** stehen die Trios auf der Startseite unter „Zusammenspielen: A + B + Cello“. Stimme C geht allein mit Sternen, mit „Mitspielen“ (die App spielt Trompete und Klarinette dazu) und „Zusammen“ mit allen drei Notenzeilen.
+- **Bei Trompete, Klarinette, Euphonium und Posaune** gibt es bei „Zusammen“ und „Mitspielen“ den neuen Schalter „🎻 + Cello“. Dann steht die Cellostimme als dritte Zeile darunter, und beim Mitspielen spielt die App den Bass mit – das klingt auch allein voller.
+
 ## 0.48.0 – 18.12.2026
 - **Lieder fürs Cello** 🎻: Alle 26 Lieder – Weihnachtslieder, Volks- und Kinderlieder, Klassiker – gibt es jetzt auch im Bassschlüssel.
 - Jedes Lied steht in D-, G- oder C-Dur, den Tonarten aus dem Cello-Lernpfad, und so tief oder hoch, dass es möglichst früh mit leeren Saiten und bekannten Griffen geht. Jingle Bells, Ode an die Freude und Kuckuck gehen schon ab Stufe 4, nur auf der D-Saite.
