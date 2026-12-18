@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.52.0 – 18.12.2026
+- **Bilder für die Instrumente** 🎺: Jedes Instrument hat jetzt ein eigenes buntes Bild im Stil des Finks – Trompete, Posaune, Posaune im Bassschlüssel (mit 𝄢), Klarinette, Jagdhorn, Cello und Euphonium.
+- **Instrument wählen** geht jetzt mit großen Kacheln statt einer Liste – beim ersten Start, bei „Neues Profil“ und bei „Profil ändern“.
+- Auf der Seite **„Wer übt?“** steht das Instrument-Bild neben jedem Namen, auf der **Startseite** neben „Hallo …!“.
+- Bei zweistimmigen Stücken wählst du das Instrument für die andere Stimme jetzt ebenfalls mit kleinen Bild-Knöpfen.
+
 ## 0.51.0 – 18.12.2026
 - **☀️ Aufwärmen fürs Cello** 🎻: Die Karte „Aufwärmen“ gibt es jetzt auch im Cello-Profil – etwa 5 Minuten in vier Schritten:
   - **🙆 Lockern:** Schultern kreisen, Arme ausschütteln, Bogenhaltung bilden – je 10 Sekunden, der Fink sagt an, was dran ist.

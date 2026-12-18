@@ -11,6 +11,7 @@ import { SONGS, GROUPS, songById } from './songs.js';
 import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, pairAbc, duetBass } from './duets.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear } from './finch.js';
+import { instIcon } from './inst-icons.js';
 import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
@@ -56,7 +57,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.51.0';
+export const APP_VERSION = '0.52.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -349,7 +350,7 @@ function viewHome(earn = true) {
     <header class="home-head">
       ${p ? `<a class="home-finch" href="#/album" aria-label="Fink-Album">${finchSvg(96)}</a>` : finchSvg(96)}
       <div class="home-titles">
-        <h1>${p ? `Hallo ${esc(p.name)}!` : 'Notenfink'}</h1>
+        <h1>${p ? `Hallo ${esc(p.name)}! <span class="home-inst" title="${esc(instLabel(instrument))}">${instIcon(choiceOf(p), 44)}</span>` : 'Notenfink'}</h1>
         <p class="lead">Was möchtest du heute spielen?</p>
         ${p ? `<p class="badges">
           <a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${totalStars(d, p.id)} Sterne</a>
@@ -545,8 +546,28 @@ async function viewStage(n) {
 
 // Instrument wählen (seit 0.38.0), je Profil. Seit 0.46.0 eine Auswahl (INST_CHOICES): dazu „Posaune im Bassschlüssel“
 // = instrument 'posaune' + clef 'bass'
-const instSelect = (id, sel) => `<select id="${id}" aria-label="Instrument">${INST_CHOICES.map((k) =>
-  `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(instLabel(choiceInst(k)))}</option>`).join('')}</select>`;
+// Seit 0.52.0 Kacheln mit Icon (inst-icons.js) statt Aufklappliste; der gewählte Wert steht in einem versteckten Feld
+// mit der alten id, damit pickedInst() und die Formulare unverändert bleiben. wireInstPickers() nach jedem Aufbau.
+const INST_SUB = { trompete: 'in B', posaune: 'Violinschlüssel', 'posaune:bass': 'Bassschlüssel', klarinette: 'in B',
+  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C' };
+const instTile = (k, sel, size, name, sub) => `<button type="button" class="inst-tile${k === sel ? ' on' : ''}" role="radio" aria-checked="${k === sel}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
+    ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name)}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
+const instSelect = (id, sel) => `<div class="inst-pick" role="radiogroup" aria-label="Instrument" data-for="${id}">${INST_CHOICES.map((k) => {
+  const i = choiceInst(k);
+  return instTile(k, sel, 56, i.short, [INST_SUB[k], i.test ? 'Test' : ''].filter(Boolean).join(' · '));
+}).join('')}</div><input type="hidden" id="${id}" value="${esc(sel)}">`;
+/** Kacheln anklickbar machen; onPick(wert) optional (sonst nur das versteckte Feld setzen) */
+function wireInstPickers(root, onPick) {
+  root.querySelectorAll('.inst-pick').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('.inst-tile');
+    if (!b) return;
+    const v = b.dataset.choice;
+    if (onPick && onPick(v, g) === false) return;
+    g.querySelectorAll('.inst-tile').forEach((t) => { const on = t === b; t.classList.toggle('on', on); t.setAttribute('aria-checked', String(on)); });
+    const input = root.querySelector(`#${g.dataset.for}`);
+    if (input) input.value = v;
+  }));
+}
 const pickedInst = (el) => (el && choiceInst(el.value) ? el.value : 'trompete');
 // Neue Profile mit Instrumenten im Test beginnen auf „locker“
 const newProfileLevel = (choice, level) => (choiceInst(choice).test ? 'locker' : level);
@@ -567,6 +588,7 @@ function viewWelcome() {
       <p class="muted small">Der Name bleibt nur auf diesem Gerät. Weitere Kinder lassen sich später unter „Wechseln“ dazunehmen.</p>
     </main>`;
   const form = app.querySelector('#new');
+  wireInstPickers(app);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = app.querySelector('#name').value.trim();
@@ -600,7 +622,7 @@ function viewProfiles() {
   const cards = d.profiles.map((p) => {
     const st = streak(d, p.id);
     return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
-      <span class="card-title">${esc(p.name)}</span>
+      <span class="card-title">${instIcon(choiceOf(p), 36)} ${esc(p.name)}</span>
       <span class="card-meta">${choiceOf(p) !== 'trompete' ? `${esc(choiceInst(choiceOf(p)).short)}${p.clef === 'bass' ? ' (Bassschlüssel)' : ''} · ` : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
     </button>`;
   }).join('');
@@ -689,6 +711,7 @@ function viewProfiles() {
       </section>` : ''}
     </main>`;
 
+  wireInstPickers(app);
   app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
     saveSettings({ profileId: b.dataset.pick });
     location.hash = '#/';
@@ -864,11 +887,11 @@ function viewSong(id) {
       <span class="duet-label">So üben</span>
       ${DUET_MODES.map((m) => `<button class="chip${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${m.label}</button>`).join('')}
       ${canPair && both && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme C: Bass fürs Cello">🎻 + Cello</button>` : ''}
-      ${canPair && both ? `<label class="duet-label" for="partner">Stimme ${other} für</label>
-      <select id="partner" class="duet-partner">
-        <option value="">${esc(instrument.short)} (wie ich)</option>
-        ${PARTNER_CHOICES.filter((c) => c !== myChoice).map((c) => `<option value="${c}"${c === partner ? ' selected' : ''}>${esc(instLabel(choiceInst(c)))}</option>`).join('')}
-      </select>` : ''}
+      ${canPair && both ? `<span class="duet-label" id="partner-lbl">Stimme ${other} für</span>
+      <div class="inst-pick small duet-partner" id="partner" role="radiogroup" aria-labelledby="partner-lbl">
+        ${instTile('', partner, 30, `${instrument.short} (wie ich)`)}
+        ${PARTNER_CHOICES.filter((c) => c !== myChoice).map((c) => instTile(c, partner, 30, choiceInst(c).short, c === 'posaune:bass' ? 'Bass' : '')).join('')}
+      </div>` : ''}
     </div>` : ''}
     <p class="note-msg" id="msg" hidden></p>
     ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
@@ -1190,11 +1213,11 @@ function viewSong(id) {
     saveSettings({ duetCello: !loadSettings().duetCello });
     route();
   });
-  const partnerSel = $('#partner');
-  if (partnerSel) partnerSel.addEventListener('change', () => {
-    if (player.state === 'play' || player.state === 'loading') { partnerSel.value = partner; return; }
-    saveSettings({ duetPartner: { ...loadSettings().duetPartner, [myChoice]: partnerSel.value } });
+  if ($('#partner')) wireInstPickers(app, (v) => {
+    if (player.state === 'play' || player.state === 'loading') return false;
+    saveSettings({ duetPartner: { ...loadSettings().duetPartner, [myChoice]: v } });
     route();
+    return false;
   });
   app.querySelectorAll('[data-dmode]').forEach((b) => b.addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
