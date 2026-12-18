@@ -448,12 +448,126 @@ B,C | "Bb"D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
 "Bb"D4 z2 B,D | "F7"C3 D E2 C2 | "Bb"D3 E F2 FF | "Eb"G2 G2 B2 "F7"AG | "Bb"F4 z2 B,D |
 F2 FG F2 FB | "F7"F2 FE "Bb"D4 | F2 FE D2 DF | "F7"E2 E2 C2 F2 | "Bb"D4 z2 |]`,
   },
+  // Jagdhorn-Stücke (seit 0.43.0, für das Fürst-Pless-Horn in B): von Claude Code selbst geschrieben, nur die
+  // Naturtöne c' g' c'' e'' g'' – bewusst keine echten Jagdsignale, deren Alter und Herkunft sich nicht sicher belegen
+  // ließ (Regel 1). Echte Signale tippt man unter „Eigenes Stück“ ab, sie bleiben auf dem Gerät.
+  {
+    id: 'jh-hoernerruf',
+    title: 'Hörnerruf',
+    group: 'jagdhorn',
+    qpm: 80,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – g\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+C4 G4 | G4 C4 | C2 C2 G4 | G8 |
+G4 C4 | G4 G4 | C2 G2 C4 | C8 |]`,
+  },
+  {
+    id: 'jh-morgenruf',
+    title: 'Morgenruf',
+    group: 'jagdhorn',
+    qpm: 84,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – c\'\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+G2 c2 c4 | G2 c2 c4 | cG cG c2 G2 | C8 |
+C2 G2 c4 | c2 G2 G4 | GG cc G2 C2 | C8 |]`,
+  },
+  {
+    id: 'jh-waldgruss',
+    title: 'Waldgruß',
+    group: 'jagdhorn',
+    qpm: 96,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – e\'\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:C
+C2 G2 c2 | e4 c2 | G2 c2 e2 | c6 |
+e2 e2 c2 | G4 c2 | e2 c2 G2 | c6 |
+c2 e2 c2 | G4 G2 | C2 G2 c2 | e6 |
+e2 c2 G2 | c2 G2 C2 | G2 G2 G2 | C6 |]`,
+  },
+  {
+    id: 'jh-lichtung',
+    title: 'Über die Lichtung',
+    group: 'jagdhorn',
+    qpm: 90,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – e\'\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:6/8
+L:1/8
+K:C
+C2 G c2 e | G3 G3 | c2 e c2 G | c6 |
+e2 e e2 c | G3 c3 | e2 c G2 G | C6 |
+c2 c e2 e | c3 G3 | c2 G G2 G | C6 |]`,
+  },
+  {
+    id: 'jh-fanfare',
+    title: 'Hörner-Fanfare',
+    group: 'jagdhorn',
+    qpm: 88,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'g\' – g\'\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+c3 c e2 g2 | e3 c G4 | c3 c e2 g2 | g8 |
+g3 e c2 e2 | g3 e c4 | e2 c2 G2 e2 | c8 |]`,
+  },
+  {
+    id: 'jh-abendruf',
+    title: 'Abendruf',
+    group: 'jagdhorn',
+    qpm: 72,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'c\' – g\'\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:C
+C4 G2 | c6 | e4 c2 | G6 |
+c4 e2 | g6 | e4 c2 | e6 |
+g4 e2 | c4 G2 | c4 e2 | c6 |
+G4 c2 | e4 c2 | G4 G2 | C6 |]`,
+  },
+  {
+    id: 'jh-rasch',
+    title: 'Rasch durchs Revier',
+    group: 'jagdhorn',
+    qpm: 72,
+    key: 'C (Naturtöne)', signs: 'keine', range: 'g\' – g\'\'',
+    source: 'Von Notenfink geschrieben, im Stil von Jagdsignalen – nur Naturtöne (keine echten Jagdsignale)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/16
+K:C
+c2c2 e2e2 g4 g4 | e2c2 e2g2 c8 | cGcG cGcG c4 e4 | G16 |
+c2c2 e2e2 g4 g4 | g2e2 c2e2 g8 | e2c2 G2c2 e2c2 G4 | c16 |]`,
+  },
 ];
 
 export const GROUPS = [
   { id: 'weihnachten', title: 'Weihnachtslieder' },
   { id: 'klassiker', title: 'Trompeten-Klassiker' },
   { id: 'volkslieder', title: 'Volks- und Kinderlieder' },
+  { id: 'jagdhorn', title: 'Jagdhorn-Stücke (nur Naturtöne)', natural: true },   // nur beim Jagdhorn sichtbar (seit 0.43.0)
 ];
 
 export const songById = (id) => SONGS.find((s) => s.id === id);

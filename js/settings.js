@@ -60,7 +60,7 @@ export function saveSettings(patch) {
 // short: für Sätze („deine Trompete“, „die Posaune“ – beide weiblich). program: General-MIDI-Klang beim Vorspielen,
 // sounds: Ordner in sounds/ (Name wie bei abcjs: <Klang>-mp3), soundRange: klingend vorhandene MP3 (MIDI).
 // minHz: tiefster Ton, den die Tonerkennung sucht (Posaune: notiert fis = klingend E, 82 Hz, mit Luft nach unten).
-// grip: 'ventile', 'zug' oder 'keine' (Klarinette: zu viele Griffe für eine einfache Tabelle, nur Notennamen). whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
+// grip: 'ventile', 'zug', 'natur' (Jagdhorn: nur Naturtöne) oder 'keine' (Klarinette: zu viele Griffe für eine einfache Tabelle, nur Notennamen). whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
 // der Trompete, Nutzer-Entscheidung 09.12.2026). test: Hinweis „(Test)“, solange nicht mit echtem Instrument geprüft.
 export const INSTRUMENTS = {
   trompete: { id: 'trompete', name: 'Trompete in B', short: 'Trompete', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'ventile', whistle: 12, minHz: 100 },
@@ -68,6 +68,12 @@ export const INSTRUMENTS = {
   // Klarinette in B (seit 0.39.0, für zweistimmige Stücke mit einem Freund): gleiche Noten wie die Trompete.
   // Tiefster Ton notiert e = klingend d (147 Hz). Klänge klingend D3–B5 (notiert e–c''').
   klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'keine', whistle: 12, minHz: 120, test: true },
+  // Jagdhorn in B (Fürst-Pless-Horn, seit 0.43.0, Wunsch des Nutzers 18.12.2026 für die Jagdhornbläser): ohne Ventile,
+  // nur Naturtöne – notiert c' g' c'' e'' g'' (in C, ohne Vorzeichen), klingt einen Ganzton tiefer wie die B-Trompete.
+  // grip 'natur': keine Griff-Anzeige, aber Blechbläser-Texte (Lippen, Mundstück). natural: eigener Lernpfad nur mit
+  // Naturtönen (exercises.js). Vorspielen mit dem Trompetenklang (klingend b – f'' liegt in trumpet-mp3).
+  // neuter: „das Jagdhorn“ (für Sätze, siehe instDie() usw.)
+  jagdhorn: { id: 'jagdhorn', name: 'Jagdhorn in B (Fürst-Pless)', short: 'Jagdhorn', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'natur', natural: true, neuter: true, whistle: 12, minHz: 100, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Unbekannte oder fehlende Kennung (ältere Sicherungen, neuere Versionen) → Trompete
@@ -78,3 +84,8 @@ let currentInst = INSTRUMENTS.trompete;
 export function setInstrument(id) { currentInst = instrumentById(id); return currentInst; }
 export const inst = () => currentInst;
 export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');
+// Artikel für Sätze: Trompete, Posaune und Klarinette sind weiblich, das Jagdhorn sächlich (seit 0.43.0)
+export const instDie = () => (currentInst.neuter ? 'das' : 'die');       // Nominativ/Akkusativ: „die Trompete“, „das Jagdhorn“
+export const instDer = () => (currentInst.neuter ? 'dem' : 'der');       // Dativ: „auf der Trompete“, „auf dem Jagdhorn“
+export const instDeine = () => (currentInst.neuter ? 'Dein' : 'Deine');  // „Deine Trompete“, „Dein Jagdhorn“
+export const instSie = () => (currentInst.neuter ? 'es' : 'sie');

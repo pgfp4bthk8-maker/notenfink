@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.43.0 – 18.12.2026
+- **Neu: Jagdhorn in B (Fürst-Pless-Horn)** 📯 (noch im Test) als viertes Instrument im Profil. Das Jagdhorn hat keine Ventile und spielt nur Naturtöne: c' g' c'' e'' g''. Es liest Noten in C wie die Trompete und klingt einen Ganzton tiefer.
+- **Eigener Lernpfad fürs Jagdhorn** mit 10 Stufen, Schritt für Schritt: erst c' und g', dann Pausen, c'', Achtel, 3/4-Takt, e'', punktierte Viertel, 6/8-Takt, g'' und Sechzehntel. Alle Übungen nehmen nur Naturtöne. Statt der Tonleiter gibt es „Naturtöne“ hinauf und hinunter, die Lippenbindungen gehen von Naturton zu Naturton.
+- **Sieben Jagdhorn-Stücke** auf der Startseite, von „Hörnerruf“ (nur c' und g') bis „Rasch durchs Revier“ (mit Sechzehnteln). Sie sind im Stil von Jagdsignalen geschrieben, es sind aber keine echten Jagdsignale. Echte Signale aus den eigenen Noten lassen sich unter „Meine Stücke“ abtippen – dort sind die Naturtöne auf der Klaviatur grün markiert. Sie bleiben nur auf dem Gerät.
+- Noten-Blitz, Gehör mit dem Fink, Problem-Töne, Aufwärmen und Stimmen sind ans Jagdhorn angepasst: nur Naturtöne, keine Griffe, gestimmt wird am Stimmzug.
+- Die Lieder und zweistimmigen Stücke sind beim Jagdhorn ausgeblendet – sie brauchen Töne, die es ohne Ventile nicht gibt. Beim Wechsel zurück zur Trompete ist alles wieder da, auch die Lernstufe.
+
 ## 0.42.0 – 18.12.2026
 - **Jetzt sind alle Lieder auch zweistimmig.** Neu unter „Zweistimmig: A + B“: Morgen kommt der Weihnachtsmann, Jingle Bells, Kommet ihr Hirten, Süßer die Glocken, Es ist ein Ros entsprungen, Morgen Kinder wird’s was geben, Te Deum, Trumpet Voluntary, Tochter Zion, Fuchs du hast die Gans gestohlen und Muss i denn. Stimme A ist die bekannte Melodie, Stimme B eine eigene zweite Stimme, meist tiefer.
 - Die neuen B-Stimmen sind noch nicht am Instrument gegengehört.

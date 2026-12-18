@@ -180,7 +180,11 @@ export function addProfile(d, { name, level = 'locker', a4 = 440, instrument = '
 export const UNLOCK_RUNS = 3;
 export const UNLOCK_SHARE = 0.75;
 const posInt = (v) => (Number.isInteger(v) && v >= 1 ? v : 1);
-export const unlockedStage = (p) => Math.max(posInt(p && p.unlocked), posInt(p && p.stage));
+// Höchste Stufe des Lernpfads (Jagdhorn hat einen kürzeren, seit 0.43.0) – app.js setzt sie bei jedem Ansichtswechsel.
+// Gespeichert wird weiter die ursprüngliche Zahl, damit beim Zurückwechseln des Instruments nichts verloren geht.
+let stageCap = Infinity;
+export function setStageCap(n) { stageCap = n > 0 ? n : Infinity; }
+export const unlockedStage = (p) => Math.min(stageCap, Math.max(posInt(p && p.unlocked), posInt(p && p.stage)));
 export const currentStage = (p) => Math.min(posInt(p && p.stage), unlockedStage(p));
 
 // Wie viele gute „Vom Blatt“-Durchgänge es auf dieser Stufe schon gibt

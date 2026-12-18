@@ -22,6 +22,11 @@ const mod7 = (i) => ((i % 7) + 7) % 7;
 export function blitzPool(stage) {
   const cfg = stageConfig(stage);
   const pool = [];
+  // Jagdhorn (seit 0.43.0): nur die Naturtöne der Stufe
+  if (cfg.allowed) {
+    cfg.allowed.forEach((i) => pool.push({ i, key: 'C', midi: midiOf(i, 'C'), affected: false }));
+    return { cfg, pool };
+  }
   cfg.keys.forEach((key) => {
     for (let i = cfg.range[0]; i <= cfg.range[1]; i++) {
       const affected = !!KEYS[key].acc[mod7(i)];

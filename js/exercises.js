@@ -57,12 +57,15 @@ export const GRIFF = {
 // Nur die übliche Position, keine Wechselpositionen (Nutzer-Entscheidung 09.12.2026).
 export const ZUG = { '0': 1, '2': 2, '1': 3, '1-2': 4, '2-3': 5, '1-3': 6, '1-2-3': 7 };
 export const usesSlide = () => inst().grip === 'zug';
-// Klarinette (seit 0.39.0): keine Griffe, nur Notennamen
-export const hasGrips = () => inst().grip !== 'keine';
+// Klarinette (seit 0.39.0): keine Griffe, nur Notennamen. Jagdhorn (seit 0.43.0): keine Ventile, alles „offen“.
+export const hasGrips = () => inst().grip !== 'keine' && inst().grip !== 'natur';
+export const isReed = () => inst().grip === 'keine';      // Klarinette: Texte ohne Lippen/Brummen
+export const isNatural = () => !!inst().natural;          // Jagdhorn: nur Naturtöne, eigener Lernpfad
 /** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“, Klarinette leer */
 export const gripShort = (grip) => (!grip || !hasGrips() ? '' : usesSlide() ? String(ZUG[grip] || '') : grip);
-/** Text je nach Instrument: Trompete / Posaune (Zugpositionen) / Klarinette (ohne Griffe) */
-export const byGrip = (trumpet, slide, none) => (!hasGrips() && none != null ? none : usesSlide() && slide != null ? slide : trumpet);
+/** Text je nach Instrument: Trompete / Posaune (Zugpositionen) / Klarinette (ohne Griffe) / Jagdhorn (Naturtöne) */
+export const byGrip = (trumpet, slide, none, natur) => (isNatural() ? (natur != null ? natur : trumpet)
+  : isReed() && none != null ? none : usesSlide() && slide != null ? slide : trumpet);
 
 // Naturtöne je Griff (für Lippenbindungen: gleicher Griff, nur Lippen und Luft ändern sich)
 const HARMONICS = {
@@ -73,28 +76,28 @@ const HARMONICS = {
 // Rhythmus-Bausteine. d = Längen (negativ = Pause), b = Schläge, st = ab welcher Stufe, k = 's' (4/4, 3/4) oder 'c' (6/8)
 // w = Grundgewicht beim Auswürfeln
 const CELLS = [
-  { id: 'q', d: [4], b: 1, st: 1, k: 's', w: 3 },
-  { id: 'h', d: [8], b: 2, st: 1, k: 's', w: 1.5 },
-  { id: 'w', d: [16], b: 4, st: 1, k: 's', w: 0.4 },
-  { id: 'qr', d: [-4], b: 1, st: 2, k: 's', w: 0.7 },
-  { id: 'hr', d: [-8], b: 2, st: 2, k: 's', w: 0.35 },
-  { id: 'ee', d: [2, 2], b: 1, st: 4, k: 's', w: 2.5 },
-  { id: 'dh', d: [12], b: 3, st: 5, k: 's', w: 1 },
-  { id: 'dqe', d: [6, 2], b: 2, st: 8, k: 's', w: 1.5 },
-  { id: 'ssss', d: [1, 1, 1, 1], b: 1, st: 11, k: 's', w: 1 },
-  { id: 'ess', d: [2, 1, 1], b: 1, st: 11, k: 's', w: 1 },
-  { id: 'sse', d: [1, 1, 2], b: 1, st: 11, k: 's', w: 1 },
-  { id: 'cdq', d: [6], b: 1, st: 13, k: 'c', w: 2 },
-  { id: 'cqe', d: [4, 2], b: 1, st: 13, k: 'c', w: 2.5 },
-  { id: 'ceee', d: [2, 2, 2], b: 1, st: 13, k: 'c', w: 2 },
-  { id: 'cdqr', d: [-6], b: 1, st: 13, k: 'c', w: 0.6 },
-  { id: 'cdh', d: [12], b: 2, st: 13, k: 'c', w: 0.6 },
+  { id: 'q', jst: 1, d: [4], b: 1, st: 1, k: 's', w: 3 },
+  { id: 'h', jst: 1, d: [8], b: 2, st: 1, k: 's', w: 1.5 },
+  { id: 'w', jst: 1, d: [16], b: 4, st: 1, k: 's', w: 0.4 },
+  { id: 'qr', jst: 2, d: [-4], b: 1, st: 2, k: 's', w: 0.7 },
+  { id: 'hr', jst: 2, d: [-8], b: 2, st: 2, k: 's', w: 0.35 },
+  { id: 'ee', jst: 4, d: [2, 2], b: 1, st: 4, k: 's', w: 2.5 },
+  { id: 'dh', jst: 5, d: [12], b: 3, st: 5, k: 's', w: 1 },
+  { id: 'dqe', jst: 7, d: [6, 2], b: 2, st: 8, k: 's', w: 1.5 },
+  { id: 'ssss', jst: 10, d: [1, 1, 1, 1], b: 1, st: 11, k: 's', w: 1 },
+  { id: 'ess', jst: 10, d: [2, 1, 1], b: 1, st: 11, k: 's', w: 1 },
+  { id: 'sse', jst: 10, d: [1, 1, 2], b: 1, st: 11, k: 's', w: 1 },
+  { id: 'cdq', jst: 8, d: [6], b: 1, st: 13, k: 'c', w: 2 },
+  { id: 'cqe', jst: 8, d: [4, 2], b: 1, st: 13, k: 'c', w: 2.5 },
+  { id: 'ceee', jst: 8, d: [2, 2, 2], b: 1, st: 13, k: 'c', w: 2 },
+  { id: 'cdqr', jst: 8, d: [-6], b: 1, st: 13, k: 'c', w: 0.6 },
+  { id: 'cdh', jst: 8, d: [12], b: 2, st: 13, k: 'c', w: 0.6 },
 ];
 const FINAL = { '4/4': [16], '3/4': [12], '6/8': [12] };
 
 // Der Lernpfad. range = Tonumfang als Stufen-Index (nur angeben, wenn er sich ändert), keys/meters = neu ab hier.
 // explain = Erklärung für das Kind, example = kleines Notenbeispiel (ABC-Körper, L:1/16).
-export const STAGES = [
+const BRASS_STAGES = [
   { title: 'Ganze, Halbe und Viertel', range: [0, 4], keys: ['C'], meters: ['4/4'],
     explain: ['Eine Viertelnote dauert einen Schlag – so lange, wie der Ball von einer Zahl zur nächsten springt.',
       'Eine Halbe (hohler Kopf mit Hals) dauert zwei Schläge, eine Ganze (hohler Kopf ohne Hals) vier.',
@@ -166,7 +169,57 @@ export const STAGES = [
       'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen ausschütteln.'],
     example: { m: '4/4', k: 'C', abc: 'c4 d4 e4 d4 | c16 |]' } },
 ];
-export const MAX_STAGE = STAGES.length;
+
+// Jagdhorn in B (Fürst-Pless-Horn, seit 0.43.0): eigener Lernpfad nur mit Naturtönen. Ohne Ventile entscheiden
+// allein Lippen und Luft, welcher Ton kommt. Notiert c' g' c'' e'' g'' (Stufen-Index 0, 4, 7, 9, 11), immer K:C.
+export const NATURAL = [0, 4, 7, 9, 11];
+const JAGD_STAGES = [
+  { title: 'Die ersten Naturtöne: c\' und g\'', range: [0, 4], keys: ['C'], meters: ['4/4'],
+    explain: ['Das Jagdhorn hat keine Ventile. Welcher Ton kommt, entscheiden nur Lippen und Luft – das nennt man Naturtöne.',
+      'Die ersten zwei: das tiefe c\' (unter den Notenlinien, mit Hilfslinie) und das g\' (auf der zweiten Linie). Für das g\' die Lippen etwas fester und die Luft schneller.',
+      'Eine Viertel dauert einen Schlag, eine Halbe zwei, eine Ganze vier.'],
+    example: { m: '4/4', k: 'C', abc: 'C16 | G16 | C8 G8 | C4 G4 G8 | C16 |]' } },
+  { title: 'Pausen',
+    explain: ['Pausen sind Noten zum Stillsein. Die Viertelpause (die Zickzack-Linie) dauert einen Schlag, die halbe Pause (der kleine Hut) zwei.',
+      'In der Pause schnell einatmen – und im Kopf weiterzählen!'],
+    example: { m: '4/4', k: 'C', abc: 'C4 z4 G4 z4 | G8 z8 | C4 z4 C8 |]' } },
+  { title: 'Das c\'\'', range: [0, 7],
+    explain: ['Über dem g\' kommt der nächste Naturton: das c\'\' im dritten Zwischenraum, eine Oktave über dem tiefen c\'.',
+      'Luft schneller blasen und die Mundwinkel fest halten – nicht stärker aufs Mundstück drücken!'],
+    example: { m: '4/4', k: 'C', abc: 'G8 c8 | c4 G4 c8 | G4 C4 C8 |]' } },
+  { title: 'Achtelnoten',
+    explain: ['Eine Achtelnote dauert einen halben Schlag. Zwei Achtel mit einem Balken passen zusammen in einen Schlag.',
+      'Zählen: „1 und 2 und 3 und 4 und“. Die Zunge stößt jeden Ton leicht an: „ta ta“.'],
+    example: { m: '4/4', k: 'C', abc: 'C2G2 c4 G4 G4 | c2c2 G2G2 C8 |]' } },
+  { title: '3/4-Takt', meters: ['3/4'],
+    explain: ['Im 3/4-Takt hat jeder Takt nur drei Schläge: EINS zwei drei.',
+      'Die punktierte Halbe dauert drei Schläge, also einen ganzen 3/4-Takt.'],
+    example: { m: '3/4', k: 'C', abc: 'C4 G4 c4 | c12 | G4 G4 C4 | C12 |]' } },
+  { title: 'Das e\'\'', range: [0, 9],
+    explain: ['Der nächste Naturton ist das e\'\' im vierten Zwischenraum, ganz oben im Notensystem.',
+      'Zwischen c\'\' und e\'\' liegen die Naturtöne schon nah beieinander – genau hinhören, ob der richtige kommt.'],
+    example: { m: '4/4', k: 'C', abc: 'c4 e4 c4 G4 | c4 e4 c8 | c16 |]' } },
+  { title: 'Punktierte Viertel',
+    explain: ['Ein Punkt hinter einer Note macht sie um die Hälfte länger. Eine punktierte Viertel dauert anderthalb Schläge, danach kommt meist eine Achtel.',
+      'Zählen: „1 (und) 2 und“ – lang … kurz. Das hört man in vielen Jagdsignalen.'],
+    example: { m: '4/4', k: 'C', abc: 'C6G2 c4 G4 | c6e2 c8 |]' } },
+  { title: '6/8-Takt', meters: ['6/8'],
+    explain: ['Im 6/8-Takt hat ein Takt sechs Achtel, man fühlt aber zwei große Schläge: EINS zwei drei VIER fünf sechs.',
+      'Der Ball springt hier zweimal pro Takt – jeder Sprung ist eine punktierte Viertel.'],
+    example: { m: '6/8', k: 'C', abc: 'C4G2 c4G2 | c6 G6 | e4c2 G4c2 | c12 |]' } },
+  { title: 'Das g\'\'', range: [0, 11],
+    explain: ['Das g\'\' sitzt über dem Notensystem (eine Hilfslinie darunter). Es ist der höchste der fünf üblichen Naturtöne.',
+      'Hohe Töne brauchen Ausdauer: zwischendurch Pausen machen und die Lippen ausschütteln.'],
+    example: { m: '4/4', k: 'C', abc: 'c4 e4 g8 | e4 c4 G8 | c16 |]' } },
+  { title: 'Sechzehntel',
+    explain: ['Eine Sechzehntel dauert einen Viertel-Schlag. Vier Sechzehntel mit zwei Balken passen in einen Schlag.',
+      'Zählen: „1 e und e“. Locker bleiben und die Zunge leicht stoßen: „ta ta ta ta“.'],
+    example: { m: '4/4', k: 'C', abc: 'c4 cGce g4 g4 | e2cG c4 c8 |]' } },
+];
+
+// Der Lernpfad des Instruments (live gebunden: app.js ruft syncStages() bei jedem Ansichtswechsel nach setInstrument)
+export let STAGES = BRASS_STAGES;
+export let MAX_STAGE = STAGES.length;
 
 // Posaune (seit 0.38.0): Zeilen der Erklärung, die statt des Griffs die Zugposition nennen.
 // Schlüssel: Stufen-Index (0 = Stufe 1) → Zeilennummer in explain → Text.
@@ -199,6 +252,7 @@ const STAGE_KL = {
 export function stageExplain(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
   const kl = STAGE_KL[STAGES.indexOf(st)] || {};
+  if (isNatural()) return st.explain.slice();
   return st.explain.map((t, i) => byGrip(t, zug[i], kl[i]));
 }
 const TYPE_TIP_ZUG = {
@@ -211,7 +265,7 @@ const TYPE_TIP_KL = {
 };
 
 // Übungsarten. qpm = Zieltempo in Vierteln pro Minute
-export const TYPES = [
+const BRASS_TYPES = [
   { id: 'blatt', title: 'Vom Blatt', icon: '👀', text: 'Jedes Mal neue Noten – lesen und spielen.',
     tip: 'Erst anschauen: Welche Tonart, welcher Takt, wo sind schwierige Stellen? Dann ▶ Los.' },
   { id: 'rhythmus', title: 'Rhythmus', icon: '🥁', text: 'Ein Ton – der Rhythmus ist die Aufgabe.',
@@ -221,7 +275,25 @@ export const TYPES = [
   { id: 'ton', title: 'Lange Töne & Bindungen', icon: '🌬️', text: 'Zum Aufwärmen: Ton halten, Lippen bewegen.',
     tip: 'Über den Noten steht der Griff. Lange Töne ruhig und gerade halten. Bei den Bindungen (Bogen) nicht neu stoßen – nur Lippen und Luft wechseln den Ton.' },
 ];
+// Jagdhorn (seit 0.43.0): statt der Tonleiter die Naturtonreihe, Tipps ohne Griffe
+const JAGD_TYPE = {
+  rhythmus: { tip: 'Alles auf dem g\'. Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.' },
+  tonleiter: { title: 'Naturtöne', text: 'Alle Naturtöne hinauf und hinunter.',
+    tip: 'Gleichmäßig spielen, jeder Ton gleich lang. Nur Lippen und Luft wechseln den Ton – vorher kurz hören, wie er klingen soll.' },
+  ton: { tip: 'Lange Töne ruhig und gerade halten. Bei den Bindungen (Bogen) nicht neu stoßen – nur Lippen und Luft wechseln den Ton.' },
+};
+const JAGD_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, JAGD_TYPE[t.id] || {}));
+export let TYPES = BRASS_TYPES;
 export const typeById = (id) => TYPES.find((t) => t.id === id);
+
+/** Lernpfad und Übungsarten zum Instrument des Profils wählen (nach setInstrument aufrufen) */
+export function syncStages() {
+  const nat = isNatural();
+  STAGES = nat ? JAGD_STAGES : BRASS_STAGES;
+  TYPES = nat ? JAGD_TYPES : BRASS_TYPES;
+  MAX_STAGE = STAGES.length;
+  return MAX_STAGE;
+}
 
 // Was in Stufe n bekannt ist und was neu ist
 export function stageConfig(n) {
@@ -235,14 +307,18 @@ export function stageConfig(n) {
     if (st.meters) meters.push(...st.meters);
   }
   const st = STAGES[n - 1];
+  // Jagdhorn: nur Naturtöne im Tonumfang (sortiert), sonst alle Stufen dazwischen
+  const nat = isNatural();
+  const allowed = nat ? NATURAL.filter((i) => i >= range[0] && i <= range[1]) : null;
   const newPitches = [];
   if (n > 1 && st.range) for (let i = range[0]; i <= range[1]; i++) if (i < prevRange[0] || i > prevRange[1]) newPitches.push(i);
+  const cst = (c) => (nat ? c.jst : c.st);
   return {
-    n, range, keys, meters,
-    cells: CELLS.filter((c) => c.st <= n),
+    n, range, keys, meters, allowed,
+    cells: CELLS.filter((c) => cst(c) <= n),
     focus: {
-      cells: n > 1 ? CELLS.filter((c) => c.st === n).map((c) => c.id) : [],
-      pitches: newPitches,
+      cells: n > 1 ? CELLS.filter((c) => cst(c) === n).map((c) => c.id) : [],
+      pitches: allowed ? newPitches.filter((i) => allowed.includes(i)) : newPitches,
       key: n > 1 && st.keys ? st.keys[0] : null,
       meter: n > 1 && st.meters ? st.meters[0] : null,
     },
@@ -312,7 +388,27 @@ function tonicsIn(range, key) {
 }
 const nearest = (list, x) => list.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
 
+// Jagdhorn: Schritte zwischen benachbarten Naturtönen (Positionen in cfg.allowed), Schluss auf einem c
+function naturalMelody(rng, cfg, count) {
+  const A = cfg.allowed;
+  const isFocus = (i) => cfg.focus.pitches.includes(i);
+  const steps = [[0, 1], [1, 5], [-1, 5], [2, 0.8], [-2, 0.8]];   // Sprünge über einen Naturton hinweg seltener
+  let p = Math.min(1, A.length - 1);   // Start auf dem g'
+  const out = [A[p]];
+  for (let k = 1; k < count; k++) {
+    const cand = steps.map(([s, w]) => [p + s, w]).filter(([q]) => q >= 0 && q < A.length);
+    p = pickWeighted(rng, cand, ([q, w]) => w * (isFocus(A[q]) ? 3 : 1))[0];
+    out.push(A[p]);
+  }
+  if (count >= 2) {
+    const tonics = A.filter((i) => mod7(i) === 0);
+    out[count - 1] = nearest(tonics, out[count - 2]);
+  }
+  return { pitches: out, isFocus };
+}
+
 function melodyFor(rng, cfg, key, count) {
+  if (cfg.allowed) return naturalMelody(rng, cfg, count);
   const [lo, hi] = cfg.range;
   const altered = Object.keys(KEYS[key].acc).map(Number);
   const focusKey = cfg.focus.key === key;
@@ -424,6 +520,17 @@ function genRhythmus(rng, cfg) {
 }
 
 function genTonleiter(rng, cfg) {
+  if (cfg.allowed) {
+    // Jagdhorn: alle Naturtöne hinauf und hinunter, bei wenigen Tönen zweimal; Schluss auf dem c'
+    const A = cfg.allowed;
+    const once = [...A, ...A.slice(0, -1).reverse()];
+    const path = A.length < 4 ? [...once, ...once.slice(1)] : once;
+    const u = cfg.n >= 4 && rng() < 0.5 ? 2 : 4;
+    const ev = path.slice(0, -1).map((i) => ({ len: u, i }));
+    padToBar(ev, '4/4');
+    ev.push({ len: 16, i: A[0] });
+    return { events: ev, meter: '4/4', key: 'C' };
+  }
   const key = cfg.focus.key || pick(rng, cfg.keys);
   const [lo, hi] = cfg.range;
   const tonics = tonicsIn(cfg.range, key);
@@ -465,6 +572,7 @@ function knownMidis(cfg) {
 }
 
 function genTon(rng, cfg) {
+  if (cfg.allowed) return genTonNatural(rng, cfg);
   const known = knownMidis(cfg);
   // Neue Töne der Stufe (als MIDI) – die werden bevorzugt geübt
   const focus = new Set(cfg.focus.pitches.map((i) => midiOf(i, 'C')));
@@ -498,6 +606,30 @@ function genTon(rng, cfg) {
     ev.push({ len: 8, abc: B, midi: b, slurStart: true }, { len: 8, abc: A, midi: a, slurEnd: true });
     ev.push({ len: 8, abc: A, midi: a, slurStart: true }, { len: 8, abc: B, midi: b, slurEnd: true });
     ev.push({ len: k === chosen.length - 1 ? 16 : 12, abc: A, midi: a });
+    if (k < chosen.length - 1) ev.push({ len: 4, rest: true });
+  });
+  return { events: ev, meter: '4/4', key: 'C' };
+}
+
+// Jagdhorn: lange Töne auf allen bekannten Naturtönen, Lippenbindungen zwischen Nachbar-Naturtönen
+function genTonNatural(rng, cfg) {
+  const A = cfg.allowed.map((i) => midiOf(i, 'C'));
+  const focus = new Set(cfg.focus.pitches.map((i) => midiOf(i, 'C')));
+  const tones = [A[0]];
+  [...focus].forEach((m) => { if (tones.length < 4 && !tones.includes(m)) tones.push(m); });
+  A.forEach((m) => { if (tones.length < 4 && !tones.includes(m)) tones.push(m); });
+  const ev = [];
+  tones.forEach((m) => { ev.push({ len: 12, abc: abcMidi(m), midi: m }, { len: 4, rest: true }); });
+  const pairs = [];
+  for (let k = 0; k + 1 < A.length; k++) pairs.push([A[k], A[k + 1]]);
+  pairs.sort((p, q) => (focus.has(q[0]) || focus.has(q[1]) ? 1 : 0) - (focus.has(p[0]) || focus.has(p[1]) ? 1 : 0) || rng() - 0.5);
+  const chosen = pairs.slice(0, 2);
+  chosen.forEach(([a, b], k) => {
+    const X = abcMidi(a), Y = abcMidi(b);
+    ev.push({ len: 8, abc: X, midi: a, slurStart: true }, { len: 8, abc: Y, midi: b, slurEnd: true });
+    ev.push({ len: 8, abc: Y, midi: b, slurStart: true }, { len: 8, abc: X, midi: a, slurEnd: true });
+    ev.push({ len: 8, abc: X, midi: a, slurStart: true }, { len: 8, abc: Y, midi: b, slurEnd: true });
+    ev.push({ len: k === chosen.length - 1 ? 16 : 12, abc: X, midi: a });
     if (k < chosen.length - 1) ev.push({ len: 4, rest: true });
   });
   return { events: ev, meter: '4/4', key: 'C' };
@@ -540,7 +672,7 @@ export function makeExercise(id, seed) {
       ? 'Übung von Notenfink – mit „🎲 Neue Noten“ jedes Mal anders'
       : 'Übung von Notenfink',
     check: false, abc,
-    exercise: { stage: p.stage, type: p.type.id, tip: byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id]) },
+    exercise: { stage: p.stage, type: p.type.id, tip: byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id], p.type.tip) },
   };
 }
 

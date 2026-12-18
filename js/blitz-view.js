@@ -8,7 +8,7 @@
 import {
   BLITZ_NOTES, BLITZ_FAST_MS, BLITZ_HELP_MS, blitzId, makeBlitzRound, createCatcher, stageTitle,
 } from './blitz.js';
-import { KEYS } from './exercises.js';
+import { KEYS, isNatural } from './exercises.js';
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordBlitz, recordNotes, songResult, unlockedStage, currentStage } from './store.js';
 import { noteName } from './pitch.js';
@@ -51,7 +51,7 @@ export function viewBlitz(root, env) {
         <button class="play" id="bz-go" type="button">▶ Los</button>
         <button class="demo" id="bz-skip" type="button" hidden>Weiter ohne Ton ›</button>
       </div>
-      <p class="ex-tip">💡 Erst auf die Vorzeichen am Anfang schauen, dann die Note. ${usesSlide() ? 'Zug einstellen' : 'Griff drücken'}, spielen – sobald der Ton stimmt, kommt die nächste.
+      <p class="ex-tip">💡 ${isNatural() ? 'Erst die Note anschauen: Welcher Naturton ist es?' : 'Erst auf die Vorzeichen am Anfang schauen, dann die Note.'} ${isNatural() ? 'Ton im Kopf hören' : usesSlide() ? 'Zug einstellen' : 'Griff drücken'}, spielen – sobald der Ton stimmt, kommt die nächste.
         Für den dritten Stern im Schnitt schneller als ${BLITZ_FAST_MS / 1000} Sekunden je Note.</p>
       ${prefer.length ? `<p class="info">🎯 Diese Runde übt öfter: <b>${prefer.map((m) => esc(noteName(m))).join(', ')}</b></p>` : ''}
       ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt die Töne selbst.</p>' : ''}

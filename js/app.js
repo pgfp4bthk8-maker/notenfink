@@ -14,7 +14,7 @@ import { finchSvg, setFinchWear } from './finch.js';
 import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
-import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel } from './settings.js';
+import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer } from './settings.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
@@ -29,11 +29,11 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
-  restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, stageProgress, checkUnlock,
+  restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, setStageCap, stageProgress, checkUnlock,
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
@@ -51,7 +51,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.42.0';
+export const APP_VERSION = '0.43.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -88,6 +88,7 @@ function applyLook() {
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
   setFinchWear(finchState(p).wear);   // was der Fink trägt (Fink-Album, seit 0.28.0)
   instrument = setInstrument(p && p.instrument);
+  setStageCap(syncStages());   // Lernpfad zum Instrument (Jagdhorn: nur Naturtöne, seit 0.43.0)
 }
 
 // Strenge und Kammerton gehören zum Profil; ohne Profil gelten die Geräte-Werte
@@ -270,15 +271,19 @@ function duetsHome(p, d) {
 function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
-  const groups = GROUPS.map((g) => {
+  // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
+  const nat = isNatural();
+  const groups = GROUPS.filter((g) => !!g.natural === nat).map((g) => {
     const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
       <a class="card" href="#/lied/${esc(s.id)}">
         <span class="card-title">${esc(s.title)}</span>
         <span class="card-meta">${esc(s.key)} · ${esc(timeSig(s.abc))}</span>
         ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
       </a>`).join('');
-    return `<section><h2>${esc(g.title)}</h2><div class="cards">${cards}</div></section>`;
-  }).join('') + duetsHome(p, d);
+    return `<section><h2>${esc(g.title)}</h2>${g.natural ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
+      nur mit den Naturtönen c' g' c'' e'' g''. Echte Jagdsignale aus deinen Noten kannst du oben unter
+      „Meine Stücke“ → „＋ Stück abtippen“ eingeben – sie bleiben nur auf diesem Gerät.</p>` : ''}<div class="cards">${cards}</div></section>`;
+  }).join('') + (nat ? '' : duetsHome(p, d));
   const st = p ? streak(d, p.id) : null;
   const b = backupStatus();
   app.innerHTML = `
@@ -322,7 +327,7 @@ function exercisesHome(p, d) {
         <span class="card-meta">Atmen, Mundstück, stimmen, lange Töne – etwa 5 Minuten.</span>
       </a><a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
-        <span class="card-meta">Klingt die ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
+        <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
       </a><a class="card ex blitz-card" href="#/blitz">
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
@@ -589,7 +594,9 @@ function viewProfiles() {
         <p class="muted">Die Noten stehen bei allen im Violinschlüssel in B. Die Posaune klingt eine None tiefer
           (eine Oktave und einen Ganzton) – die App hört entsprechend tiefer zu und zeigt Zugpositionen statt Ventilen.
           Die Klarinette liest dieselben Noten wie die Trompete; Griffe zeigt die App bei ihr nicht, nur Notennamen.
-          Sterne und Verlauf bleiben beim Wechseln erhalten. Posaune und Klarinette sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
+          Das Jagdhorn in B (Fürst-Pless-Horn) hat keine Ventile: Es bekommt einen eigenen Lernpfad nur mit den Naturtönen
+          c' g' c'' e'' g'' und eigene Stücke statt der Lieder.
+          Sterne und Verlauf bleiben beim Wechseln erhalten. Posaune, Klarinette und Jagdhorn sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
         <form id="inst-form" class="new-profile">
           ${instSelect('inst-sel', INSTRUMENTS[cur.instrument] ? cur.instrument : 'trompete')}
           <button class="btn" type="submit">Übernehmen</button>
@@ -887,7 +894,7 @@ function viewSong(id) {
     }
     if (tapRun) {
       // Tippen: record(null) liefert 0 Sterne – das sind keine echten 0 Sterne, nur keine Wertung
-      stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit der ${esc(instrument.short)}.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
+      stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit ${instDer()} ${esc(instrument.short)}.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
     } else if (earned) {
       // Seit 0.31.0: Prozent, Tempo und was zum nächsten Stern fehlt (js/stars.js)
       stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${starHintHtml(result.ok, result.total, Number(tempo.value), earned)}`;
