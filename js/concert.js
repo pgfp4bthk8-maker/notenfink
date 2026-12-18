@@ -21,12 +21,17 @@ export function showAbc(abc) {
   const s = instShift();
   if (!abc || !s) return clefAbc(abc);
   if (isShown(abc)) return abc;
+  return transposeAbc(abc, s, inst().clef || 'bass');
+}
+
+/** ABC um s Halbtöne umschreiben (Akkorde bleiben, wie sie sind) und clef setzen – auch für eine einzelne Duett-Stimme */
+export function transposeAbc(abc, s, clef) {
   const ABCJS = window.ABCJS;
   // Akkorde vor strTranspose schützen (als Beschriftung „^§…“): sie sind schon transponiert
   const prot = abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
     : line.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : `"^§${t}"`)))).join('\n');
   const out = ABCJS.strTranspose(prot, ABCJS.renderAbc(document.createElement('div'), prot), s);
-  return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"'), inst().clef || 'bass');
+  return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"'), clef);
 }
 
 // Tonarten eine None (= einen Ganzton) tiefer, mit Vorzeichen – nur für shift -14 (das einzige, was es gibt)

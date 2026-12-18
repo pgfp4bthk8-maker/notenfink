@@ -13,6 +13,7 @@
 
 import { songById } from './songs.js';
 import { instShift } from './settings.js';
+import { transposeAbc } from './concert.js';
 
 export const DUETS = [
   {
@@ -926,6 +927,47 @@ export function voiceAbc(abc, voice) {
 export const VOICE_PROGRAM = { A: 56, B: 71 };
 export const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };
 
+/**
+ * Zusammen mit zwei verschiedenen Instrumenten (seit 0.47.0, Wunsch des Nutzers 18.12.2026: Trompete + Euphonium auf
+ * einem iPad). insts = { A: Instrument, B: Instrument } (aus settings.js). Jede Stimme steht so, wie ihr Spieler liest:
+ * B-Instrumente im Violinschlüssel in B (wie im Stück), Euphonium/Posaune im Bassschlüssel klingend (shift -14).
+ * Klang je Stimme: %%MIDI program + %%MIDI transpose (B-Noten klingen um transpose tiefer, klingend notierte gar nicht).
+ * Jede Zeile bringt Schlüssel (V:) und Tonart ([K:]) selbst mit – sonst „wandern“ sie in abcjs in die andere Stimme.
+ * Akkorde stehen in Stimme A und werden mit ihr umgeschrieben (vorher chordsForDisplay mit steps = shift von A).
+ * Der Player bekommt dazu opts.mixed: keine weitere Verschiebung, Vorspielen ohne midiTranspose.
+ */
+export function pairAbc(abc, insts) {
+  const { head, body } = splitAbc(abc);
+  const per = {};
+  VOICES.forEach((v) => {
+    const i = insts[v], s = i.shift || 0, clef = i.clef || 'treble';
+    let one = [...head, ...body[v]].join('\n');
+    if (s) one = transposeAbc(one, s, clef);
+    const lines = one.split('\n');
+    const k = lines.findIndex((l) => /^K:/.test(l));
+    const key = lines[k].replace(/^K:\s*/, '').replace(/\s*clef=\S+/, '').trim();
+    per[v] = { key, clef, lines: lines.slice(k + 1).filter((l) => l.trim()), program: i.program, tr: s ? 0 : i.transpose };
+  });
+  const out = head.filter((l) => !/^K:/.test(l)).concat(`K:${per.A.key} clef=${per.A.clef}`);
+  const cur = { A: per.A.key, B: per.B.key };
+  const first = { A: true, B: true };
+  while (per.A.lines.length || per.B.lines.length) {
+    VOICES.forEach((v) => {
+      const p = per[v];
+      if (!p.lines.length) return;
+      if (first[v]) {
+        out.push(`V:${v} name="${v}" subname="${v}" clef=${p.clef}`, `%%MIDI program ${p.program}`, `%%MIDI transpose ${p.tr}`);
+        first[v] = false;
+      } else out.push(`V:${v} clef=${p.clef}`);
+      const line = p.lines.shift();
+      out.push(`[K:${cur[v]}] ${line}`);
+      const ks = line.match(/\[K:([^\]]*)\]/g);   // Tonartwechsel in der Zeile gilt ab der nächsten
+      if (ks) cur[v] = ks[ks.length - 1].slice(3, -1).replace(/\s*clef=\S+/, '').trim();
+    });
+  }
+  return out.join('\n');
+}
+
 /** Beide Stimmen untereinander, mit Namen am Zeilenanfang und Klang je Stimme (programs: je Stück, sonst VOICE_PROGRAM) */
 export function duetAbc(abc, programs = VOICE_PROGRAM) {
   const { head, body } = splitAbc(abc);
@@ -960,7 +1002,7 @@ export function duetSong(id) {
     id, title: `${duet.title} · Stimme ${voice}`, group: 'zweistimmig', qpm: duet.qpm,
     key: duet.key, signs: duet.signs, range: duet.voices[voice].range, source: duet.source, check: duet.check,
     abc: voiceAbc(duet.abc, voice),
-    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text,
+    duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), raw: duet.abc, index: VOICES.indexOf(voice), voiceText: duet.voices[voice].text,
       sounds, natural: !!duet.natural },
   };
 }

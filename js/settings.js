@@ -21,6 +21,8 @@ export const DEFAULTS = {
   record: true,        // Durchgänge mit Mikrofon aufnehmen, nur auf dem Gerät (seit 0.25.0)
   recBackup: false,    // Aufnahmen in die Sicherung (seit 0.25.0, CLAUDE.md: abwählbar)
   waitSongs: [],       // Lieder/Übungen mit eingeschaltetem Warte-Modus (Ids, seit 0.30.1 – vorher nur in der Sitzung)
+  duetPartner: {},     // Duett „Zusammen“/„Mitspielen“: Instrument der anderen Stimme je eigenem Instrument,
+                       // z. B. { euphonium: 'trompete' }; fehlt = gleiches Instrument (seit 0.47.0)
 };
 const WAIT_MAX = 300;   // so viele Ids werden höchstens gemerkt
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
@@ -45,6 +47,12 @@ export function loadSettings() {
     if (typeof raw.profileId === 'string') s.profileId = raw.profileId;
     if (typeof raw.chords === 'boolean') s.chords = raw.chords;
     if (raw.notation === 'de' || raw.notation === 'en') s.notation = raw.notation;
+    if (raw.duetPartner && typeof raw.duetPartner === 'object') {
+      s.duetPartner = {};
+      Object.keys(raw.duetPartner).forEach((k) => {
+        if (INST_CHOICES.includes(k) && PARTNER_CHOICES.includes(raw.duetPartner[k])) s.duetPartner[k] = raw.duetPartner[k];
+      });
+    }
   }
   return s;
 }
@@ -93,6 +101,8 @@ export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüssel)', clef: 'bass', shift: -14 };
 // Auswahl im Profil: alle Instrumente, nach der Posaune zusätzlich „Posaune im Bassschlüssel“ (Wert 'posaune:bass')
 export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
+// Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette) und Cello (noch keine Duette)
+export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello');
 export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
 export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
 /** Profil-Felder zu einer Auswahl: { instrument, clef } */

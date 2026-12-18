@@ -58,8 +58,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // Cello (seit 0.45.0): Bassschlüssel in jede K:-Zeile (die Tonhöhen im ABC bleiben, wie sie sind).
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): angezeigt wird klingend, um shift verschoben (showAbc).
   // Intern (Bewertung, Griffe, Antippen) bleibt alles in B-Notation – deshalb rechnet audioSetup() die Tonhöhen zurück.
-  const shift = instShift();
-  const shown = showAbc(opts.abc || song.abc);
+  // opts.mixed (seit 0.47.0): zwei Instrumente im Duett – das ABC bringt Schlüssel und Klang je Stimme schon mit
+  const shift = opts.mixed ? 0 : instShift();
+  const shown = opts.mixed ? opts.abc : showAbc(opts.abc || song.abc);
   const abc = opts.marks ? withNoteMarks(shown, opts.marks, shift) : shown;
   // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
   const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...RENDER, paddingbottom: BEAT_PADDING })[0];
@@ -177,7 +178,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       visualObj: visual, audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
       // Klingend angezeigte Noten (Euphonium) brauchen keine Verschiebung mehr: transpose -14, shift -14 → 0
-      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: (opts.transpose || 0) - shift,   // Posaune: 57 (seit 0.38.0)
+      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.mixed ? 0 : (opts.transpose || 0) - shift,   // Posaune: 57 (seit 0.38.0)
         ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}) },
     });
     await synth.prime();

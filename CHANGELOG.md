@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.47.0 – 18.12.2026
+- **Duette mit zwei verschiedenen Instrumenten auf einem iPad:** Bei „👫 Zusammen“ und „🎶 Mitspielen“ gibt es die neue Auswahl „Stimme A für …“ bzw. „Stimme B für …“. Dort stellt man das Instrument des Partners ein, zum Beispiel Trompete und Euphonium.
+- Jede Stimme steht dann so da, wie ihr Instrument liest: die Trompete oben im Violinschlüssel, das Euphonium darunter im Bassschlüssel. Beide spielen trotzdem genau zusammen – ein Ball, ein Cursor, ein Einzählen.
+- **Mitspielen** klingt jetzt wie das Partner-Instrument in der richtigen Lage: Das Euphonium-Kind übt seine Stimme mit einer echten Trompeten-Stimme dazu, das Trompeten-Kind mit dem Euphonium.
+- Die Wahl merkt sich das iPad je Instrument. „Wie ich“ ist wie bisher: beide Stimmen für das eigene Instrument.
+- Die Klavier-Akkorde stehen dann über Stimme A, in deren Tonart.
+
 ## 0.46.0 – 18.12.2026
 - **Neu: Euphonium in C** (noch im Test). Die Noten stehen im Bassschlüssel und klingen so, wie sie dastehen – wie im Bläserklassen-Heft „Euphonium in C“.
 - **Derselbe Lernpfad, dieselben Lieder wie die Trompete:** Die App schreibt alle Noten eine None tiefer (eine Oktave und einen Ganzton) in den Bassschlüssel um. Aus C-Dur wird B-Dur, aus F-Dur Es-Dur. So lernen Trompete und Euphonium dieselben Töne in derselben Reihenfolge und können zusammenspielen.

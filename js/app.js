@@ -8,14 +8,14 @@
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
-import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES } from './duets.js';
+import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, pairAbc } from './duets.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear } from './finch.js';
 import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
-  instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields } from './settings.js';
+  instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES } from './settings.js';
 import { shownInfo } from './concert.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
@@ -53,7 +53,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.46.0';
+export const APP_VERSION = '0.47.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,13 +62,14 @@ let instrument = inst();   // Instrument des aktuellen Profils, gesetzt in apply
 // Akkorde stehen in der Tonart der Noten (notiert, wie die Trompetennoten). Damit das Klavier passt,
 // stellt der Klavierspieler am Instrument „Transpose“ ein – das sagt dieser Hinweis.
 // Posaune in B (−14): Für Akkorde reicht dieselbe Verschiebung ohne Oktave, also −2 wie bei der Trompete.
-function pianoTransposeText() {
+function pianoTransposeText(i = instrument) {
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Noten und Akkorde stehen klingend → kein Transponieren
-  const t = (instrument.transpose - instShift()) % 12;
+  // i = anderes Instrument (Duett mit zwei Instrumenten: Akkorde stehen über Stimme A in deren Schreibweise)
+  const t = (i.transpose - (i === instrument ? instShift() : i.shift || 0)) % 12;
   if (!t) return 'Das Klavier spielt ohne Transponieren mit.';
   const how = { '-2': 'einen Ganzton tiefer', '2': 'einen Ganzton höher', '-1': 'einen Halbton tiefer', '1': 'einen Halbton höher' }[t]
     || `${Math.abs(t)} Halbtöne ${t < 0 ? 'tiefer' : 'höher'}`;
-  return `Am Klavier „Transpose ${t > 0 ? '+' : '−'}${Math.abs(t)}“ einstellen (${how}), dann passt es zur ${instrument.name}.`;
+  return `Am Klavier „Transpose ${t > 0 ? '+' : '−'}${Math.abs(t)}“ einstellen (${how}), dann passt es zur ${i.name}.`;
 }
 
 // ---------- Profil ----------
@@ -752,12 +753,22 @@ function viewSong(id) {
   const both = dmode === 'mit' || dmode === 'zusammen';
   const info = shownInfo(song);   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
   const other = duet ? otherVoice(duet.voice) : null;
+  // Zwei Instrumente im Duett (seit 0.47.0, Wunsch des Nutzers 18.12.2026: Trompete + Euphonium auf einem iPad):
+  // Bei „Mitspielen“ und „Zusammen“ steht die andere Stimme in der Schreibweise und im Klang des Partners
+  // (z. B. Trompete im Violinschlüssel in B über dem Euphonium im Bassschlüssel). Gemerkt je eigenem Instrument.
+  const myChoice = choiceOf(currentProfile());
+  const canPair = !!duet && !duet.natural && !isCello();
+  const partner = canPair && both ? loadSettings().duetPartner[myChoice] || '' : '';
+  const mixed = !!partner && partner !== myChoice;
+  const partnerInst = mixed ? choiceInst(partner) : null;
+  const pairInst = mixed ? { [duet.voice]: instrument, [other]: partnerInst } : null;
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (both ? '🔊 Beide anhören' : '🔊 Vorspielen');
   const duetTip = !duet ? '' : dmode === 'mit'
-    ? `🎶 <b>Mitspielen:</b> Die App spielt Stimme ${other} (klingt wie ${duet.sounds[other]}), du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
+    ? `🎶 <b>Mitspielen:</b> Die App spielt Stimme ${other} (klingt wie ${mixed ? partnerInst.short : duet.sounds[other]}), du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
     : dmode === 'zusammen'
-      ? '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.'
+      ? (mixed ? `👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
+        : '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.')
       : `🎯 <b>Allein:</b> Nur Stimme ${duet.voice} (${esc(duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
   const hasChords = !ex && /"[A-H]/.test(both ? duet.abc : song.abc);
   if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
@@ -801,6 +812,11 @@ function viewSong(id) {
       ${VOICES.map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v}</a>`).join('')}
       <span class="duet-label">So üben</span>
       ${DUET_MODES.map((m) => `<button class="chip${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${m.label}</button>`).join('')}
+      ${canPair && both ? `<label class="duet-label" for="partner">Stimme ${other} für</label>
+      <select id="partner" class="duet-partner">
+        <option value="">${esc(instrument.short)} (wie ich)</option>
+        ${PARTNER_CHOICES.filter((c) => c !== myChoice).map((c) => `<option value="${c}"${c === partner ? ' selected' : ''}>${esc(instLabel(choiceInst(c)))}</option>`).join('')}
+      </select>` : ''}
     </div>` : ''}
     <p class="note-msg" id="msg" hidden></p>
     ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
@@ -810,8 +826,8 @@ function viewSong(id) {
     <main class="sheet${both ? ` duet duet-own-${duet.index}${dmode === 'mit' ? ' duet-mit' : ''}` : ''}"><div id="notes"></div></main>
     <section class="panel recs" id="recs" hidden></section>
     <button class="tap-pad" id="tap-pad" type="button" ${tapOf.get(id) ? '' : 'hidden'}>👆 Hier tippen – und so lange halten, wie die Note dauert</button>
-    ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Noten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
-    <p class="info hint">${esc(tapHint())}</p>
+    ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Noten${mixed ? ' von Stimme A' : ''}. ${esc(pianoTransposeText(mixed ? pairInst.A : instrument))}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
+    ${mixed ? '' : `<p class="info hint">${esc(tapHint())}</p>`}
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(info.key)} · Vorzeichen: ${esc(info.signs)} · Tonumfang ${esc(info.range)}
       · Zuhören: ${both ? 'aus (zwei Stimmen)' : settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
@@ -1018,12 +1034,16 @@ function viewSong(id) {
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
     // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Akkorde klingend wie die Noten (steps = instShift())
-    abc: chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: instShift(), notation: settings.notation }),
+    // Zwei Instrumente: Akkorde gehören zu Stimme A und stehen in deren Schreibweise (pairAbc verschiebt sie nicht mehr)
+    abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst)
+      : chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: instShift(), notation: settings.notation }),
+    mixed,
   });
   if (!player) return;
   const demoBtn = $('#demo');
   help = attachNoteHelp($('#notes'), player, {
-    transpose: instrument.transpose, canTap: () => !pick && !ladderTimer && player.state !== 'play' && player.state !== 'loading' });
+    // Zwei Instrumente: Name/Griff einer angetippten Note kennt nur das eigene Instrument – dort aus
+    transpose: instrument.transpose, canTap: () => !mixed && !pick && !ladderTimer && player.state !== 'play' && player.state !== 'loading' });
   cleanup.push(() => help.close());
   showRecs();   // Aufnahmen dieser Übung (seit 0.25.0)
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
@@ -1109,6 +1129,13 @@ function viewSong(id) {
     playBtn.textContent = playLabel();
   });
   // Zweistimmig: Übe-Art wechseln (Stimme wechseln = Link auf die andere Stimme)
+  // Instrument der anderen Stimme (seit 0.47.0), gemerkt je eigenem Instrument
+  const partnerSel = $('#partner');
+  if (partnerSel) partnerSel.addEventListener('change', () => {
+    if (player.state === 'play' || player.state === 'loading') { partnerSel.value = partner; return; }
+    saveSettings({ duetPartner: { ...loadSettings().duetPartner, [myChoice]: partnerSel.value } });
+    route();
+  });
   app.querySelectorAll('[data-dmode]').forEach((b) => b.addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     duetModeOf.set(duet.id, b.dataset.dmode);
