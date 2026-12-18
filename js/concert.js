@@ -24,11 +24,14 @@ export function showAbc(abc) {
   return transposeAbc(abc, s, inst().clef || 'bass');
 }
 
-/** ABC um s Halbtöne umschreiben (Akkorde bleiben, wie sie sind) und clef setzen – auch für eine einzelne Duett-Stimme */
-export function transposeAbc(abc, s, clef) {
+/**
+ * ABC um s Halbtöne umschreiben und clef setzen – auch für eine einzelne Duett-Stimme.
+ * Akkorde bleiben, wie sie sind (dort schon passend transponiert), außer chords = true (Cello-Lieder, seit 0.48.0).
+ */
+export function transposeAbc(abc, s, clef, chords = false) {
   const ABCJS = window.ABCJS;
   // Akkorde vor strTranspose schützen (als Beschriftung „^§…“): sie sind schon transponiert
-  const prot = abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
+  const prot = chords ? abc : abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
     : line.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : `"^§${t}"`)))).join('\n');
   const out = ABCJS.strTranspose(prot, ABCJS.renderAbc(document.createElement('div'), prot), s);
   return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"'), clef);

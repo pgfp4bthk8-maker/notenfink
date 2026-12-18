@@ -17,6 +17,7 @@ import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
   instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES } from './settings.js';
 import { shownInfo } from './concert.js';
+import { hasCelloVersion, celloSong, celloStage, celloKey } from './cello-songs.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
@@ -31,7 +32,7 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
@@ -53,7 +54,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.47.0';
+export const APP_VERSION = '0.48.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -109,7 +110,8 @@ async function updateProfile(patch) {
 const seedOf = new Map();
 function songFor(id) {
   const song = songById(id);
-  if (song) return song;
+  // Cello (seit 0.48.0): Lied in Cello-Tonart und Bassschlüssel, gezupft bis zur Bogen-Stufe
+  if (song) return isCello() && hasCelloVersion(song) ? celloSong(song, currentStage(currentProfile())) : song;
   if (id.startsWith('st-')) {
     const piece = getState().pieces.find((x) => `st-${x.id}` === id);
     return piece ? pieceSong(piece) : null;
@@ -261,7 +263,7 @@ function goalHome(p, d) {
 // Zweistimmige Stücke (seit 0.39.0): eine Karte je Stück, Sterne je Stimme
 // Jagdhorn (seit 0.45.0): nur die zweistimmigen Jagdsignale, sonst nur die Lieder-Duette
 function duetsHome(p, d) {
-  if (isCello()) return '';   // Cello (seit 0.45.0): noch keine Stücke im Bassschlüssel
+  if (isCello()) return '';   // Cello (seit 0.45.0): noch keine Duette (dritte Stimme kommt später)
   const nat = isNatural();
   const list = DUETS.filter((x) => !!x.natural === nat);
   if (!list.length) return '';
@@ -276,13 +278,38 @@ function duetsHome(p, d) {
     <div class="cards">${cards}</div></section>`;
 }
 
+// Lieder fürs Cello (seit 0.48.0, Nutzer-Entscheidung 18.12.2026: alle Lieder, passende oben, die anderen mit
+// „ab Stufe …“ – probieren darf das Kind sie trotzdem). Passend = alle Töne sind Griffe bis zur freigeschalteten Stufe.
+function celloSongsHome(p, d) {
+  const u = p ? unlockedStage(p) : 1;
+  const list = SONGS.filter(hasCelloVersion).map((s) => ({ s, st: celloStage(s) }));
+  const fits = (x) => x.st && x.st <= u;
+  const card = (x) => `
+      <a class="card" href="#/lied/${esc(x.s.id)}">
+        <span class="card-title">${esc(x.s.title)}</span>
+        <span class="card-meta">${esc(celloKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
+      </a>`;
+  const now = list.filter(fits);
+  const later = list.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
+  const pizz = !!stageConfig(currentStage(p)).pizz;
+  const first = Math.min(...list.map((x) => x.st || 99));
+  return (now.length ? `<section><h2>Lieder für deine Stufe</h2>
+      <p class="muted">Diese Lieder brauchen nur Griffe, die du schon kennst${pizz ? ' – gezupft (pizz.), bis du in Stufe 6 den Bogen nimmst' : ''}.</p>
+      <div class="cards">${now.map(card).join('')}</div></section>`
+    : `<section><h2>Lieder</h2><p class="muted">Die ersten Lieder passen ab Stufe ${first} – dann kennst du genug Griffe auf der D-Saite.</p></section>`)
+    + (later.length ? `<section><h2>Lieder für später</h2>
+      <p class="muted">Hier fehlen dir noch Griffe – probieren darfst du sie trotzdem. „Griffe“ zeigt unter den Noten, welcher Finger auf welche Saite kommt.</p>
+      <div class="cards">${later.map(card).join('')}</div></section>` : '');
+}
+
 function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
   // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
-  // Cello (seit 0.45.0, Test): noch keine Lieder im Bassschlüssel – nur Lernpfad, Gehör, Blitz und Stimmen
+  // Cello (seit 0.48.0): eigene Lieder-Liste nach Stufe (celloSongsHome), keine Duette
   const nat = isNatural(), cello = isCello();
-  const groups = GROUPS.filter((g) => !cello && !!g.natural === nat).map((g) => {
+  const groups = cello ? celloSongsHome(p, d) + duetsHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g) => {
     const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
       <a class="card" href="#/lied/${esc(s.id)}">
         <span class="card-title">${esc(s.title)}</span>
@@ -314,7 +341,7 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello ? celloSoon() : instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))}</footer>`;
   if (p && earn && !storageProblem()) earnOnHome(p);
@@ -377,17 +404,7 @@ function earHome(p, d) {
     </section>`;
 }
 
-// Cello (seit 0.45.0): Hinweis statt Liedern und eigener Stücke (die Eingabe kennt noch keinen Bassschlüssel)
-function celloSoon() {
-  return `<section>
-      <h2>Lieder</h2>
-      <p class="muted">Lieder fürs Cello im Bassschlüssel – auch als dritte Stimme zum Zusammenspielen – kommen in einer
-        der nächsten Versionen. Bis dahin: Schritt für Schritt durch den Lernpfad oben.</p>
-    </section>`;
-}
-
-// Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Die Eingabe eigener Stücke kennt noch keinen Bassschlüssel.
-// Schon abgetippte Stücke bleiben gespeichert (Violinschlüssel-Profile sehen sie weiter).
+// Euphonium, Posaune im Bassschlüssel, Cello: Eingabe kennt noch keinen Bassschlüssel (Cello-Lieder seit 0.48.0 weiter unten)
 function bassPiecesNote() {
   return `<section>
       <h2>Meine Stücke</h2>
