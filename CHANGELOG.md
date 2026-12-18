@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.51.0 – 18.12.2026
+- **☀️ Aufwärmen fürs Cello** 🎻: Die Karte „Aufwärmen“ gibt es jetzt auch im Cello-Profil – etwa 5 Minuten in vier Schritten:
+  - **🙆 Lockern:** Schultern kreisen, Arme ausschütteln, Bogenhaltung bilden – je 10 Sekunden, der Fink sagt an, was dran ist.
+  - **🎚️ Stimmen:** das Cello-Stimmgerät mit Saitenwahl und Feinstimmer-Tipps.
+  - **🎻 Lange Bogenstriche:** Auf jeder leeren Saite, die du schon kennst, einmal runter (⊓) und einmal rauf (V). Ein Punkt auf der Bogen-Leiste wandert gleichmäßig vom Frosch zur Spitze und zurück – so lernst du, den Bogen gut einzuteilen. Darunter zeigt eine Linie, ob der Ton ruhig bleibt. Am Anfang dauert ein Strich 4 Schläge, später 6 und 8.
+  - **〰️ Saitenwechsel:** zum Schluss weiter zur Übung „Lange Töne & Saitenwechsel“ deiner Stufe.
+- Die Bogenstriche sind von Anfang an dabei, auch wenn die Stücke in den ersten Stufen noch gezupft werden.
+
 ## 0.50.0 – 18.12.2026
 - **✨ Was ist neu?** Nach jedem Update zeigt die App beim Start einmal ein Fenster mit allen Neuerungen der letzten 7 Tage. „Alles klar“ schließt es bis zum nächsten Update.
 - Zum Nachlesen steht ganz unten auf der Startseite der Link „✨ Was ist neu?“ – dort stehen alle Versionen.

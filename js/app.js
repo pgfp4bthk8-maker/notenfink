@@ -56,7 +56,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.50.0';
+export const APP_VERSION = '0.51.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -382,10 +382,10 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(t.text)}</span>
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
-  }).join('') + (isCello() ? '' : `<a class="card ex warm-card" href="#/aufwaermen">
+  }).join('') + `<a class="card ex warm-card" href="#/aufwaermen">
         <span class="card-title">☀️ Aufwärmen</span>
-        <span class="card-meta">Atmen, Mundstück, stimmen, lange Töne – etwa 5 Minuten.</span>
-      </a>`) + `<a class="card ex tune-card" href="#/stimmen">
+        <span class="card-meta">${isCello() ? 'Lockern, stimmen, lange Bogenstriche' : 'Atmen, Mundstück, stimmen, lange Töne'} – etwa 5 Minuten.</span>
+      </a>` + `<a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
         <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
       </a><a class="card ex blitz-card" href="#/blitz">
