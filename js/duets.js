@@ -67,7 +67,7 @@ A,>A, A,2 B,2 | C>C C3 C | B, C D2 C2 | E2 F2 z |]`,
   {
     id: 'zw-stille-nacht',
     title: 'Stille Nacht, heilige Nacht',
-    qpm: 66,
+    qpm: 60,
     key: 'G-Dur', signs: '1 ♯ (fis)',
     source: 'Melodie: Franz Xaver Gruber, 1818 (gemeinfrei), verbreitete Fassung; zweite Stimme in Terzen von Notenfink',
     check: true,

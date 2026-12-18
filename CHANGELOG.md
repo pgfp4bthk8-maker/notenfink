@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.39.1 – 18.12.2026
+- **Stille Nacht ruhiger:** Das Zieltempo ist jetzt 60 statt 66 Viertel pro Minute (im 6/8-Takt ♩. = 40 statt 44). Das gilt für das Lied und für beide Stimmen der zweistimmigen Fassung.
+
 ## 0.39.0 – 18.12.2026
 - **Neu: Zweistimmige Stücke** 🎶 – auf der Startseite unter „Zweistimmig: A + B“: Bruder Jakob (als Kanon), O Tannenbaum, Stille Nacht, Ode an die Freude und Zum Geburtstag viel Glück. Die A-Stimme ist die Melodie, die B-Stimme liegt tiefer.
 - **Drei Arten zu üben**, oben über den Noten zu wählen:

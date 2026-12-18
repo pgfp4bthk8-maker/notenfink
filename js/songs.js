@@ -18,7 +18,7 @@ export const SONGS = [
     id: 'stille-nacht',
     title: 'Stille Nacht, heilige Nacht',
     group: 'weihnachten',
-    qpm: 66,
+    qpm: 60,
     key: 'G-Dur', signs: '1 ♯ (fis)', range: 'g – c\'\'',
     source: 'Melodie: Franz Xaver Gruber, 1818 (gemeinfrei), verbreitete Fassung',
     check: true,
