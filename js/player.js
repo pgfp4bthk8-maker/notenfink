@@ -140,6 +140,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   let lastTop = null;
   let run = null;   // Zuhören in diesem Durchgang: { listener, level, latency, targets, frames, next, results, musicStart, unsub }
   let demo = null;  // Vorspielen in diesem Durchgang: abcjs-Synth, der zu musicAt startet
+  let accomp = false;   // Mitspielen (seit 0.39.0): Die App spielt die andere Stimme, das Kind spielt dazu – ohne Bewertung
   let wait = null;  // Warte-Modus (seit 0.22.0): { listener, targets, idx, catcher, unsub, results, timers }
   let audioCtx = null;
 
@@ -149,7 +150,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
   // Vorspielen vorbereiten: Klänge laden und das Lied im gewählten Tempo vorrechnen (dauert beim ersten Mal kurz).
   // Muss nach einem Fingertipp laufen – Safari erlaubt Ton nur dann.
-  async function prepareDemo(percent) {
+  // extra.voicesOff: Stimmen (Nummern ab 0), die nicht klingen – beim Mitspielen die eigene Stimme (seit 0.39.0).
+  // Zweistimmige Stücke bringen ihren Klang je Stimme selbst mit (%%MIDI program, js/duets.js).
+  async function prepareDemo(percent, extra = {}) {
     if (!ABCJS.synth || !ABCJS.synth.supportsAudio()) throw new Error('kein-audio');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!audioCtx) audioCtx = new AC();
@@ -159,7 +162,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     await synth.init({
       visualObj: visual, audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
-      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.transpose || 0 },   // Posaune: 57 (seit 0.38.0)
+      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.transpose || 0,   // Posaune: 57 (seit 0.38.0)
+        ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}) },
     });
     await synth.prime();
     return synth;
@@ -241,7 +245,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   function endOfMusic() {
     cursor.style.display = 'none';
     stopBeats();
-    if (demo) { const s = demo; setTimeout(() => { if (demo === s) { stopTimer(); setState('stop'); } }, 600); return; }   // Ton ausklingen lassen
+    // Ton ausklingen lassen; Mitspielen endet wie ein Durchgang („Geschafft“), Vorspielen nur mit Stopp
+    if (demo) { const s = demo, acc = accomp; setTimeout(() => { if (demo === s) { stopTimer(); setState(acc ? 'done' : 'stop'); } }, 600); return; }
     if (!run) { stopTimer(); setState('done'); return; }
     // noch kurz weiter zuhören, damit die letzte Note fertig bewertet werden kann
     const L = LEVELS[run.level];
@@ -292,9 +297,10 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // percent: Tempo in Prozent vom Zieltempo des Lieds.
   // listen: null (nicht zuhören) oder { listener, level, latencyMs, simErrors }
   // synth: zum Vorspielen (aus prepareDemo) – dann wird nicht zugehört und nichts gefärbt
-  function start(percent, listen, synth) {
+  function start(percent, listen, synth, withKid) {
     stopTimer();
-    mode = synth ? 'demo' : 'play';
+    accomp = !!(synth && withKid);
+    mode = synth && !accomp ? 'demo' : 'play';
     if (synth) { demo = synth; listen = null; }
     // song.qpm zählt Viertel. abcjs zählt in Schlägen der Taktart (6/8: punktierte Viertel, 2/2: Halbe).
     const bpm = song.qpm * percent / 100 / beats.len;
@@ -360,14 +366,15 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   }
 
   // Vorspielen: erst Klänge laden, dann wie beim Üben einzählen und mit Cursor und Metronom abspielen
-  async function startDemo(percent) {
+  // extra: { voicesOff, accomp } – accomp = Mitspielen: zählt als Durchgang des Kindes (Zustand 'play', am Ende 'done')
+  async function startDemo(percent, extra = {}) {
     stopTimer();
-    mode = 'demo';
+    mode = extra.accomp ? 'play' : 'demo';
     setState('loading');
     let synth;
-    try { synth = await prepareDemo(percent); } catch (e) { setState('stop'); throw e; }
+    try { synth = await prepareDemo(percent, extra); } catch (e) { setState('stop'); throw e; }
     if (state !== 'loading') return;   // inzwischen abgebrochen
-    start(percent, null, synth);
+    start(percent, null, synth, !!extra.accomp);
   }
 
   // ---------- Warte-Modus (seit 0.22.0, aus der Marktrecherche: Tomplay/flowkey) ----------

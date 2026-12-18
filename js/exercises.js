@@ -57,10 +57,12 @@ export const GRIFF = {
 // Nur die übliche Position, keine Wechselpositionen (Nutzer-Entscheidung 09.12.2026).
 export const ZUG = { '0': 1, '2': 2, '1': 3, '1-2': 4, '2-3': 5, '1-3': 6, '1-2-3': 7 };
 export const usesSlide = () => inst().grip === 'zug';
-/** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“ */
-export const gripShort = (grip) => (!grip ? '' : usesSlide() ? String(ZUG[grip] || '') : grip);
-/** Text je nach Instrument: Trompete / Posaune (Zugpositionen) */
-export const byGrip = (trumpet, slide) => (usesSlide() && slide != null ? slide : trumpet);
+// Klarinette (seit 0.39.0): keine Griffe, nur Notennamen
+export const hasGrips = () => inst().grip !== 'keine';
+/** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“, Klarinette leer */
+export const gripShort = (grip) => (!grip || !hasGrips() ? '' : usesSlide() ? String(ZUG[grip] || '') : grip);
+/** Text je nach Instrument: Trompete / Posaune (Zugpositionen) / Klarinette (ohne Griffe) */
+export const byGrip = (trumpet, slide, none) => (!hasGrips() && none != null ? none : usesSlide() && slide != null ? slide : trumpet);
 
 // Naturtöne je Griff (für Lippenbindungen: gleicher Griff, nur Lippen und Luft ändern sich)
 const HARMONICS = {
@@ -180,14 +182,32 @@ const STAGE_ZUG = {
   14: { 1: "Zug: cis' 7 (ganz draußen) · cis'' 4. Diese Tonart heißt D-Dur." },
   15: { 0: "Das e'' liegt im vierten Zwischenraum, ganz oben im Notensystem. Zug 1." },
 };
+// Klarinette (seit 0.39.0, Test): ohne Griffe und ohne Blechbläser-Tipps (Lippen, Mundstück)
+const STAGE_KL = {
+  0: { 2: "Die Töne: c' d' e' f' g'." },
+  2: { 1: 'Je tiefer der Ton, desto mehr Löcher und Klappen werden geschlossen – alle ganz dicht zudecken.', 2: 'Für tiefe Töne: locker bleiben und warme, ruhige Luft blasen.' },
+  5: { 0: "Über dem g' kommen a' und h' (auf der mittleren Linie). Das h' ist der erste Ton mit der Registerklappe – langsam üben.", 1: 'Für hohe Töne: Luft schneller blasen, den Mund fest ums Mundstück schließen – nicht beißen!' },
+  6: { 1: "Das b' und das tiefe b haben eigene Griffe. Diese Tonart heißt F-Dur." },
+  8: { 1: "Das fis' hat einen eigenen Griff. Diese Tonart heißt G-Dur." },
+  9: { 1: "Auch das c'' spielt man mit der Registerklappe – wie das h'." },
+  11: { 0: "Das d'' sitzt auf der vierten Linie.", 1: 'Je höher, desto wichtiger: gleichmäßige, schnelle Luft.' },
+  13: { 1: "Das es' hat einen eigenen Griff. Diese Tonart heißt B-Dur." },
+  14: { 1: 'Diese Tonart heißt D-Dur.' },
+  15: { 0: "Das e'' liegt im vierten Zwischenraum, ganz oben im Notensystem.", 1: 'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und den Mund lockern.' },
+};
 /** Erklärung einer Stufe für das Instrument des Profils */
 export function stageExplain(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
-  return st.explain.map((t, i) => byGrip(t, zug[i]));
+  const kl = STAGE_KL[STAGES.indexOf(st)] || {};
+  return st.explain.map((t, i) => byGrip(t, zug[i], kl[i]));
 }
 const TYPE_TIP_ZUG = {
   rhythmus: "Alles auf dem g' (Zug 1). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.",
   ton: 'Über den Noten steht der Zug. Lange Töne ruhig und gerade halten. Bei den Bindungen (Bogen) nicht neu stoßen und den Zug nicht bewegen – nur Lippen und Luft wechseln den Ton.',
+};
+const TYPE_TIP_KL = {
+  rhythmus: "Alles auf dem g'. Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.",
+  ton: 'Lange Töne ruhig und gerade halten. Bei den Bindungen (Bogen) nicht neu anstoßen – die Töne weich verbinden.',
 };
 
 // Übungsarten. qpm = Zieltempo in Vierteln pro Minute
@@ -338,7 +358,7 @@ function writeAbc(events, meter, key) {
       if (ev.rest) txt = 'z' + (len === 1 ? '' : len);
       else {
         if (first && ev.slurStart) txt += '(';
-        if (first && ev.ann) txt += `"^${gripShort(ev.ann)}"`;
+        if (first && ev.ann && gripShort(ev.ann)) txt += `"^${gripShort(ev.ann)}"`;
         txt += (ev.abc || abcName(ev.i)) + (len === 1 ? '' : len);
         if (more) txt += '-';
         if (!more && ev.slurEnd) txt += ')';
@@ -520,7 +540,7 @@ export function makeExercise(id, seed) {
       ? 'Übung von Notenfink – mit „🎲 Neue Noten“ jedes Mal anders'
       : 'Übung von Notenfink',
     check: false, abc,
-    exercise: { stage: p.stage, type: p.type.id, tip: byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id]) },
+    exercise: { stage: p.stage, type: p.type.id, tip: byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id]) },
   };
 }
 

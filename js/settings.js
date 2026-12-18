@@ -54,17 +54,20 @@ export function saveSettings(patch) {
 }
 
 // Instrumente: transpose = um wie viele Halbtöne der klingende Ton vom notierten abweicht.
-// Trompete in B: notiert c'' klingt b' → -2. Später: Klarinette -2, Altsaxofon -9, Horn -7, Flöte/Gesang 0.
+// Trompete in B: notiert c'' klingt b' → -2. Klarinette in B (seit 0.39.0) ebenso -2. Später: Altsaxofon -9, Horn -7, Flöte/Gesang 0.
 // Posaune in B im Violinschlüssel (seit 0.38.0, wie in Brass Bands): gleiches Notenbild wie die Trompete,
 // klingt eine None tiefer → -14. Naturtöne und Griffe entsprechen sich: Ventile 0/2/1/12/23/13/123 = Zug 1–7.
 // short: für Sätze („deine Trompete“, „die Posaune“ – beide weiblich). program: General-MIDI-Klang beim Vorspielen,
 // sounds: Ordner in sounds/ (Name wie bei abcjs: <Klang>-mp3), soundRange: klingend vorhandene MP3 (MIDI).
 // minHz: tiefster Ton, den die Tonerkennung sucht (Posaune: notiert fis = klingend E, 82 Hz, mit Luft nach unten).
-// grip: 'ventile' oder 'zug'. whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
+// grip: 'ventile', 'zug' oder 'keine' (Klarinette: zu viele Griffe für eine einfache Tabelle, nur Notennamen). whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
 // der Trompete, Nutzer-Entscheidung 09.12.2026). test: Hinweis „(Test)“, solange nicht mit echtem Instrument geprüft.
 export const INSTRUMENTS = {
   trompete: { id: 'trompete', name: 'Trompete in B', short: 'Trompete', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'ventile', whistle: 12, minHz: 100 },
   posaune: { id: 'posaune', name: 'Posaune in B', short: 'Posaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'zug', whistle: 24, minHz: 65, test: true },
+  // Klarinette in B (seit 0.39.0, für zweistimmige Stücke mit einem Freund): gleiche Noten wie die Trompete.
+  // Tiefster Ton notiert e = klingend d (147 Hz). Klänge klingend D3–B5 (notiert e–c''').
+  klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'keine', whistle: 12, minHz: 120, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Unbekannte oder fehlende Kennung (ältere Sicherungen, neuere Versionen) → Trompete

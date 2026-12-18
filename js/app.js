@@ -8,6 +8,7 @@
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
+import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES } from './duets.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear } from './finch.js';
 import { viewReport } from './report.js';
@@ -36,9 +37,12 @@ import {
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
-import { fingering, gripPhrase, gripWord, usesSlide } from './notehelp.js';
-// Knopf „Griffe“ unter den Noten: bei der Posaune „Zug“ (seit 0.38.0)
-const markWord = () => (usesSlide() ? 'Zug' : 'Griffe');
+import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp.js';
+// Knopf „Griffe“ unter den Noten: bei der Posaune „Zug“ (seit 0.38.0), bei der Klarinette nur „Namen“ (seit 0.39.0)
+const markWord = () => (!hasGrips() ? 'Namen' : usesSlide() ? 'Zug' : 'Griffe');
+const markModes = () => (hasGrips() ? MARK_MODES : ['', 'name']);
+const markIcon = () => (!hasGrips() ? '🔤' : usesSlide() ? '🔢' : '🎺');
+const tapHint = () => `👆 Tippe eine Note an – dann siehst du ihren Namen${hasGrips() ? ` und den ${gripWord()}` : ''}.`;
 const markLabel = (mode) => (!mode ? markWord() : mode === 'griff' ? markWord() : mode === 'beide' ? `Namen + ${markWord()}` : MARK_LABEL[mode] || markWord());
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
@@ -47,7 +51,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.38.0';
+export const APP_VERSION = '0.39.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -106,11 +110,12 @@ function songFor(id) {
     return piece ? pieceSong(piece) : null;
   }
   if (id.startsWith('pt-')) return problemSong(id);   // Problem-Töne üben (seit 0.24.0)
+  if (id.startsWith('zw-')) return duetSong(id);      // eine Stimme eines zweistimmigen Stücks (seit 0.39.0)
   if (!parseExerciseId(id)) return null;
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
+const titleOf = (id) => (songById(id) || {}).title || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -145,6 +150,14 @@ const canShareFiles = () => { try { return !!(navigator.canShare && navigator.ca
 const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tempoOf = new Map();
 const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
+// Zweistimmige Stücke (seit 0.39.0): 'allein' | 'mit' (App spielt die andere Stimme) | 'zusammen' (zwei Spieler), je Stück
+const duetModeOf = new Map();
+const DUET_MODES = [
+  { id: 'allein', label: '🎯 Allein' },
+  { id: 'mit', label: '🎶 Mitspielen' },
+  { id: 'zusammen', label: '👫 Zusammen' },
+];
+const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };   // Klang je Stimme beim Anhören und Mitspielen (js/duets.js)
 // Warte-Modus je Lied an/aus (seit 0.22.0). Seit 0.30.1 auf dem Gerät gemerkt (Einstellung waitSongs):
 // Das iPad beendet Web-Apps oft im Hintergrund – danach war der Warte-Modus aus und „Los“ lief im Tempo durch.
 const waitOf = {
@@ -241,6 +254,19 @@ function goalHome(p, d) {
   </section>`;
 }
 
+// Zweistimmige Stücke (seit 0.39.0): eine Karte je Stück, Sterne je Stimme
+function duetsHome(p, d) {
+  const cards = DUETS.map((x) => `
+      <a class="card" href="#/lied/${esc(voiceId(x, 'A'))}">
+        <span class="card-title">${esc(x.title)}</span>
+        <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))}</span>
+        ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x, v)).stars || 0)}`).join(' ')}</span>` : ''}
+      </a>`).join('');
+  return `<section><h2>Zweistimmig: A + B</h2>
+    <p class="muted">Jede Stimme allein üben, zur anderen Stimme aus der App mitspielen – oder mit einem Freund zusammen.</p>
+    <div class="cards">${cards}</div></section>`;
+}
+
 function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
@@ -252,7 +278,7 @@ function viewHome(earn = true) {
         ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
       </a>`).join('');
     return `<section><h2>${esc(g.title)}</h2><div class="cards">${cards}</div></section>`;
-  }).join('');
+  }).join('') + duetsHome(p, d);
   const st = p ? streak(d, p.id) : null;
   const b = backupStatus();
   app.innerHTML = `
@@ -408,7 +434,7 @@ async function viewStage(n) {
         <div class="metro" id="metro" hidden></div>
         <div class="sheet example"><div id="notes"></div></div>
         <p><button class="demo" id="demo" type="button">🔊 Anhören</button></p>
-        <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den ${esc(gripWord())}.</p>
+        <p class="info hint">${esc(tapHint())}</p>
       </section>
       ${progress}
       <div class="cards">${cards}</div>`}
@@ -560,9 +586,10 @@ function viewProfiles() {
           <button class="btn" type="submit">Umbenennen</button>
         </form>
         <h3>Instrument</h3>
-        <p class="muted">Die Noten stehen bei beiden im Violinschlüssel in B. Die Posaune klingt eine None tiefer
+        <p class="muted">Die Noten stehen bei allen im Violinschlüssel in B. Die Posaune klingt eine None tiefer
           (eine Oktave und einen Ganzton) – die App hört entsprechend tiefer zu und zeigt Zugpositionen statt Ventilen.
-          Sterne und Verlauf bleiben beim Wechseln erhalten.${INSTRUMENTS.posaune.test ? ' Die Posaune ist noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.' : ''}</p>
+          Die Klarinette liest dieselben Noten wie die Trompete; Griffe zeigt die App bei ihr nicht, nur Notennamen.
+          Sterne und Verlauf bleiben beim Wechseln erhalten. Posaune und Klarinette sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
         <form id="inst-form" class="new-profile">
           ${instSelect('inst-sel', INSTRUMENTS[cur.instrument] ? cur.instrument : 'trompete')}
           <button class="btn" type="submit">Übernehmen</button>
@@ -679,11 +706,28 @@ function viewSong(id) {
   const song = loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
   const simQ = simMode() ? `&sim${simMode() === 'ok' ? '' : `=${simMode()}`}` : '';
   const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
-  const hasChords = !ex && /"[A-H]/.test(song.abc);
+  // Zweistimmig (seit 0.39.0): „Allein“ = nur die eigene Stimme, wie jedes Lied (Zuhören, Sterne, Stelle üben …).
+  // „Mitspielen“ und „Zusammen“ zeigen beide Stimmen, ohne Zuhören und ohne Sterne (nur Übe-Zeit).
+  // Mitspielen ist die bewusste Ausnahme von Regel 2: Die App klingt, während das Kind spielt (Nutzer-Entscheidung 18.12.2026).
+  const duet = song.duet || null;
+  const dmode = duet ? (loop ? 'allein' : duetModeOf.get(duet.id) || 'allein') : null;
+  const both = dmode === 'mit' || dmode === 'zusammen';
+  const other = duet ? otherVoice(duet.voice) : null;
+  const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
+  const demoLabel = () => (both ? '🔊 Beide anhören' : '🔊 Vorspielen');
+  const duetTip = !duet ? '' : dmode === 'mit'
+    ? `🎶 <b>Mitspielen:</b> Die App spielt Stimme ${other} (klingt wie ${VOICE_SOUND[other]}), du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
+    : dmode === 'zusammen'
+      ? '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.'
+      : `🎯 <b>Allein:</b> Nur Stimme ${duet.voice} (${esc(duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
+  const hasChords = !ex && /"[A-H]/.test(both ? duet.abc : song.abc);
   if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
   const settings = loadSettings();
   const pr = prefs();
   const profile = currentProfile();
+  // Klarinette kennt nur Namen (seit 0.39.0): eine Griff-Einstellung vom Trompeten-Profil zeigt dort die Namen
+  const shownMarks = settings.noteMarks && !hasGrips() ? 'name' : settings.noteMarks;
+  if (both) tapOf.set(id, false);
 
   app.innerHTML = `
     <header class="bar">
@@ -693,15 +737,15 @@ function viewSong(id) {
       <h1 class="bar-title">${esc(song.title)}</h1>
     </header>
     <div class="controls">
-      <button class="play" id="play" type="button">${waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los'}</button>
-      <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
+      <button class="play" id="play" type="button">${playLabel()}</button>
+      <button class="demo" id="demo" type="button">${demoLabel()}</button>
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
-      <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton">🐢 Warte-Modus</button>
+      <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton"${both ? ' hidden' : ''}>🐢 Warte-Modus</button>
       <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
-      ${loop ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
-      <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen">👆 Tippen</button>
-      ${ex && ex.type === 'ton' ? '' : `<button class="chip${settings.noteMarks ? ' on' : ''}" id="marks" type="button" title="${esc(markWord())} oder Notennamen unter den Noten">${usesSlide() ? '🔢' : '🎺'} ${esc(markLabel(settings.noteMarks))}</button>`}
+      ${loop || both ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
+      <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen"${both ? ' hidden' : ''}>👆 Tippen</button>
+      ${(ex && ex.type === 'ton') || both ? '' : `<button class="chip${shownMarks ? ' on' : ''}" id="marks" type="button" title="${esc(markWord())} oder Notennamen unter den Noten">${markIcon()} ${esc(markLabel(shownMarks))}</button>`}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
         <div class="tempo-row">
@@ -713,18 +757,25 @@ function viewSong(id) {
       </div>
       <div class="mic" id="mic" hidden></div>
     </div>
+    ${duet && !loop ? `<div class="duet-bar">
+      <span class="duet-label">Stimme</span>
+      ${VOICES.map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v}</a>`).join('')}
+      <span class="duet-label">So üben</span>
+      ${DUET_MODES.map((m) => `<button class="chip${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${m.label}</button>`).join('')}
+    </div>` : ''}
     <p class="note-msg" id="msg" hidden></p>
+    ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
     ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
     ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
     <div class="metro" id="metro" hidden></div>
-    <main class="sheet"><div id="notes"></div></main>
+    <main class="sheet${both ? ` duet duet-own-${duet.index}${dmode === 'mit' ? ' duet-mit' : ''}` : ''}"><div id="notes"></div></main>
     <section class="panel recs" id="recs" hidden></section>
     <button class="tap-pad" id="tap-pad" type="button" ${tapOf.get(id) ? '' : 'hidden'}>👆 Hier tippen – und so lange halten, wie die Note dauert</button>
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Noten. ${esc(pianoTransposeText())}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
-    <p class="info hint">👆 Tippe eine Note an – dann siehst du ihren Namen und den ${esc(gripWord())}.</p>
+    <p class="info hint">${esc(tapHint())}</p>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     <p class="info">${esc(song.key)} · Vorzeichen: ${esc(song.signs)} · Tonumfang ${esc(song.range)}
-      · Zuhören: ${settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
+      · Zuhören: ${both ? 'aus (zwei Stimmen)' : settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(song.source)}</span></p>
     <div class="done" id="done" hidden>
       <div class="done-box">
@@ -829,6 +880,7 @@ function viewSong(id) {
     }
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!';
+      if (both) { detail.innerHTML = '<span class="muted">Beim Mitspielen und Zusammenspielen gibt es keine Sterne – die Übe-Zeit zählt. Sterne gibt es bei „🎯 Allein“.</span>'; return; }
       // Ohne Zuhören keine Sterne (seit 0.31.0 erklärt)
       detail.innerHTML = loadSettings().listen ? '' : '<span class="muted">Sterne gibt es, wenn die App zuhört: Einstellungen → Zuhören.</span> <a href="#/sterne">Wie gibt es Sterne? ›</a>';
       return;
@@ -869,13 +921,14 @@ function viewSong(id) {
       const busy = s === 'play' || s === 'loading';
       const demoing = busy && mode === 'demo';
       const playing = busy && mode !== 'demo';
-      playBtn.textContent = playing ? '■ Stopp' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los';
+      playBtn.textContent = playing ? '■ Stopp' : playLabel();
       $('#skip').hidden = !(playing && mode === 'wait');
       $('#wait').disabled = busy;
       if (!busy && mode === 'wait') msg.hidden = true;
       playBtn.classList.toggle('stop', playing);
       playBtn.disabled = demoing;
-      demoBtn.textContent = s === 'loading' ? '⏳ Lädt …' : demoing ? '■ Stopp' : '🔊 Vorspielen';
+      demoBtn.textContent = s === 'loading' && demoing ? '⏳ Lädt …' : demoing ? '■ Stopp' : demoLabel();
+      if (s === 'loading' && playing) playBtn.textContent = '⏳ Lädt …';
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
       [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
@@ -922,10 +975,10 @@ function viewSong(id) {
   }, {
     transpose: instrument.transpose,
     beatMarks: settings.beatMarks,   // Zählzeiten unter den Takten (seit 0.17.0)
-    marks: ex && ex.type === 'ton' ? '' : settings.noteMarks,   // Griffe/Namen unter den Noten (seit 0.21.0)
+    marks: (ex && ex.type === 'ton') || both ? '' : shownMarks,   // Griffe/Namen unter den Noten (seit 0.21.0)
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
-    abc: chordsForDisplay(song.abc, { show: settings.chords, steps: 0, notation: settings.notation }),
+    abc: chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: 0, notation: settings.notation }),
   });
   if (!player) return;
   const demoBtn = $('#demo');
@@ -942,8 +995,9 @@ function viewSong(id) {
   // Griffe/Namen unter den Noten: aus → Griffe → Namen → beides → aus (Einstellung des Geräts)
   if ($('#marks')) $('#marks').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
-    const cur = MARK_MODES.indexOf(loadSettings().noteMarks || '');
-    saveSettings({ noteMarks: MARK_MODES[(cur + 1) % MARK_MODES.length] });
+    const modes = markModes();
+    const cur = modes.indexOf(loadSettings().noteMarks || '');
+    saveSettings({ noteMarks: modes[(cur + 1) % modes.length] });
     route();
   });
   // ---------- Stelle üben (seit 0.23.0) ----------
@@ -1012,8 +1066,14 @@ function viewSong(id) {
     const on = !!waitOf.get(id);
     $('#wait').classList.toggle('on', on);
     $('#wait').setAttribute('aria-pressed', String(on));
-    playBtn.textContent = on ? '▶ Los (Warte-Modus)' : '▶ Los';
+    playBtn.textContent = playLabel();
   });
+  // Zweistimmig: Übe-Art wechseln (Stimme wechseln = Link auf die andere Stimme)
+  app.querySelectorAll('[data-dmode]').forEach((b) => b.addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    duetModeOf.set(duet.id, b.dataset.dmode);
+    route();
+  }));
   $('#skip').addEventListener('click', () => player.skipWait());
   // Rhythmus tippen an/aus
   $('#tapmode').addEventListener('click', () => {
@@ -1038,6 +1098,16 @@ function viewSong(id) {
     window.scrollTo({ top: 0 });
     const s = loadSettings();
     if (s.countClick) clicker.unlock();   // Ton-Kanal im Fingertipp holen (Safari)
+    // Zweistimmig: ohne Mikrofon. Mitspielen = App spielt die andere Stimme (eigene stumm), Zusammen = nur Ball und Cursor
+    if (both) {
+      expectResult = false; tapRun = false; msg.hidden = true;
+      if (dmode === 'zusammen') { player.start(Number(tempo.value), null); return; }
+      try { await player.startDemo(Number(tempo.value), { voicesOff: [duet.index], accomp: true }); } catch (e) {
+        msg.textContent = 'Mitspielen geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
+        msg.hidden = false;
+      }
+      return;
+    }
     let listen = null;
     tapRun = !!tapOf.get(id);
     if (tapRun) {
@@ -1079,7 +1149,7 @@ function viewSong(id) {
   $('#faster').addEventListener('click', () => setTempo(Number(tempo.value) + TEMPO_STEP));
   playBtn.addEventListener('click', () => {
     if (ladderTimer) { clearTimeout(ladderTimer); ladderTimer = null; playBtn.textContent = '▶ Los'; playBtn.classList.remove('stop'); msg.hidden = true; return; }
-    if (player.state === 'play') player.stop(); else go();
+    if (player.state === 'play' || player.state === 'loading') player.stop(); else go();
   });
   // Vorspielen: Die App spielt das Lied mit Trompetenklang vor, Cursor und Metronom laufen mit. Bewertet wird nicht.
   demoBtn.addEventListener('click', async () => {

@@ -71,9 +71,10 @@ export function abcKey(abc) {
 // opts: { show: false → Akkorde entfernen; steps: Halbtöne (Trompete: -2); notation: 'de' | 'en' }
 export function chordsForDisplay(abc, { show = true, steps = 0, notation = 'de' } = {}) {
   const flats = prefersFlats(abcKey(abc), steps);
-  return abc.replace(/"([^"]*)"/g, (all, txt) => {
+  // Kopfzeilen (V:, T: …) und %%-Zeilen nicht anfassen: Bei zweistimmigen Stücken steht dort V:A name="A" (seit 0.39.0)
+  return abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line : line.replace(/"([^"]*)"/g, (all, txt) => {
     if (/^[\^_<>@]/.test(txt)) return all;
     if (!show) return '';
     return parseChord(txt) ? `"${formatChord(txt, steps, notation, flats)}"` : all;
-  });
+  }))).join('\n');
 }

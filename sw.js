@@ -2,11 +2,11 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.38.0';
+const CACHE = 'notenfink-v0.39.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
-  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js',
+  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js',
   './lib/abcjs-basic-min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
@@ -15,6 +15,8 @@ const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 
 for (let m = 52; m <= 79; m++) FILES.push(`./sounds/trumpet-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Posaunenklang (seit 0.38.0): klingend E2 bis G4 (MIDI 40–67) = notiert fis bis a'' für die Posaune in B
 for (let m = 40; m <= 67; m++) FILES.push(`./sounds/trombone-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
+// Klarinettenklang (seit 0.39.0): klingend D3 bis B5 (MIDI 50–82) = notiert e bis c''' für die Klarinette in B
+for (let m = 50; m <= 82; m++) FILES.push(`./sounds/clarinet-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 
 // Dateien immer frisch vom Server holen (cache: 'reload'). GitHub Pages erlaubt dem Browser,
 // Dateien 10 Minuten zwischenzuspeichern – ohne 'reload' könnte eine alte Datei im neuen Cache landen.
