@@ -235,7 +235,7 @@ export function viewEar(root, typeId, env) {
   // ---------- Nachspielen ----------
   function presentNach() {
     showSheet(task.firstAbc);
-    say(`Hör gut zu! Der erste Ton ist <b>${esc(noteName(task.first.m))}</b>${task.first.griff ? ` (${esc(gripPhrase(task.first.griff))})` : ''}.`);
+    say(`Hör gut zu! Der erste Ton ist <b>${esc(noteName(task.first.m))}</b>${gripPhrase(task.first.griff) ? ` (${esc(gripPhrase(task.first.griff))})` : ''}.`);
     playNach();
   }
   function playNach() {

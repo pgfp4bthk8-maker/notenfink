@@ -3,7 +3,7 @@
 // Die Beschriftung kommt als ABC-Anmerkung ("_…" = unter der Note) direkt vor jede Note – so verteilt abcjs
 // den Platz selbst. Ziffern stehen untereinander wie in Trompetenschulen.
 
-import { fingering, spellNote, usesSlide, gripShort } from './notehelp.js';
+import { fingering, spellNote, usesSlide, gripShort, hasGrips } from './notehelp.js';
 
 export const MARK_MODES = ['', 'griff', 'name', 'beide'];
 export const MARK_LABEL = { '': 'aus', griff: 'Griffe', name: 'Namen', beide: 'Namen + Griffe' };
@@ -20,6 +20,7 @@ const noteCount = (tune) => {
 export function withNoteMarks(abc, mode) {
   const ABCJS = window.ABCJS;
   if (!mode || !ABCJS) return abc;
+  if (!hasGrips()) mode = 'name';   // Klarinette (seit 0.39.0): nur Notennamen
   try {
     const tune = ABCJS.parseOnly(abc)[0];
     tune.setUpAudio({ chordsOff: true });   // nur Rechnung: notierte Tonhöhen

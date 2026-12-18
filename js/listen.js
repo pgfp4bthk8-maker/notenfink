@@ -7,7 +7,7 @@ import { playClick } from './click.js';
 
 const FFT = 2048;   // bei 48 kHz ≈ 43 ms Signal pro Messung
 
-// opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' (nur Simulation) }
+// opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' | 'klarinette' (nur Simulation) }
 // Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
 export async function createListener(opts = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -113,7 +113,10 @@ function createSim(ctx, analyser, opts) {
   const a4 = opts.a4 || 440;
   const transpose = opts.transpose || 0;
   // Obertöne: Trompete mit schwachem Grundton, Posaune mit kräftigerem Grundton und weniger hohen Obertönen
-  const amps = opts.timbre === 'posaune' ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04] : [0.5, 0.9, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08];
+  // Klarinette (seit 0.39.0): kräftige ungerade Obertöne, gerade fast weg (zylindrisches Rohr)
+  const amps = opts.timbre === 'posaune' ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04]
+    : opts.timbre === 'klarinette' ? [1, 0.06, 0.75, 0.05, 0.5, 0.04, 0.3, 0.03, 0.15, 0.02]
+    : [0.5, 0.9, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08];
   const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);
   amps.forEach((a, k) => { imag[k + 1] = a; });
   const osc = ctx.createOscillator();

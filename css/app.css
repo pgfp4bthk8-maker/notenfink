@@ -631,3 +631,13 @@ body.tapping { padding-bottom: 160px; }
 /* Posaunenzug im Kärtchen (seit 0.38.0) */
 .nh-slide path { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linejoin: round; }
 .nh-slide-in { stroke: var(--muted); stroke-width: 5; }
+
+/* Zweistimmige Stücke (seit 0.39.0): Stimme und Übe-Art wählen; beim Mitspielen tritt die andere Stimme zurück */
+.duet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 10px; }
+.duet-label { font-weight: 800; color: var(--muted); margin-left: 6px; }
+.duet-bar a.chip { display: inline-flex; align-items: center; text-decoration: none; min-width: 52px; justify-content: center; }
+.duet-stars { display: block; font-size: 14px; font-weight: 800; color: var(--muted); }
+.duet-stars .stars { margin-right: 6px; }
+.sheet.duet-mit.duet-own-0 .abcjs-v1, .sheet.duet-mit.duet-own-1 .abcjs-v0 { opacity: .45; }
+/* Akkorde fürs Klavier stehen in Stimme A – sie bleiben auch beim Mitspielen in Stimme B gut lesbar */
+.sheet.duet-mit.duet-own-1 .abcjs-v0.abcjs-chord { opacity: 1; }

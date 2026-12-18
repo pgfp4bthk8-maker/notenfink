@@ -9,11 +9,14 @@
 // Still (Regel 2): Die App macht nur auf Fingertipp einen Ton („Anhören“), und solange der klingt, misst sie nicht.
 
 import { noteName } from './pitch.js';
-import { createTone, gripWord, usesSlide } from './notehelp.js';
+import { createTone, gripWord, usesSlide, hasGrips } from './notehelp.js';
 import { inst } from './settings.js';
 // Posaune (seit 0.38.0): Der Stimmzug sitzt am Schallstück (bei manchen Posaunen im Zug), beim Stimmen bleibt der Zug ganz drin.
-const slideName = () => (usesSlide() ? 'Stimmzug' : 'Hauptstimmzug');
-const slideWhere = () => (usesSlide()
+// Klarinette (seit 0.39.0): gestimmt wird an der Birne (zwischen Mundstück und Oberstück), Richtung wie beim Stimmzug.
+export const slideName = () => (!hasGrips() ? 'Birne' : usesSlide() ? 'Stimmzug' : 'Hauptstimmzug');
+const slideWhere = () => (!hasGrips()
+  ? 'Die <b>Birne</b> ist das kurze Stück zwischen Mundstück und Oberstück.'
+  : usesSlide()
   ? 'Der <b>Stimmzug</b> ist der Bogen hinten am Schallstück (bei manchen Posaunen sitzt er im Zug). Den Zug beim Stimmen ganz drin lassen (Zug 1).'
   : 'Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete.');
 import { finchSvg } from './finch.js';
@@ -67,13 +70,14 @@ export function tuneTip(off) {
   if (!off || Math.abs(off.cents) < TUNE_TIP) return '';
   const low = off.cents < 0;
   return `<span class="lag-tip tune-tip">🎚️ Deine ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
-    – deshalb können Töne rot werden, obwohl die ${esc(gripWord(true))} stimmen. Stimmzug ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
+    – deshalb können Töne rot werden, obwohl die ${esc(hasGrips() ? gripWord(true) : 'Töne')} stimmen. ${slideName()} ein Stück <b>${low ? 'reinschieben' : 'rausziehen'}</b>.
     <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
 }
 
 // ---------- Anzeige ----------
 // Stimmzug als einfache Zeichnung: Bogen (Trompete vorne, Posaune am Schallstück), Pfeil rein oder raus
 function slideSvg(dir) {
+  if (!hasGrips()) return '';   // Klarinette: keine Zeichnung, der Text reicht
   const arrow = dir === 'rein'
     ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
     : dir === 'raus' ? '<path class="tu-arrow" d="M150 60 H196 M184 48 L196 60 L184 72"/>' : '';
@@ -151,8 +155,8 @@ export function mountTuner(el, env) {
       shown = dir;
       const how = Math.abs(c) > 30 ? 'ein gutes Stück' : 'ein kleines Stück';
       adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${ok
-        ? '✓ Der Stimmzug passt. Ton ruhig weiter halten …'
-        : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, Stimmzug ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.`}</p>`;
+        ? `✓ ${!hasGrips() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
+        : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, ${slideName()} ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.`}</p>`;
     }
   }
 
@@ -248,8 +252,8 @@ export function viewTuner(root, env) {
         <h2>So geht's</h2>
         <ol>
           <li><b>Erst einspielen:</b> Eine kalte ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
-          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit den Lippen nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
-          <li><b>Nadel links (zu tief):</b> Stimmzug reinschieben. <b>Nadel rechts (zu hoch):</b> Stimmzug rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
+          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit ${hasGrips() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
+          <li><b>Nadel links (zu tief):</b> ${slideName()} reinschieben. <b>Nadel rechts (zu hoch):</b> ${slideName()} rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
           <li><b>Grün und still:</b> gestimmt! 🎉</li>
         </ol>
         <p class="muted">Kammerton: a' = ${env.a4} Hz (ändern unter Einstellungen). Die Töne werden so angezeigt, wie sie in deinen Noten stehen (${esc(inst().name)}).</p>

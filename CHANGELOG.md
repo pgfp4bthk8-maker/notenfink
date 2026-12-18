@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.39.0 – 18.12.2026
+- **Neu: Zweistimmige Stücke** 🎶 – auf der Startseite unter „Zweistimmig: A + B“: Bruder Jakob (als Kanon), O Tannenbaum, Stille Nacht, Ode an die Freude und Zum Geburtstag viel Glück. Die A-Stimme ist die Melodie, die B-Stimme liegt tiefer.
+- **Drei Arten zu üben**, oben über den Noten zu wählen:
+  - **🎯 Allein:** nur die eigene Stimme, wie jedes Lied – mit Zuhören, grün und rot, Sternen, Warte-Modus und „Stelle üben“. Jede Stimme sammelt ihre eigenen Sterne.
+  - **🎶 Mitspielen:** Beide Stimmen stehen untereinander, die App spielt die andere Stimme, und du spielst deine dazu. Dabei klingt die App, während du spielst – deshalb hört sie nicht zu: keine Farben, keine Sterne, die Übe-Zeit zählt.
+  - **👫 Zusammen:** für zwei Spieler an einem iPad, zum Beispiel Trompete und Klarinette. Beide Stimmen stehen untereinander, der Ball zählt ein und gibt den Takt vor, die App bleibt still.
+- **🔊 Beide anhören:** Die App spielt beide Stimmen vor, die A-Stimme mit Trompetenklang, die B-Stimme mit Klarinettenklang.
+- **Neu: Klarinette in B** (noch im Test) als drittes Instrument im Profil. Sie liest dieselben Noten wie die Trompete. Griffe zeigt die App bei der Klarinette nicht, unter den Noten stehen auf Wunsch die Notennamen. Gestimmt wird an der Birne. Lernpfad und Übungen sind für Blechbläser geschrieben und gelten für die Klarinette sinngemäß.
+- Die zweiten Stimmen hat Notenfink selbst geschrieben, sie sind noch nicht von einem Menschen gegengehört. Rückmeldungen sind willkommen.
+
 ## 0.38.0 – 09.12.2026
 - **Neu: Posaune in B** 🎶 (noch im Test). Beim Anlegen eines Profils oder unter „Wer übt?“ → „Profil ändern“ lässt sich jetzt das Instrument wählen: Trompete oder Posaune. Die Posaune liest dieselben Noten wie die Trompete (Violinschlüssel in B), klingt aber eine None tiefer, also eine Oktave und einen Ganzton. Alle Lieder, Übungen und der Lernpfad gelten deshalb für beide.
 - **Für die Posaune passt sich die App an:**

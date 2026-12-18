@@ -4,7 +4,7 @@
 // Nur wenn gerade nichts läuft – während des Spielens und Vorspielens bleibt die App still (CLAUDE.md, Regel 2).
 // Die Note unter dem Finger findet player.noteAt().
 
-import { GRIFF, ZUG, usesSlide, gripShort } from './exercises.js';
+import { GRIFF, ZUG, usesSlide, gripShort, hasGrips } from './exercises.js';
 import { inst } from './settings.js';
 
 const DE = ['c', 'd', 'e', 'f', 'g', 'a', 'h'];
@@ -15,14 +15,15 @@ const TONE_SECONDS = 1.4;
 
 // Griffe oberhalb der Tabelle in exercises.js (dort nur, was die Übungen brauchen), bis c''' wie die Klaviatur im Editor
 const HIGH = { 77: '1', 78: '2', 79: '0', 80: '2-3', 81: '1-2', 82: '1', 83: '2', 84: '0' };
-export const fingering = (midi) => GRIFF[midi] || HIGH[midi] || null;
+// Klarinette (seit 0.39.0): keine Griffe → null, dann zeigen alle Stellen nur den Notennamen
+export const fingering = (midi) => (hasGrips() ? GRIFF[midi] || HIGH[midi] || null : null);
 
 // Posaune (seit 0.38.0): Zugposition aus dem Trompetengriff (Tabelle ZUG in exercises.js).
 // Alle Stellen, die einen Griff zeigen, nehmen die Hilfen unten – die richten sich nach dem Instrument (inst()).
-export { usesSlide, gripShort };
+export { usesSlide, gripShort, hasGrips };
 export const slidePos = (grip) => ZUG[grip] || 0;
 /** Für Sätze: Trompete „Griff 1 + 3“ / „offen“, Posaune „Zug 6“ */
-export const gripPhrase = (grip) => (!grip ? '' : usesSlide() ? `Zug ${slidePos(grip)}`
+export const gripPhrase = (grip) => (!grip || !hasGrips() ? '' : usesSlide() ? `Zug ${slidePos(grip)}`
   : grip === '0' ? 'offen' : `Griff ${grip.split('-').join(' + ')}`);
 /** Zeile im Kärtchen (HTML) */
 export function gripHtml(grip) {
@@ -189,7 +190,7 @@ export function attachNoteHelp(sheetEl, player, opts = {}) {
       ${what ? `<div class="nh-acc"><b>${esc(what)}</b>${why ? `<br>${esc(why)}` : ''}</div>` : ''}
       ${grip ? `${gripSvg(grip)}
         <div class="nh-grip">${gripHtml(grip)}</div>`
-        : `<div class="nh-grip">Für diesen Ton zeigt die App keinen ${esc(gripWord())}.</div>`}
+        : hasGrips() ? `<div class="nh-grip">Für diesen Ton zeigt die App keinen ${esc(gripWord())}.</div>` : ''}
       <button class="chip nh-again" type="button">🔊 Nochmal hören</button>`;
     card.hidden = false;
     card.querySelector('.nh-close').addEventListener('click', hide);
