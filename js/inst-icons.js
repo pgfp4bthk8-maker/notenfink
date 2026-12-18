@@ -1,0 +1,126 @@
+// Instrumenten-Icons (seit 0.52.0, Wunsch des Nutzers 18.12.2026: bunt im Stil des Finks). Eigene SVG-Zeichnungen,
+// Raster 0–100 wie finch.js, feste Farben (gleich in allen drei Aussehen), pastellfarbener Kreis dahinter.
+// instIcon(choice, size): choice = Auswahl aus INST_CHOICES ('trompete', 'posaune', 'posaune:bass', 'klarinette',
+// 'jagdhorn', 'cello', 'euphonium'); Unbekanntes → Trompete.
+
+const B = '#f2b705', BD = '#8a6200', BR = '#d99a06', BH = '#ffe27a';   // Messing: Fläche, Umriss, Rand, Glanz
+const tube = (d, w) => `<path d="${d}" stroke="${BD}" stroke-width="${w + 3}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+  + `<path d="${d}" stroke="${B}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const brass = (d) => `<path d="${d}" fill="${B}" stroke="${BD}" stroke-width="1.6" stroke-linejoin="round"/>`;
+const mouthpiece = (x, y) => `<path d="M${x} ${y - 3} L${x + 10} ${y - 1} L${x + 10} ${y + 1} L${x} ${y + 3} Z" fill="${B}" stroke="${BD}" stroke-width="1.2" stroke-linejoin="round"/>`
+  + `<ellipse cx="${x}" cy="${y}" rx="1.8" ry="4" fill="${BR}" stroke="${BD}" stroke-width="1.2"/>`;
+const valve = (x, top, h) => `<rect x="${x - 1}" y="${top - 7}" width="2" height="7" fill="${BD}"/>`
+  + `<ellipse cx="${x}" cy="${top - 7}" rx="4.2" ry="2" fill="#fff" stroke="${BD}" stroke-width="1.2"/>`
+  + `<rect x="${x - 4.5}" y="${top - 1}" width="9" height="4" rx="1" fill="${BR}" stroke="${BD}" stroke-width="1.2"/>`
+  + `<rect x="${x - 3.5}" y="${top + 3}" width="7" height="${h}" rx="2" fill="${B}" stroke="${BD}" stroke-width="1.4"/>`
+  + `<rect x="${x - 1.8}" y="${top + 5}" width="1.6" height="${h - 4}" rx=".8" fill="${BH}"/>`;
+
+const DRAW = {
+  trompete: {
+    bg: '#dceafd',
+    svg: `<g transform="rotate(-12 50 50)">
+      ${tube('M30 50 L30 60 Q30 68 38 68 L60 68 Q66 68 66 62 L66 50', 4)}
+      ${tube('M18 46 L70 46', 5)}
+      ${mouthpiece(8, 46)}
+      ${valve(38, 36, 22)}${valve(47, 36, 22)}${valve(56, 36, 22)}
+      ${brass('M66 42 L72 42 Q84 40 94 28 L94 64 Q84 52 72 50 L66 50 Z')}
+      <path d="M72 44 Q84 42 91 35" stroke="${BH}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="94" cy="46" rx="3" ry="18" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+    </g>`,
+  },
+  posaune: {
+    bg: '#ffe2dc',
+    svg: `<g transform="rotate(-10 50 50)">
+      ${tube('M30 60 L88 60 Q94 60 94 66 Q94 72 88 72 L24 72', 4)}
+      ${tube('M30 60 L14 60 Q8 60 8 54 L8 42 Q8 36 14 36 L52 36', 4)}
+      ${mouthpiece(14, 72)}
+      <rect x="39.5" y="37" width="2.6" height="23" rx="1" fill="${BD}"/>
+      <rect x="27" y="57" width="3.4" height="18" rx="1.5" fill="${BD}"/>
+      ${brass('M50 32 L56 32 Q70 30 84 16 L84 56 Q70 42 56 40 L50 40 Z')}
+      <path d="M56 34 Q70 32 81 22" stroke="${BH}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="84" cy="36" rx="3" ry="20" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+    </g>`,
+  },
+  klarinette: {
+    bg: '#fde6d2',
+    svg: `<g transform="rotate(38 50 50)">
+      <path d="M4 48 L18 46 L18 54 L4 52 Z" fill="#2b2b2b" stroke="#111" stroke-width="1"/>
+      <rect x="10.5" y="45.2" width="4" height="9.6" rx="1" fill="#c9ced6" stroke="#7d848e" stroke-width=".8"/>
+      <rect x="18" y="44" width="9" height="12" rx="3" fill="#3a3a3a" stroke="#111" stroke-width="1"/>
+      <rect x="26" y="45" width="54" height="10" rx="2" fill="#2b2b2b" stroke="#111" stroke-width="1"/>
+      <rect x="17" y="43.5" width="2.2" height="13" rx="1" fill="#c9ced6"/><rect x="25.5" y="43.5" width="2.2" height="13" rx="1" fill="#c9ced6"/>
+      <rect x="52" y="44" width="2.6" height="12" rx="1" fill="#c9ced6"/>
+      <path d="M78 45 L84 45 Q90 44 96 37 L96 63 Q90 56 84 55 L78 55 Z" fill="#2b2b2b" stroke="#111" stroke-width="1"/>
+      <ellipse cx="96" cy="50" rx="2.2" ry="13" fill="#c9ced6" stroke="#7d848e" stroke-width=".8"/>
+      <rect x="77" y="44" width="2.4" height="12" rx="1" fill="#c9ced6"/>
+      ${[33, 40, 47, 60, 67, 74].map((x) => `<circle cx="${x}" cy="50" r="2.3" fill="#555" stroke="#c9ced6" stroke-width="1.3"/>`).join('')}
+      <path d="M35 47 L45 47 M62 47 L72 47 M42 53.5 L56 53.5" stroke="#c9ced6" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M29 47.5 L50 47.5" stroke="#555" stroke-width="1" stroke-linecap="round"/>
+    </g>`,
+  },
+  jagdhorn: {
+    bg: '#dcefdd',
+    // Fürst-Pless-Horn: oval gewundenes Rohr (zwei Windungen, leicht versetzt), Schallstück wächst unten aus dem Rohr
+    svg: `<path d="M20 30 Q44 6 70 26" stroke="#2e7d32" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M44 15 l-2.6 8 h5.2 z" fill="#2e7d32"/>
+      ${tube('M44 74 C20 74 12 60 12 48 C12 34 26 24 44 24 C62 24 74 34 74 48 C74 58 68 66 60 70', 4.6)}
+      ${tube('M46 68 C30 68 22 59 22 49 C22 38 32 31 45 31 C58 31 66 39 66 49', 3.6)}
+      <path d="M17 40 C20 31 30 26 40 25.5" stroke="${BH}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M9.4 46 h5.4 M9.4 50 h5.4 M9.6 54 h5.4 M10 58 h5.4" stroke="#5e3311" stroke-width="2" stroke-linecap="round"/>
+      ${tube('M66 49 L66 40 Q66 34 72 32 L80 29', 3.4)}
+      <g transform="rotate(-20 80 29)">${mouthpiece(80, 29).replace(/M80 26 L90/, 'M80 26 L90')}</g>
+      ${brass('M42 71 Q60 73 70 66 Q80 58 92 54 L94 88 Q82 80 70 80 Q56 80 42 76.5 Z')}
+      <path d="M48 72.6 Q60 73.5 68 68.5" stroke="${BH}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <ellipse cx="93" cy="71" rx="4" ry="17" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+      <ellipse cx="93.5" cy="71" rx="1.8" ry="11" fill="${BD}" opacity=".45"/>`,
+  },
+  cello: {
+    bg: '#f9ecd2',
+    svg: `<path d="M14 24 L86 90" stroke="#6b3a14" stroke-width="3" stroke-linecap="round"/>
+      <path d="M17 29 L84 90" stroke="#f4ead2" stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="78" y="84" width="9" height="6" rx="1.5" transform="rotate(42 82 87)" fill="#2b2b2b"/>
+      <path d="M50 92 L50 98" stroke="#555" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M50 34 C30 34 25 44 30 52 C33 57 33 60 30 64 C22 75 28 92 50 92 C72 92 78 75 70 64 C67 60 67 57 70 52 C75 44 70 34 50 34 Z"
+        fill="#c0732a" stroke="#5e3311" stroke-width="2"/>
+      <path d="M50 38 C35 38 31 46 35 52" stroke="#e09a52" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M39 62 q-3 4 0 7 q3 3 0 7 M61 62 q3 4 0 7 q-3 3 0 7" stroke="#2b1607" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <rect x="46" y="12" width="8" height="26" rx="2" fill="#8a4f1d" stroke="#5e3311" stroke-width="1.4"/>
+      <circle cx="50" cy="9" r="5.5" fill="#8a4f1d" stroke="#5e3311" stroke-width="1.4"/><circle cx="50" cy="9" r="2" fill="#5e3311"/>
+      <path d="M44 16 h-4 M56 16 h4 M44 22 h-4 M56 22 h4" stroke="#2b2b2b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M46.5 16 L45.5 66 L54.5 66 L53.5 16 Z" fill="#2b2b2b"/>
+      <path d="M44 72 L56 72 L55 75 L45 75 Z" fill="#f1d8a8" stroke="#5e3311" stroke-width=".8"/>
+      <path d="M46 78 L54 78 L52.5 88 L47.5 88 Z" fill="#2b2b2b"/>
+      <path d="M48.2 16 V86 M49.4 16 V86 M50.6 16 V86 M51.8 16 V86" stroke="#e8e8e8" stroke-width=".55"/>`,
+  },
+  euphonium: {
+    bg: '#e8e0f8',
+    // großer Bogen unten, Ventile vorn, runder Stimmzug-Bogen links, Schallstück nach oben
+    svg: `${tube('M66 56 L66 74 Q66 91 50 91 Q36 91 36 77 L36 66', 8)}
+      ${tube('M28 50 Q12 50 12 62 Q12 74 28 74 L34 74', 4.4)}
+      ${tube('M28 56 Q20 56 20 62 Q20 68 28 68', 3.4)}
+      ${tube('M38 40 L26 26', 3.2)}
+      <g transform="rotate(-130 22 22)">${mouthpiece(14, 22)}</g>
+      ${brass('M48 8 L84 8 Q74 16 71.5 32 L70.5 60 L61.5 60 L60.5 32 Q58 16 48 8 Z')}
+      <path d="M63.5 32 Q62 18 55 12" stroke="${BH}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="66" cy="8" rx="18" ry="4.4" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+      <rect x="26" y="58" width="32" height="6" rx="2" fill="${B}" stroke="${BD}" stroke-width="1.4"/>
+      <rect x="26" y="40" width="32" height="5" rx="2" fill="${B}" stroke="${BD}" stroke-width="1.4"/>
+      ${valve(33, 38, 22)}${valve(42, 38, 22)}${valve(51, 38, 22)}
+      ${tube('M57 50 L61 50', 3)}`,
+  },
+};
+// Posaune im Bassschlüssel: Posaune mit Bassschlüssel-Abzeichen
+const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b" stroke-width="2"/>
+  <path d="M72.4 76.6 C72.6 72.3 75.6 69.8 79.6 69.8 C84.6 69.8 87.4 73.4 87.4 77.8 C87.4 85.4 80.4 90.6 70.8 93.6
+    C78.2 89.6 83.4 85 83.5 77.9 C83.6 74.1 82 71.6 79.2 71.6 C76.9 71.6 75.4 73 75.5 74.9 Z" fill="#2b2b2b"/>
+  <circle cx="73.9" cy="77.6" r="3.5" fill="#2b2b2b"/>
+  <circle cx="91" cy="74.4" r="1.7" fill="#2b2b2b"/><circle cx="91" cy="81.4" r="1.7" fill="#2b2b2b"/>`;
+
+export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium'];
+
+export function instIcon(choice, size = 64) {
+  const bass = choice === 'posaune:bass';
+  const d = DRAW[bass ? 'posaune' : choice] || DRAW.trompete;
+  return `<svg class="inst-icon" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="48" fill="${d.bg}"/>${d.svg}${bass ? BASS_BADGE : ''}</svg>`;
+}
