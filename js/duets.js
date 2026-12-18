@@ -464,6 +464,355 @@ V:A
 V:B
 C2 C2 EC | B,4 B,G | D2 E2 D2 | B,4 |]`,
   },
+  // Alle übrigen Lieder (seit 0.42.0, Wunsch des Nutzers 18.12.2026): A-Stimme wie in songs.js, B-Stimme von Claude Code
+  {
+    id: 'zw-morgen-weihnachtsmann',
+    title: 'Morgen kommt der Weihnachtsmann',
+    qpm: 88,
+    key: 'F-Dur', signs: '1 ♭ (b)',
+    source: 'Melodie: „Ah ! vous dirai-je, maman“, Frankreich, 18. Jahrhundert (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'f\' – d\'\'', text: 'Melodie' },
+      B: { range: 'a – a\'', text: 'Zweite Stimme, tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/4
+K:F
+V:A
+"F"F F c c | "Bb"d d "F"c2 | "Bb"B B "F"A A | "C7"G2 "F"F2 |
+V:B
+C C A A | F F A2 | D D C C | B,2 A,2 |
+V:A
+"F"c c "Bb"B B | "F"A A "C"G2 | "F"c c "Bb"B B | "F"A A "C"G2 |
+V:B
+A A G G | F F E2 | A A G G | F F E2 |
+V:A
+"F"F F c c | "Bb"d d "F"c2 | "Bb"B B "F"A A | "C7"G2 "F"F2 |]
+V:B
+C C A A | F F A2 | D D C C | B,2 A,2 |]`,
+  },
+  {
+    id: 'zw-jingle-bells',
+    title: 'Jingle Bells (Refrain)',
+    qpm: 100,
+    key: 'G-Dur', signs: '1 ♯ (fis)',
+    source: 'James Lord Pierpont, 1857 (gemeinfrei), nur der Refrain; zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'g\' – d\'\'', text: 'Melodie' },
+      B: { range: 'h – a\'', text: 'Zweite Stimme, tiefer, ohne die schnellen Achtel' },
+    },
+    abc: `X:1
+M:4/4
+L:1/4
+K:G
+V:A
+"G"B B B2 | B B B2 | B d G A | B4 |
+V:B
+G G G2 | G G G2 | G G D F | G4 |
+V:A
+"C"c c c c | "G"c B B B/B/ | "A7"B A A B | "D7"A2 d2 |
+V:B
+E E E E | E D D D | G E E G | F2 F2 |
+V:A
+"G"B B B2 | B B B2 | B d G A | B4 |
+V:B
+G G G2 | G G G2 | G G D F | G4 |
+V:A
+"C"c c c c | "G"c B B B/B/ | "D7"d d c A | "G"G4 |]
+V:B
+E E E E | E D D D | F F A F | B,4 |]`,
+  },
+  {
+    id: 'zw-kommet-ihr-hirten',
+    title: 'Kommet, ihr Hirten',
+    qpm: 92,
+    key: 'F-Dur', signs: '1 ♭ (b)',
+    source: 'Volksweise aus Böhmen, vor 1847 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – d\'\'', text: 'Melodie' },
+      B: { range: 'g – a\'', text: 'Zweite Stimme, meist eine Terz oder Sexte tiefer' },
+    },
+    abc: `X:1
+M:3/4
+L:1/8
+K:F
+V:A
+"F"c2 cA "Bb"dB | "F"c2 cA "Bb"dB | "F"c2 Ac "C7"GA | "F"F6 |
+V:B
+A2 AF FD | A2 AF FD | A2 FA EF | A,6 |
+V:A
+"F"c2 cA "Bb"dB | "F"c2 cA "Bb"dB | "F"c2 Ac "C7"GA | "F"F6 |
+V:B
+A2 AF FD | A2 AF FD | A2 FA EF | A,6 |
+V:A
+"F"F2 AF Ac | "Bb"F2 "F"AF "C"GC | "Dm"F2 AF "F"Ac | "Dm"F2 AF "C7"GC |
+V:B
+C2 FC FA | D2 FC EG, | D2 FD FA | D2 FD EG, |
+V:A
+"F"c2 Ac "C7"GA | "F"F4 z2 |]
+V:B
+A2 FA EF | A,4 z2 |]`,
+  },
+  {
+    id: 'zw-suesser-die-glocken',
+    title: 'Süßer die Glocken nie klingen',
+    qpm: 72,
+    key: 'C-Dur', signs: 'keine',
+    source: 'Volksweise aus Thüringen, seit 1841 überliefert (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – c\'\'', text: 'Melodie' },
+      B: { range: 'g – a\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:6/8
+L:1/8
+K:C
+V:A
+"C"E>E E E D E | "G7"G2 F D3 | D>D D D C D | "C"E3- E2 z |
+V:B
+C>C C C B, C | B,2 D B,3 | B,>B, B, B, A, B, | C3- C2 z |
+V:A
+"C"G>G G G E C | "F"c2 A A3 | "C"G>A G "G7"G F D | "C"C3- C2 z |
+V:B
+E>E E E C G, | A2 F F3 | E>F E B, D B, | G,3- G,2 z |
+V:A
+"G7"D>D F "C"E E G | G>F E "G"D3 | "G7"D>D F "C"E E G | G>F E "G"D3 |
+V:B
+B,>B, D C C E | E>D C B,3 | B,>B, D C C E | E>D C B,3 |
+V:A
+"C"G>F E E D C | "F"c3 A3 | "C"G>A G "G7"G F D | "C"C3- C2 z |]
+V:B
+E>D C C B, G, | A3 F3 | E>F E B, D B, | C3- C2 z |]`,
+  },
+  {
+    id: 'zw-es-ist-ein-ros',
+    title: 'Es ist ein Ros entsprungen',
+    qpm: 76,
+    key: 'F-Dur', signs: '1 ♭ (b)',
+    source: 'Melodie: Speyerer Gesangbuch, 1599 (gemeinfrei), nur die Melodie; zweite Stimme von Notenfink (nicht der Satz von Praetorius)',
+    check: true,
+    voices: {
+      A: { range: 'c\' – d\'\'', text: 'Melodie' },
+      B: { range: 'g – a\'', text: 'Zweite Stimme, meist eine Sexte tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/4
+K:F
+V:A
+"F"c2 | "F"c c "Bb"d "F"c | "C"c2 "Dm"A2 | "Bb"B2 "F"A "C"G- | "Dm"G F2 "C"E | "F"F2 c2 |
+V:B
+A2 | A A F A | E2 F2 | D2 C C- | C D2 C | C2 F2 |
+V:A
+"F"c c "Bb"d "F"c | "C"c2 "Dm"A2 | "Bb"B2 "F"A "C"G- | "Dm"G F2 "C"E | "F"F2 z A |
+V:B
+A A F A | E2 F2 | D2 C C- | C D2 C | A,2 z F |
+V:A
+"Gm"G "C"E "F"F "Gm"D | "C"C2 z c | "C"c "F"c "Bb"d "F"c | "C"c2 "Dm"A2 | "Gm"B2 "F"A "Bb"G- | "C"G F2 E | "F"F2 |]
+V:B
+B, C A, B, | G,2 z E | E A F A | E2 F2 | D2 C D- | D C2 C | A,2 |]`,
+  },
+  {
+    id: 'zw-morgen-kinder',
+    title: 'Morgen, Kinder, wird’s was geben',
+    qpm: 84,
+    key: 'D-Dur', signs: '2 ♯ (fis, cis)',
+    source: 'Melodie: Berlin, um 1811 (gemeinfrei), die heute meist gesungene Fassung; zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'a – d\'\'', text: 'Melodie' },
+      B: { range: 'a – g\'', text: 'Zweite Stimme, tiefer; am Anfang ein Halteton' },
+    },
+    abc: `X:1
+M:2/4
+L:1/8
+K:D
+V:A
+"D"D D D A, | F F F D | "A7"A A G G | "D"F F "A7"E2 |
+V:B
+A, A, A, A, | D D D A, | F F E E | D D C2 |
+V:A
+"D"D D D A, | F F F D | "A7"A A G G | "D"F F "A7"E2 |
+V:B
+A, A, A, A, | D D D A, | F F E E | D D C2 |
+V:A
+"D"A A F D | "G"B B "D"A2 | d>A F D | "A7"A A "D"D2 |]
+V:B
+F F D A, | G G F2 | F2 D A, | C C D2 |]`,
+  },
+  {
+    id: 'zw-te-deum',
+    title: 'Te Deum – Eurovisions-Fanfare',
+    qpm: 116,
+    key: 'G-Dur', signs: '1 ♯ (fis)',
+    source: 'Marc-Antoine Charpentier, Te Deum H. 146, um 1690 (gemeinfrei), Anfang des Präludiums, ohne Verzierungen; zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'd\' – d\'\'', text: 'Melodie' },
+      B: { range: 'a – g\'', text: 'Zweite Stimme, tiefer' },
+    },
+    abc: `X:1
+M:2/2
+L:1/8
+K:G
+V:A
+"G"D2 | "G"G2 GA B2 G2 | "D"d4 "G"B3 B | "C"c2 dc Bc d2 | "D"AG AB A2 D2 |
+V:B
+B,2 | D2 DF G2 D2 | F4 G3 G | E2 FE DE F2 | FE FG F2 A,2 |
+V:A
+"G"G2 GA B2 G2 | "D"d4 "G"B3 B | "C"cd "G"Bc "D"A3 G | "G"G6 |]
+V:B
+D2 DF G2 D2 | F4 G3 G | EF DE F3 D | B,6 |]`,
+  },
+  {
+    id: 'zw-prince-of-denmark',
+    title: 'Trumpet Voluntary (Clarke)',
+    qpm: 104,
+    key: 'G-Dur', signs: '1 ♯ (fis)',
+    source: 'Jeremiah Clarke, „Prince of Denmark\'s March“, um 1700 (gemeinfrei), Teile A – C – A, ohne Triller; zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'h – c\'\'', text: 'Melodie' },
+      B: { range: 'g – a\'', text: 'Zweite Stimme, tiefer' },
+    },
+    abc: `X:1
+M:2/2
+L:1/8
+K:G
+V:A
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 A2 B2 G2 | "D"A2 D2 D2 D2 |
+V:B
+D4 F4 | G3 A G2 F2 | D2 F2 G2 D2 | F2 A,2 A,2 A,2 |
+V:A
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 "C"A2 "D"A3 G | "G"G8 ||
+V:B
+D4 F4 | G3 A G2 F2 | B,2 C2 D3 B, | B,8 ||
+V:A
+"D"D2 B,C D2 G2 | D2 B,C D2 G2 | D2 B,C D2 G2 | F6 D2 |
+V:B
+A,2 G,A, A,2 B,2 | A,2 G,A, A,2 B,2 | A,2 G,A, A,2 B,2 | D6 A,2 |
+V:A
+A2 FG A2 B2 | A2 FG A2 B2 | A2 "G"GF "A7"E3 D | "D"D8 ||
+V:B
+F2 DE F2 G2 | F2 DE F2 G2 | F2 ED A,4 | D8 ||
+V:A
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 A2 B2 G2 | "D"A2 D2 D2 D2 |
+V:B
+D4 F4 | G3 A G2 F2 | D2 F2 G2 D2 | F2 A,2 A,2 A,2 |
+V:A
+"G"G4 "D"A4 | "G"B3 c B2 "D"A2 | "G"G2 "C"A2 "D"A3 G | "G"G8 |]
+V:B
+D4 F4 | G3 A G2 F2 | B,2 C2 D3 B, | B,8 |]`,
+  },
+  {
+    id: 'zw-tochter-zion',
+    title: 'Tochter Zion (Händel)',
+    qpm: 100,
+    key: 'C-Dur', signs: 'keine, im Mittelteil fis',
+    source: 'Melodie: Georg Friedrich Händel, 1747 (gemeinfrei), Teile A – B – A; zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'h – c\'\'', text: 'Melodie' },
+      B: { range: 'g – fis\'', text: 'Zweite Stimme, meist eine Terz oder Sexte tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+V:A
+"C"G4 E3 F | G4 C4 | "G7"DE FG "C"F2 E2 | "G"D8 |
+V:B
+E4 C3 D | C4 G,4 | B,C DE D2 C2 | B,8 |
+V:A
+"C"GF GA G2 G2 | c4 G4 | "F"F2 "C"E2 "G7"D2 D2 | "C"C8 ||
+V:B
+ED EF E2 E2 | E8 | A,2 C2 B,2 B,2 | C8 ||
+V:A
+"C"ED EF E2 E2 | "G"D4 "C"C4 | "F"F2 "C"E2 "D7"D2 C2 | "G"B,8 |
+V:B
+CB, CD C2 C2 | B,4 G,4 | A,2 G,2 A,2 A,2 | G,8 |
+V:A
+"C"CB, CD C2 C2 | "D7"A4 ^F4 | "G"G2 AG "D7"^F3 G | "G"G8 ||
+V:B
+A,G, A,B, A,2 A,2 | ^F4 D4 | B,2 CB, A,3 B, | B,8 ||
+V:A
+"C"G4 E3 F | G4 C4 | "G7"DE FG "C"F2 E2 | "G"D8 |
+V:B
+E4 C3 D | C4 G,4 | B,C DE D2 C2 | B,8 |
+V:A
+"C"GF GA G2 G2 | c4 G4 | "F"F2 "C"E2 "G7"D2 D2 | "C"C8 |]
+V:B
+ED EF E2 E2 | E8 | A,2 C2 B,2 B,2 | C8 |]`,
+  },
+  {
+    id: 'zw-fuchs-gans',
+    title: 'Fuchs, du hast die Gans gestohlen',
+    qpm: 120,
+    key: 'D-Dur', signs: '2 ♯ (fis, cis)',
+    source: 'Volksweise (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'd\' – d\'\'', text: 'Melodie' },
+      B: { range: 'a – g\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:D
+V:A
+"D"D2 E2 F2 G2 | A2 A2 A2 A2 | "G"B2 G2 d2 B2 | "D"A8 |
+V:B
+A,2 C2 D2 E2 | F2 F2 F2 F2 | G2 D2 G2 G2 | F8 |
+V:A
+"G"B2 G2 d2 B2 | "D"A8 | "A7"A2 G2 G2 G2 | G2 "D"F2 F2 F2 |
+V:B
+G2 D2 G2 G2 | F8 | C2 E2 E2 E2 | E2 D2 D2 D2 |
+V:A
+"A7"F2 E2 F2 E2 | "D"D2 F2 A4 | "A7"A2 G2 G2 G2 | G2 "D"F2 F2 F2 |
+V:B
+D2 C2 D2 C2 | A,2 D2 F4 | C2 E2 E2 E2 | E2 D2 D2 D2 |
+V:A
+"A7"F2 E2 F2 E2 | "D"D8 |]
+V:B
+D2 C2 D2 C2 | D8 |]`,
+  },
+  {
+    id: 'zw-muss-i-denn',
+    title: 'Muss i denn',
+    qpm: 112,
+    key: 'B-Dur', signs: '2 ♭ (b, es)',
+    source: 'Altwürttembergische Volksweise (gemeinfrei), nur die Melodie; zweite Stimme von Notenfink (nicht der Satz von Silcher)',
+    check: true,
+    voices: {
+      A: { range: 'b – b\'', text: 'Melodie' },
+      B: { range: 'g – g\'', text: 'Zweite Stimme, eine Terz tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:Bb
+V:A
+B,C | "Bb"D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
+V:B
+G,A, | B,2 B,D C2 CE | D2 DC B,2 B,2 | D2 DC B,B, B,D | C2 C2 A,2 A,2 |
+V:A
+"Bb"D4 z2 B,C | D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
+V:B
+B,4 z2 G,A, | B,2 B,D C2 CE | D2 DC B,2 B,2 | D2 DC B,B, B,D | C2 C2 A,2 A,2 |
+V:A
+"Bb"D4 z2 B,D | "F7"C3 D E2 C2 | "Bb"D3 E F2 FF | "Eb"G2 G2 B2 "F7"AG | "Bb"F4 z2 B,D |
+V:B
+B,4 z2 G,B, | A,3 B, C2 A,2 | B,3 C D2 DD | E2 E2 G2 FE | D4 z2 G,B, |
+V:A
+F2 FG F2 FB | "F7"F2 FE "Bb"D4 | F2 FE D2 DF | "F7"E2 E2 C2 F2 | "Bb"D4 z2 |]
+V:B
+D2 DE D2 DG | A,2 A,C B,4 | D2 DC B,2 B,D | C2 C2 A,2 A,2 | B,4 z2 |]`,
+  },
 ];
 
 export const VOICES = ['A', 'B'];
