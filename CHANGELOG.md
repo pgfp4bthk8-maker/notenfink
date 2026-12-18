@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.50.0 – 18.12.2026
+- **✨ Was ist neu?** Nach jedem Update zeigt die App beim Start einmal ein Fenster mit allen Neuerungen der letzten 7 Tage. „Alles klar“ schließt es bis zum nächsten Update.
+- Zum Nachlesen steht ganz unten auf der Startseite der Link „✨ Was ist neu?“ – dort stehen alle Versionen.
+
 ## 0.49.0 – 18.12.2026
 - **Dritte Stimme fürs Cello** 🎻: Alle 27 zweistimmigen Lieder haben jetzt eine Stimme C – einen einfachen Bass mit dem Grundton jedes Akkords, lange Töne im Bassschlüssel.
 - Die Cellostimme steht in der Tonart, in der Trompete und Klarinette klingen (meist B-, Es- oder F-Dur). So klingt alles zusammen. Deshalb kommen Töne wie b und es vor, oft mit dem 2. Finger. Wo Griffe noch fehlen, steht wie bei den Liedern „ab Stufe …“ oder „noch nicht im Lernpfad“.
