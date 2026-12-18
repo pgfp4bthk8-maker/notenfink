@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.40.0 – 18.12.2026
+- **Sechs weitere zweistimmige Weihnachtslieder:** Alle Jahre wieder, Leise rieselt der Schnee, O du fröhliche, Kling Glöckchen, Ihr Kinderlein kommet und Lasst uns froh und munter sein. Stimme A ist die bekannte Melodie, Stimme B eine eigene zweite Stimme, meist eine Terz tiefer. Wie bei den anderen zweistimmigen Stücken: allein üben, mitspielen oder zusammen spielen.
+- Die neuen B-Stimmen sind noch nicht am Instrument gegengehört.
+
 ## 0.39.1 – 18.12.2026
 - **Stille Nacht ruhiger:** Das Zieltempo ist jetzt 60 statt 66 Viertel pro Minute (im 6/8-Takt ♩. = 40 statt 44). Das gilt für das Lied und für beide Stimmen der zweistimmigen Fassung.
 
