@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.46.0 – 18.12.2026
+- **Neu: Euphonium in C** (noch im Test). Die Noten stehen im Bassschlüssel und klingen so, wie sie dastehen – wie im Bläserklassen-Heft „Euphonium in C“.
+- **Derselbe Lernpfad, dieselben Lieder wie die Trompete:** Die App schreibt alle Noten eine None tiefer (eine Oktave und einen Ganzton) in den Bassschlüssel um. Aus C-Dur wird B-Dur, aus F-Dur Es-Dur. So lernen Trompete und Euphonium dieselben Töne in derselben Reihenfolge und können zusammenspielen.
+- Die Erklärungen im Lernpfad sind fürs Euphonium neu geschrieben: klingende Notennamen (B, c, d, es, f …) und die Linien im Bassschlüssel.
+- **Griffe** wie bei der Trompete (3 Ventile), unter den Noten und beim Antippen einer Note.
+- **Alle Lieder und Duette:** In den zweistimmigen Stücken spielt das Euphonium Stimme A oder B eine Oktave tiefer. Beim Mitspielen klingt die andere Stimme wie eine Posaune.
+- Die Klavier-Akkorde stehen beim Euphonium klingend – am Klavier muss nichts transponiert werden.
+- **Posaune im Bassschlüssel:** Im Profil gibt es jetzt „Posaune in C (Bassschlüssel)“ – klingende Noten wie beim Euphonium, mit Zugpositionen. Bestehende Posaunen-Profile bleiben im Violinschlüssel.
+- Noten-Blitz, Gehör, Problem-Töne, Aufwärmen und Stimmen gehen auch mit Euphonium und Posaune im Bassschlüssel. Eigene Stücke im Bassschlüssel abtippen kommt später.
+
 ## 0.45.0 – 18.12.2026
 - **Neu: Cello** 🎻 (noch im Test) als fünftes Instrument im Profil. Die Noten stehen im Bassschlüssel, das Cello klingt so, wie es notiert ist.
 - **Eigener Lernpfad fürs Cello** mit 12 Stufen: erst die leeren Saiten D und A gezupft (pizz.), dann alle vier leeren Saiten und Pausen, danach die ersten Griffe auf der D- und A-Saite (D-Dur). Ab Stufe 6 mit dem Bogen, dann Achtel, G-Saite und G-Dur, 3/4-Takt, C-Saite und C-Dur, der 2. Finger und punktierte Viertel. Die Übungen nehmen nur Töne, die das Kind schon greifen kann.

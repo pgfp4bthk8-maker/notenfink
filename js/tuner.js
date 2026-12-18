@@ -39,7 +39,7 @@ const LISTEN_PAUSE_MS = 1700;     // nach „Anhören“ so lange nicht messen (
 
 const CELLO_HELLO = 'Saite antippen, dann die Saite lang streichen oder zupfen – die Nadel zeigt, ob sie stimmt.';
 const stringName = (m) => (CELLO_STRINGS.find(([, o]) => o === m) || ['?'])[0];
-const HELLO = `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – locker und gerade, nicht mit den Lippen nachdrücken.`;
+const HELLO = () => `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – locker und gerade, nicht mit den Lippen nachdrücken.`;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 
 // ---------- Auswertung eines Lieds ----------
@@ -112,7 +112,7 @@ export function mountTuner(el, env) {
     <div class="tuner-box">
       ${env.say ? '' : `<div class="tu-top">
         <div class="tu-finch" id="tu-finch">${finchSvg(80, 'normal')}</div>
-        <p class="tu-say" id="tu-say" aria-live="polite">${isCello() ? CELLO_HELLO : HELLO}</p>
+        <p class="tu-say" id="tu-say" aria-live="polite">${isCello() ? CELLO_HELLO : HELLO()}</p>
       </div>`}
       ${isCello() ? `<div class="tu-strings" id="tu-strings" role="group" aria-label="Saite">${CELLO_STRINGS.slice().reverse().map(([n, m]) =>
         `<button class="chip" type="button" data-m="${m}">${n}-Saite</button>`).join('')}</div>` : ''}
