@@ -148,6 +148,180 @@ V:A
 V:B
 A2 F2 D2 | C2 B,2 D>D | C2 A,2 B,2 | A,4 |]`,
   },
+  // Weitere Weihnachtslieder (seit 0.40.0, Wunsch des Nutzers 18.12.2026): A-Stimme = Melodie wie in songs.js,
+  // B-Stimme von Claude Code (meist Terzen darunter; wo die Melodie schon unten liegt, Halteton oder Einklang)
+  {
+    id: 'zw-alle-jahre-wieder',
+    title: 'Alle Jahre wieder',
+    qpm: 84,
+    key: 'C-Dur', signs: 'keine',
+    source: 'Melodie: Friedrich Silcher, 1842 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – c\'\'', text: 'Melodie' },
+      B: { range: 'g – a\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+V:A
+"C"G3 A G2 F2 | E4 "G"D4 | "C"C2 D E F2 E2 | "G"D6 z2 |
+V:B
+E3 F E2 D2 | C4 B,4 | G,2 B, C D2 C2 | B,6 z2 |
+V:A
+"C"E2 G2 "F"A2 "C"G2 | "F"c4 "G7"B2 A2 | "C"G2 F E "G7"F2 G2 | "C"E6 z2 |]
+V:B
+C2 E2 F2 E2 | A4 G2 F2 | E2 D C D2 B,2 | C6 z2 |]`,
+  },
+  {
+    id: 'zw-leise-rieselt',
+    title: 'Leise rieselt der Schnee',
+    qpm: 76,
+    key: 'C-Dur', signs: 'keine (einmal cis in Stimme A)',
+    source: 'Text und Melodie: Eduard Ebel, 1895 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'g – c\'\'', text: 'Melodie' },
+      B: { range: 'g – g\'', text: 'Zweite Stimme, meist tiefer, zweimal kurz darüber' },
+    },
+    abc: `X:1
+M:6/8
+L:1/8
+K:C
+V:A
+"C"E2 E D E D | C3- C2 z | "Am"C2 A, C B, A, | "G"G,3- G,2 z |
+V:B
+C2 C B, C B, | G,3- G,2 z | A,3 A,3 | B,3- B,2 z |
+V:A
+"G7"D ^C D F E D | "C"C3- C2 z | "Dm"D>A A "G7"B A B | "C"c3- c2 z |]
+V:B
+B,2 B, D C B, | G,3- G,2 z | A,>F F G F G | E3- E2 z |]`,
+  },
+  {
+    id: 'zw-o-du-froehliche',
+    title: 'O du fröhliche',
+    qpm: 100,
+    key: 'C-Dur', signs: 'keine (einmal fis in Stimme B)',
+    source: 'Melodie: „O sanctissima“, Sizilien, 18. Jh. (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – c\'\'', text: 'Melodie' },
+      B: { range: 'h – a\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:C|
+L:1/8
+K:C
+V:A
+"C"G4 "F"A4 | "C"G3 F (E2 "G7"F2) | "C"G4 "F"A4 | "C"G3 F (E2 "G7"F2) |
+V:B
+E4 F4 | E3 D (C2 D2) | E4 F4 | E3 D (C2 D2) |
+V:A
+"C"G4 G4 | "F"A4 "G"B2 "C"c2 | "G"B4 "D7"A4 | "G"G8 |
+V:B
+E4 E4 | F4 D2 E2 | G4 ^F4 | B,8 |
+V:A
+"G"(D3 E) D2 E2 | "G7"(F3 G) F4 | "C"(E3 F) E2 F2 | (G3 A) G4 |
+V:B
+(B,3 C) B,2 C2 | (D3 E) D4 | (C3 D) C2 D2 | (E3 F) E4 |
+V:A
+"C"(c2 B2) "F"(A2 "C"G2) | "F"c2 A2 "C"G2 "G7"F2 | "C"E4 "G7"D4 | "C"C8 |]
+V:B
+(E2 D2) (F2 E2) | A2 F2 E2 D2 | C4 B,4 | C8 |]`,
+  },
+  {
+    id: 'zw-kling-gloeckchen',
+    title: 'Kling, Glöckchen, klingelingeling',
+    qpm: 80,
+    key: 'C-Dur', signs: 'keine (fis nur in Stimme A)',
+    source: 'Volksweise, 1854 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – a\'', text: 'Melodie' },
+      B: { range: 'g – f\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:2/4
+L:1/16
+K:C
+V:A
+"C"G4 E2 F2 | GAGA G4 | "G7"F4 D2 G2 | "C"E8 |
+V:B
+E4 C2 D2 | EFEF E4 | D4 B,2 B,2 | C8 |
+V:A
+"G7"D2D2 "C"E2C2 | E4 "G7"D4 | F2F2 G2D2 | F4 "C"E4 |
+V:B
+B,2B,2 C2G,2 | C4 B,4 | D2D2 B,2B,2 | D4 C4 |
+V:A
+"D7"D2D2 E2^F2 | "G"G4 D4 | "Am"E2A2 "D7"G2^F2 | A4 "G"G4 |
+V:B
+A,2A,2 C2D2 | B,4 B,4 | C2C2 B,2A,2 | C4 B,4 |
+V:A
+"C"G4 E2 F2 | GAGA G4 | "G7"F4 D2 G2 | "C"E8 |]
+V:B
+E4 C2 D2 | EFEF E4 | D4 B,2 B,2 | C8 |]`,
+  },
+  {
+    id: 'zw-ihr-kinderlein',
+    title: 'Ihr Kinderlein, kommet',
+    qpm: 80,
+    key: 'C-Dur', signs: 'keine',
+    source: 'Melodie: Johann Abraham Peter Schulz, 1794 (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'h – c\'\'', text: 'Melodie' },
+      B: { range: 'g – f\'', text: 'Zweite Stimme, eine Terz tiefer' },
+    },
+    abc: `X:1
+M:2/4
+L:1/8
+K:C
+V:A
+G | "C"G2 E G | G2 E G | "G7"F2 D F | "C"E2 z G |
+V:B
+E | E2 C E | E2 C E | D2 B, D | C2 z E |
+V:A
+G2 E G | G2 E G | "G7"F2 D F | "C"E2 z E |
+V:B
+E2 C E | E2 C E | D2 B, D | C2 z C |
+V:A
+"G"D2 D D | "G7"F2 F F | "C"E2 E E | "F"A2 z A |
+V:B
+B,2 B, B, | D2 D D | C2 C C | F2 z F |
+V:A
+"C"G2 G G | c2 G E | "G7"F2 D B, | "C"C3 |]
+V:B
+E2 E E | E2 E C | D2 B, G, | C3 |]`,
+  },
+  {
+    id: 'zw-lasst-uns-froh',
+    title: 'Lasst uns froh und munter sein',
+    qpm: 100,
+    key: 'C-Dur', signs: 'keine',
+    source: 'Volksweise aus dem Hunsrück (gemeinfrei); zweite Stimme von Notenfink',
+    check: true,
+    voices: {
+      A: { range: 'c\' – c\'\'', text: 'Melodie' },
+      B: { range: 'g – f\'', text: 'Zweite Stimme, meist eine Terz tiefer' },
+    },
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+V:A
+"C"G2 G2 GA GF | E2 E2 E2 z2 | "G7"F2 F2 FG FE | D2 D2 D2 z2 |
+V:B
+E2 E2 EF ED | C2 C2 C2 z2 | D2 D2 DE DC | B,2 B,2 B,2 z2 |
+V:A
+"C"C2 D2 E2 F2 | GA GA G2 z2 | c2 G2 GA GF | E2 "G7"D2 G2 z2 |
+V:B
+G,2 B,2 C2 D2 | EF EF E2 z2 | E2 E2 EF ED | C2 B,2 B,2 z2 |
+V:A
+"C"c2 G2 GA GF | E2 "G7"D2 "C"C2 z2 |]
+V:B
+E2 E2 EF ED | C2 B,2 C2 z2 |]`,
+  },
 ];
 
 export const VOICES = ['A', 'B'];
