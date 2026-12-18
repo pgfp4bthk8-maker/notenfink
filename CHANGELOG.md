@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.48.0 – 18.12.2026
+- **Lieder fürs Cello** 🎻: Alle 26 Lieder – Weihnachtslieder, Volks- und Kinderlieder, Klassiker – gibt es jetzt auch im Bassschlüssel.
+- Jedes Lied steht in D-, G- oder C-Dur, den Tonarten aus dem Cello-Lernpfad, und so tief oder hoch, dass es möglichst früh mit leeren Saiten und bekannten Griffen geht. Jingle Bells, Ode an die Freude und Kuckuck gehen schon ab Stufe 4, nur auf der D-Saite.
+- Auf der Startseite stehen oben die **Lieder für deine Stufe**, darunter die **Lieder für später** mit „ab Stufe …“. Probieren darf man sie trotzdem.
+- Auf den Zupf-Stufen steht „pizz.“ über dem Lied, und es zählt nur, ob der Ton pünktlich kommt und stimmt.
+- Griffe unter den Noten, Vorspielen mit Celloklang, Warte-Modus, Stelle üben und Sterne wie bei jedem Lied.
+- Die Klavier-Akkorde stehen in der Cello-Tonart – am Klavier muss nichts transponiert werden.
+
 ## 0.47.0 – 18.12.2026
 - **Duette mit zwei verschiedenen Instrumenten auf einem iPad:** Bei „👫 Zusammen“ und „🎶 Mitspielen“ gibt es die neue Auswahl „Stimme A für …“ bzw. „Stimme B für …“. Dort stellt man das Instrument des Partners ein, zum Beispiel Trompete und Euphonium.
 - Jede Stimme steht dann so da, wie ihr Instrument liest: die Trompete oben im Violinschlüssel, das Euphonium darunter im Bassschlüssel. Beide spielen trotzdem genau zusammen – ein Ball, ein Cursor, ein Einzählen.
