@@ -25,6 +25,9 @@ const RENDER = {
   format: { gchordfont: 'Helvetica 15 bold', annotationfont: 'Helvetica 13 bold' },   // Klavier-Akkorde und Griffe gut lesbar
 };
 
+// Gitarren-Tabulatur: sechs Linien = sechs Saiten (oben die hohe e-Saite), Zahl = Bund
+const TAB = { instrument: 'guitar', label: '', tuning: ['E,', 'A,', 'D', 'G', 'B', 'e'], highestNote: "c'''" };
+
 // Länge des Auftakts in Vierteln (0 = kein Auftakt): Dauer bis zum ersten Taktstrich, wenn sie kürzer als ein Takt ist.
 function pickupQuarters(visual) {
   const m = visual.getMeterFraction();
@@ -63,13 +66,18 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const shown = opts.mixed ? opts.abc : showAbc(opts.abc || song.abc);
   const abc = opts.marks ? withNoteMarks(shown, opts.marks, shift) : shown;
   // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
-  const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...RENDER, paddingbottom: BEAT_PADDING })[0];
+  // Gitarre (seit 0.53.0): opts.tab = Tabulatur unter den Noten (abcjs zeichnet sie selbst; notierte Tonhöhen,
+  // Standardstimmung). Die Tab-Zeile hat keine eigenen Töne – Bewertung, Cursor und Antippen bleiben bei den Noten.
+  // abcjs 6.7.3 verliert die Tabulatur, wenn es selbst umbricht (wrap) – dann gelten die Zeilen aus dem ABC.
+  const { wrap, ...noWrap } = RENDER;
+  const render = opts.tab ? { ...noWrap, tablature: [TAB] } : RENDER;
+  const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...render, paddingbottom: BEAT_PADDING })[0];
   let visual;
   if (opts.beatMarks) {
     visual = draw(0);
     const miss = beatSpaceMissing(el.querySelector('svg'));
     if (miss > 0) visual = draw(miss);
-  } else visual = ABCJS.renderAbc(el, abc, RENDER)[0];
+  } else visual = ABCJS.renderAbc(el, abc, render)[0];
   // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab.
   // chordsOff: Akkorde dürfen nicht als Töne in die Bewertung rutschen.
   // shift: angezeigte (klingende) Tonhöhen zurück in B-Notation, wie sie das Mikrofon liefert (transpose -14)

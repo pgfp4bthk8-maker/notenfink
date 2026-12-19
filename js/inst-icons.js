@@ -1,7 +1,7 @@
 // Instrumenten-Icons (seit 0.52.0, Wunsch des Nutzers 18.12.2026: bunt im Stil des Finks). Eigene SVG-Zeichnungen,
 // Raster 0–100 wie finch.js, feste Farben (gleich in allen drei Aussehen), pastellfarbener Kreis dahinter.
 // instIcon(choice, size): choice = Auswahl aus INST_CHOICES ('trompete', 'posaune', 'posaune:bass', 'klarinette',
-// 'jagdhorn', 'cello', 'euphonium'); Unbekanntes → Trompete.
+// 'jagdhorn', 'cello', 'euphonium', 'gitarre'); Unbekanntes → Trompete.
 
 const B = '#f2b705', BD = '#8a6200', BR = '#d99a06', BH = '#ffe27a';   // Messing: Fläche, Umriss, Rand, Glanz
 const tube = (d, w) => `<path d="${d}" stroke="${BD}" stroke-width="${w + 3}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -108,6 +108,25 @@ const DRAW = {
       ${valve(33, 38, 22)}${valve(42, 38, 22)}${valve(51, 38, 22)}
       ${tube('M57 50 L61 50', 3)}`,
   },
+  // Gitarre (seit 0.53.0): Konzertgitarre, schräg gestellt – heller Boden aus Fichte, Schallloch mit Rosette, sechs Saiten
+  gitarre: {
+    bg: '#fde2d6',
+    svg: `<g transform="rotate(35 50 54) translate(0 2)">
+      <rect x="44" y="-2" width="12" height="13" rx="2.5" fill="#8a4f1d" stroke="#5e3311" stroke-width="1.4"/>
+      <circle cx="41.2" cy="2" r="2.2" fill="#f4f4f4" stroke="#5e3311" stroke-width=".9"/><circle cx="41.2" cy="6.5" r="2.2" fill="#f4f4f4" stroke="#5e3311" stroke-width=".9"/>
+      <circle cx="58.8" cy="2" r="2.2" fill="#f4f4f4" stroke="#5e3311" stroke-width=".9"/><circle cx="58.8" cy="6.5" r="2.2" fill="#f4f4f4" stroke="#5e3311" stroke-width=".9"/>
+      <rect x="46" y="10" width="8" height="40" fill="#3b2414" stroke="#2b1607" stroke-width="1"/>
+      <path d="M46 16 H54 M46 22 H54 M46 28 H54 M46 34 H54 M46 40 H54" stroke="#d9d9d9" stroke-width=".9"/>
+      <path d="M50 40 C35 40 32 48 35.5 55 C37.5 59 37.5 61 34.5 65 C26 74 30 94 50 94 C70 94 74 74 65.5 65 C62.5 61 62.5 59 64.5 55 C68 48 65 40 50 40 Z"
+        fill="#f0c27a" stroke="#7a4a1a" stroke-width="2"/>
+      <path d="M50 43.5 C38 43.5 35.5 49.5 38.5 55" stroke="#fbe2b3" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <rect x="46" y="40" width="8" height="15" fill="#3b2414"/>
+      <circle cx="50" cy="61" r="8" fill="none" stroke="#c0732a" stroke-width="2.4"/>
+      <circle cx="50" cy="61" r="5.6" fill="#3a2410"/>
+      <rect x="42" y="80" width="16" height="4.5" rx="1.5" fill="#6b3a14"/>
+      <path d="M47.5 8 V82 M48.5 8 V82 M49.5 8 V82 M50.5 8 V82 M51.5 8 V82 M52.5 8 V82" stroke="#f1f1f1" stroke-width=".5"/>
+    </g>`,
+  },
 };
 // Posaune im Bassschlüssel: Posaune mit Bassschlüssel-Abzeichen
 const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b" stroke-width="2"/>
@@ -116,7 +135,7 @@ const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b
   <circle cx="73.9" cy="77.6" r="3.5" fill="#2b2b2b"/>
   <circle cx="91" cy="74.4" r="1.7" fill="#2b2b2b"/><circle cx="91" cy="81.4" r="1.7" fill="#2b2b2b"/>`;
 
-export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium'];
+export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'gitarre'];
 
 export function instIcon(choice, size = 64) {
   const bass = choice === 'posaune:bass';

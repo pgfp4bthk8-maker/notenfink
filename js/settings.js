@@ -22,6 +22,7 @@ export const DEFAULTS = {
   recBackup: false,    // Aufnahmen in die Sicherung (seit 0.25.0, CLAUDE.md: abwählbar)
   waitSongs: [],       // Lieder/Übungen mit eingeschaltetem Warte-Modus (Ids, seit 0.30.1 – vorher nur in der Sitzung)
   seenVersion: '',     // „Was ist neu?“ für diese App-Version schon weggeklickt (seit 0.50.0)
+  guitarTab: false,    // Gitarre: Tabulatur unter den Noten (seit 0.53.0)
   duetCello: false,    // Duett „Zusammen“/„Mitspielen“: dritte Stimme C (Cello-Bass) dazu (seit 0.49.0)
   duetPartner: {},     // Duett „Zusammen“/„Mitspielen“: Instrument der anderen Stimme je eigenem Instrument,
                        // z. B. { euphonium: 'trompete' }; fehlt = gleiches Instrument (seit 0.47.0)
@@ -50,6 +51,7 @@ export function loadSettings() {
     if (typeof raw.chords === 'boolean') s.chords = raw.chords;
     if (raw.notation === 'de' || raw.notation === 'en') s.notation = raw.notation;
     if (typeof raw.duetCello === 'boolean') s.duetCello = raw.duetCello;
+    if (typeof raw.guitarTab === 'boolean') s.guitarTab = raw.guitarTab;
     if (typeof raw.seenVersion === 'string' && raw.seenVersion.length < 20) s.seenVersion = raw.seenVersion;
     if (raw.duetPartner && typeof raw.duetPartner === 'object') {
       s.duetPartner = {};
@@ -98,6 +100,11 @@ export const INSTRUMENTS = {
   // None tiefer in klingende Bassschlüssel-Noten um (shift -14, showAbc in js/concert.js). Aus Trompete C-Dur wird B-Dur.
   // Klang: die Posaunen-MP3 (General MIDI hat kein Euphonium).
   euphonium: { id: 'euphonium', name: 'Euphonium in C', short: 'Euphonium', transpose: -14, shift: -14, clef: 'bass', program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', neuter: true, whistle: 24, minHz: 65, test: true },
+  // Gitarre (seit 0.53.0, Konzertgitarre mit Nylonsaiten; Plan in docs/plan-gitarre.md): Violinschlüssel, klingt eine
+  // Oktave tiefer als notiert (transpose -12), grip 'gitarre' = Saite + Bund in der 1. Lage (guitarGrip in exercises.js),
+  // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
+  // Tiefster Ton E (82 Hz) → minHz 70. Pfiff zwei Oktaven über dem klingenden Ton (= eine Oktave über dem notierten).
+  gitarre: { id: 'gitarre', name: 'Gitarre', short: 'Gitarre', transpose: -12, program: 24, sounds: 'acoustic_guitar_nylon-mp3', soundRange: [40, 74], grip: 'gitarre', whistle: 24, minHz: 70, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.
@@ -105,8 +112,8 @@ export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüssel)', clef: 'bass', shift: -14 };
 // Auswahl im Profil: alle Instrumente, nach der Posaune zusätzlich „Posaune im Bassschlüssel“ (Wert 'posaune:bass')
 export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
-// Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette) und Cello (noch keine Duette)
-export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello');
+// Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0)
+export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre');
 export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
 export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
 /** Profil-Felder zu einer Auswahl: { instrument, clef } */
@@ -125,7 +132,7 @@ export const inst = () => currentInst;
 /** Um wie viele Halbtöne die Noten beim Anzeigen verschoben werden (Euphonium, Posaune im Bassschlüssel: -14) */
 export const instShift = () => currentInst.shift || 0;
 export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');
-// Artikel für Sätze: Trompete, Posaune und Klarinette sind weiblich, Jagdhorn, Cello und Euphonium sächlich
+// Artikel für Sätze: Trompete, Posaune, Klarinette und Gitarre sind weiblich, Jagdhorn, Cello und Euphonium sächlich
 export const instDie = () => (currentInst.neuter ? 'das' : 'die');       // Nominativ/Akkusativ: „die Trompete“, „das Jagdhorn“
 export const instDer = () => (currentInst.neuter ? 'dem' : 'der');       // Dativ: „auf der Trompete“, „auf dem Jagdhorn“
 export const instDeine = () => (currentInst.neuter ? 'Dein' : 'Deine');  // „Deine Trompete“, „Dein Jagdhorn“

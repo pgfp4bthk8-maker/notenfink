@@ -25,6 +25,8 @@ export const KEYS = {
   G: { name: 'G-Dur', abc: 'G', acc: { 3: 1 }, signs: '1 ♯ (fis)', tonic: 4 },
   Bb: { name: 'B-Dur', abc: 'Bb', acc: { 6: -1, 2: -1 }, signs: '2 ♭ (b, es)', tonic: 6 },
   D: { name: 'D-Dur', abc: 'D', acc: { 3: 1, 0: 1 }, signs: '2 ♯ (fis, cis)', tonic: 1 },
+  // a-Moll (seit 0.53.0, Gitarren-Lernpfad): gleiche Töne wie C-Dur, Grundton a
+  Am: { name: 'a-Moll', abc: 'Am', acc: {}, signs: 'keine', tonic: 5 },
 };
 
 export const midiOf = (i, key) => 60 + 12 * oct(i) + STEP[mod7(i)] + (KEYS[key].acc[mod7(i)] || 0);
@@ -62,6 +64,7 @@ export const hasGrips = () => inst().grip !== 'keine' && inst().grip !== 'natur'
 export const isReed = () => inst().grip === 'keine';      // Klarinette: Texte ohne Lippen/Brummen
 export const isNatural = () => !!inst().natural;          // Jagdhorn: nur Naturtöne, eigener Lernpfad
 export const isCello = () => inst().grip === 'saite';      // Cello (seit 0.45.0): Saite + Finger, Bassschlüssel, eigener Lernpfad
+export const isGuitar = () => inst().grip === 'gitarre';   // Gitarre (seit 0.53.0): Saite + Bund, eigener Lernpfad, gezupft
 
 // Cello (seit 0.45.0, Test): Griffe in der 1. Lage. Leere Saiten (klingend = notiert) von hoch nach tief.
 // Abstand zur leeren Saite in Halbtönen → Finger: 0 leer, 2 → 1, 3 → 2, 4 → 3, 5 → 4 („enge Griffart“).
@@ -77,8 +80,23 @@ export function celloGrip(m) {
   for (const [name, open] of CELLO_STRINGS) if (m >= open) return m - open <= 6 ? `${name}-${CELLO_FINGER[m - open]}` : null;
   return null;
 }
-/** Griff eines notierten Tons fürs Instrument des Profils (Trompete/Posaune: Ventile, Cello: Saite-Finger) oder '' */
-export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : GRIFF[m] || '');
+// Gitarre (seit 0.53.0, Test): 1. Lage, notierte Töne (klingen eine Oktave tiefer). Leere Saiten von hoch nach tief:
+// e (1. Saite, notiert e''), H, G, D, A, E (6. Saite, notiert e). Bund = Abstand zur leeren Saite in Halbtönen, in der
+// 1. Lage greift Finger n den n. Bund. Jeder Ton auf der höchsten Saite, auf der er geht (kleinster Bund, 0–4).
+// Griff als Text 'H-1' (Saite-Bund); die hohe e-Saite klein, die tiefe E-Saite groß geschrieben.
+export const GUITAR_STRINGS = [['e', 76], ['H', 71], ['G', 67], ['D', 62], ['A', 57], ['E', 52]];
+export function guitarFret(m) {
+  for (const [, open] of GUITAR_STRINGS) if (m >= open) return m - open <= 4 ? m - open : null;
+  return null;
+}
+export function guitarGrip(m) {
+  for (const [name, open] of GUITAR_STRINGS) if (m >= open) return m - open <= 4 ? `${name}-${m - open}` : null;
+  return null;
+}
+/** Leere Saiten des Instruments (Cello oder Gitarre), von hoch nach tief: [[Name, MIDI notiert], …] */
+export const openStrings = () => (isGuitar() ? GUITAR_STRINGS : CELLO_STRINGS);
+/** Griff eines notierten Tons fürs Instrument des Profils (Trompete/Posaune: Ventile, Cello: Saite-Finger, Gitarre: Saite-Bund) oder '' */
+export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : isGuitar() ? guitarGrip(m) || '' : GRIFF[m] || '');
 /** ABC mit Bassschlüssel, wenn das Instrument ihn braucht (Cello): an jede K:-Zeile ohne eigenen Schlüssel.
  *  Euphonium/Posaune im Bassschlüssel (seit 0.46.0): nichts – deren ABC bleibt in B-Notation, bis showAbc (concert.js) umschreibt. */
 export function withClef(abc) {
@@ -88,7 +106,7 @@ export function withClef(abc) {
 }
 /** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“, Klarinette leer */
 export const gripShort = (grip) => (!grip || !hasGrips() ? '' : usesSlide() ? String(ZUG[grip] || '')
-  : isCello() ? grip.replace(/^([A-Z])-(\d)[zw]?$/, '$2 $1') : grip);
+  : isCello() || isGuitar() ? grip.replace(/^([A-Za-z])-(\d)[zw]?$/, '$2 $1') : grip);
 /** Text je nach Instrument: Trompete / Posaune (Zugpositionen) / Klarinette (ohne Griffe) / Jagdhorn (Naturtöne) / Cello */
 export const byGrip = (trumpet, slide, none, natur, cello) => (isCello() ? (cello != null ? cello : trumpet)
   : isNatural() ? (natur != null ? natur : trumpet)
@@ -304,6 +322,96 @@ const CELLO_STAGES = [
     example: { m: '4/4', k: 'D', abc: 'D,6E,2 F,4 D,4 | F,6G,2 A,8 |]' } },
 ];
 
+// Gitarre (seit 0.53.0, Test; Plan docs/plan-gitarre.md, Nutzer-Entscheidungen 18.12.2026: ab den hohen leeren Saiten
+// wie viele Kinder-Gitarrenschulen, Wechselschlag mit Zeige- und Mittelfinger, dann 1. Lage, dann die Basssaiten mit
+// dem Daumen; danach Achtel, G-Dur, 3/4-Takt, Punktierungen, a-Moll). Notiert im Violinschlüssel, Stufen-Index wie oben
+// (0 = c'): leere Saiten e'' 9, h' 6, g' 4, d' 1, a -2, e -5. Felder wie beim Cello; fingers = erlaubte Bünde.
+// Immer gezupft: Bewertung nur Einsatz und Tonhöhe (stageConfig setzt pizz).
+const GUITAR_STAGES = [
+  { title: 'Leere Saiten: e und h', range: [6, 9], only: [6, 9], home: 9, keys: ['C'], meters: ['4/4'], fingers: [0],
+    explain: ['Die Gitarre hat sechs Saiten. Wir fangen mit den zwei dünnsten an: der e-Saite (ganz unten, wenn du die Gitarre hältst) und der h-Saite gleich darüber. Ohne Finger links klingen sie „leer“.',
+      'Gitarrennoten stehen im Violinschlüssel. Die e-Saite ist die Note im obersten Zwischenraum, die h-Saite die Note auf der mittleren Linie. Die Gitarre klingt übrigens eine Oktave tiefer, als die Noten aussehen – das ist bei allen Gitarren so.',
+      'Wechselschlag: Zeigefinger (i) und Mittelfinger (m) der rechten Hand zupfen immer abwechselnd – i, m, i, m. Die Saite zur Gitarre hin anzupfen und klingen lassen.'],
+    example: { m: '4/4', k: 'C', abc: 'e16 | B16 | e8 B8 | e4 B4 e8 |]' } },
+  { title: 'Die g-Saite', range: [4, 9], only: [4, 6, 9],
+    explain: ['Dazu kommt die dritte Saite, die g-Saite. Ihre Note sitzt auf der zweiten Linie von unten.',
+      'Beim Saitenwechsel bleibt der Wechselschlag: i, m, i, m – auch wenn die Saite wechselt. Die Hand bleibt dabei ruhig.'],
+    example: { m: '4/4', k: 'C', abc: 'G8 B8 | e8 B8 | G4 B4 e4 B4 | G16 |]' } },
+  { title: 'Pausen',
+    explain: ['Pausen sind Noten zum Stillsein. Die Viertelpause (die Zickzack-Linie) dauert einen Schlag, die halbe Pause (der kleine Hut) zwei.',
+      'Eine Gitarrensaite klingt lange nach. In der Pause die Finger der rechten Hand sanft auf die Saiten legen – dann ist es wirklich still.'],
+    example: { m: '4/4', k: 'C', abc: 'e4 z4 B4 z4 | G8 z8 | B4 z4 e8 |]' } },
+  { title: "h-Saite: c'' und d''", range: [4, 9], fingers: [0, 1, 3], focusPitches: [7, 8],
+    explain: ["Jetzt greift die linke Hand. Auf der h-Saite: 1. Finger im 1. Bund = c'' (im dritten Zwischenraum), 3. Finger im 3. Bund = d'' (auf der vierten Linie).",
+      'Die Fingerkuppe kurz hinter das Bundstäbchen setzen und fest genug drücken, dass es nicht schnarrt. Der Daumen liegt locker hinter dem Hals.',
+      'Mit dem Knopf „Griffe“ stehen Bund und Saite unter den Noten: oben der Bund, darunter die Saite. 0 heißt leere Saite.'],
+    example: { m: '4/4', k: 'C', abc: 'B4 c4 d4 c4 | B8 G8 | B4 c4 d4 e4 | e16 |]' } },
+  { title: "e-Saite: f'' und g''", range: [4, 11], focusPitches: [10, 11],
+    explain: ["Auf der e-Saite genauso: 1. Finger im 1. Bund = f'' (auf der obersten Linie), 3. Finger im 3. Bund = g'' (über der obersten Linie).",
+      'Jetzt kennst du schon fast eine ganze Tonleiter von g bis g.'],
+    example: { m: '4/4', k: 'C', abc: 'e4 f4 g4 f4 | e8 c8 | d4 e4 f4 g4 | e16 |]' } },
+  { title: "g-Saite: a'", fingers: [0, 1, 2, 3], focusPitches: [5],
+    explain: ["Auf der g-Saite greift der 2. Finger im 2. Bund das a' (im zweiten Zwischenraum).",
+      "Damit ist die C-Dur-Tonleiter von g' bis g'' komplett: g a h c d e f g."],
+    example: { m: '4/4', k: 'C', abc: 'G4 A4 B4 c4 | d4 e4 f4 g4 | e4 c4 A4 G4 | c16 |]' } },
+  { title: "D-Saite mit dem Daumen: d', e' und f'", range: [1, 11], focusPitches: [1, 2, 3],
+    explain: ["Jetzt kommen die dicken Basssaiten. Sie zupft der Daumen (p), mit einem weichen Schlag nach unten. Die D-Saite ist die vierte Saite, ihre Note hängt unter dem Notensystem.",
+      "Auf der D-Saite: leer = d', 2. Finger im 2. Bund = e' (auf der untersten Linie), 3. Finger im 3. Bund = f' (im ersten Zwischenraum)."],
+    example: { m: '4/4', k: 'C', abc: 'D4 E4 F4 G4 | A4 B4 c8 | B4 G4 E4 D4 | D16 |]' } },
+  { title: "A-Saite: a, h und c'", range: [-2, 11], focusPitches: [-2, -1, 0],
+    explain: ["Die A-Saite ist die fünfte Saite. Ihre Töne stehen unter dem Notensystem auf Hilfslinien: leer = a (zwei Hilfslinien), 2. Bund = h, 3. Bund = c' (eine Hilfslinie).",
+      "Auch hier zupft der Daumen. Von c' aus geht die C-Dur-Tonleiter jetzt eine ganze Oktave hinauf bis c''."],
+    example: { m: '4/4', k: 'C', abc: 'A,4 B,4 C4 D4 | E4 F4 G8 | E4 C4 B,4 A,4 | C16 |]' } },
+  { title: 'Tiefe E-Saite: e, f und g', range: [-5, 11], focusPitches: [-5, -4, -3],
+    explain: ['Die sechste Saite ist die dickste und tiefste, die tiefe E-Saite. Leer = e (ganz tief unter drei Hilfslinien), 1. Bund = f, 3. Bund = g.',
+      'Jetzt kennst du alle sechs leeren Saiten: E A D G H e – von der dicksten zur dünnsten.'],
+    example: { m: '4/4', k: 'C', abc: 'E,4 F,4 G,4 A,4 | B,4 C4 D4 E4 | C4 G,4 E,8 | C16 |]' } },
+  { title: 'Achtelnoten',
+    explain: ['Eine Achtelnote dauert einen halben Schlag. Zwei Achtel mit einem Balken passen zusammen in einen Schlag.',
+      'Zählen: „1 und 2 und 3 und 4 und“. Bei Achteln ist der Wechselschlag besonders wichtig: i, m, i, m – nie zweimal mit demselben Finger.'],
+    example: { m: '4/4', k: 'C', abc: 'c2B2 A2G2 A4 A4 | e2e2 d2d2 c8 |]' } },
+  { title: "Das fis – G-Dur", keys: ['G'], fingers: [0, 1, 2, 3, 4],
+    explain: ["Ein ♯ am Anfang: Jedes f wird zum fis, einen halben Ton höher. Diese Tonart heißt G-Dur.",
+      "Die fis-Griffe: tiefes fis auf der E-Saite im 2. Bund, fis' auf der D-Saite im 4. Bund (kleiner Finger), fis'' auf der e-Saite im 2. Bund."],
+    example: { m: '4/4', k: 'G', abc: 'G4 A4 B4 c4 | d4 e4 f4 g4 | d4 B4 A4 F4 | G16 |]' } },
+  { title: '3/4-Takt', meters: ['3/4'],
+    explain: ['Im 3/4-Takt hat jeder Takt nur drei Schläge – wie beim Walzer: EINS zwei drei.',
+      'Die punktierte Halbe dauert drei Schläge. Die Saite einfach weiterklingen lassen, bis der Takt vorbei ist.'],
+    example: { m: '3/4', k: 'G', abc: 'G4 B4 d4 | d12 | c4 B4 A4 | G12 |]' } },
+  { title: 'Punktierte Viertel',
+    explain: ['Ein Punkt hinter einer Note macht sie um die Hälfte länger. Eine punktierte Viertel dauert anderthalb Schläge, danach kommt meist eine Achtel.',
+      'Zählen: „1 (und) 2 und“ – lang … kurz.'],
+    example: { m: '4/4', k: 'C', abc: 'c6d2 e4 c4 | e6f2 g8 |]' } },
+  { title: 'a-Moll', keys: ['Am'],
+    explain: ['a-Moll hat dieselben Töne wie C-Dur – keine Vorzeichen. Aber der Grundton ist das a: Melodien fangen oft dort an und hören dort auf.',
+      'Moll klingt oft ernster oder trauriger als Dur. Hör beim Beispiel genau hin!'],
+    example: { m: '4/4', k: 'Am', abc: 'A4 B4 c4 d4 | e8 c8 | B4 G4 E4 G4 | A16 |]' } },
+];
+
+/** Erste Gitarren-Stufe, in der der Ton m (MIDI, notiert) greifbar ist und zu einer bekannten Tonart passt – sonst null */
+export function guitarPitchStage(m) {
+  let range = null, only = null, fingers = null;
+  const pcs = new Set();
+  for (let s = 1; s <= GUITAR_STAGES.length; s++) {
+    const st = GUITAR_STAGES[s - 1];
+    if (st.range) { range = st.range; only = st.only || null; }
+    if (st.fingers) fingers = st.fingers;
+    (st.keys || []).forEach((k) => { for (let i = 0; i < 7; i++) pcs.add(midiOf(i, k) % 12); });
+    if (!range || m < midiOf(range[0], 'C') || m > midiOf(range[1], 'C')) continue;
+    if (only && !only.some((i) => midiOf(i, 'C') === m)) continue;
+    if (fingers && !fingers.includes(guitarFret(m))) continue;
+    if (!pcs.has(m % 12)) continue;
+    return s;
+  }
+  return null;
+}
+
+/** Erste Gitarren-Stufe, in der die Tonart (Schlüssel in KEYS, z. B. 'G') vorkommt – sonst null */
+export function guitarKeyStage(k) {
+  const i = GUITAR_STAGES.findIndex((st) => (st.keys || []).includes(k));
+  return i < 0 ? null : i + 1;
+}
+
 /**
  * Erste Cello-Stufe, in der der Ton m (MIDI) greifbar ist – sonst null. Rechnet direkt mit CELLO_STAGES (wie
  * stageConfig: Tonumfang, only, fingers), also unabhängig vom Instrument des Profils: Die Cello-Bassstimme in den
@@ -404,7 +512,7 @@ const STAGE_KL = {
 export function stageExplain(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
   const kl = STAGE_KL[STAGES.indexOf(st)] || {};
-  if (isNatural() || isCello() || instShift()) return st.explain.slice();
+  if (isNatural() || isCello() || isGuitar() || instShift()) return st.explain.slice();
   return st.explain.map((t, i) => byGrip(t, zug[i], kl[i]));
 }
 const TYPE_TIP_ZUG = {
@@ -443,14 +551,24 @@ const CELLO_TYPE = {
     tip: 'Jeden Ton so lange klingen lassen, wie er dauert. Beim Saitenwechsel ruhig bleiben. Mit dem Bogen: lange, gerade Striche, Abstrich und Aufstrich gleich lang.' },
 };
 const CELLO_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, CELLO_TYPE[t.id] || {}));
+// Gitarre (seit 0.53.0): Rhythmus auf der leeren h-Saite, statt Bindungen leere Saiten und Saitenwechsel
+const GUITAR_TYPE = {
+  rhythmus: { tip: 'Alles auf der leeren h-Saite, mit Wechselschlag i – m. Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.' },
+  tonleiter: { tip: 'Gleichmäßig spielen, jeder Ton gleich lang. Die Finger der linken Hand kurz hinter das Bundstäbchen setzen.' },
+  ton: { title: 'Leere Saiten & Saitenwechsel', icon: '🎸', text: 'Saiten klingen lassen, Saiten wechseln.',
+    tip: 'Jede Saite schön klingen lassen. Hohe Saiten mit Wechselschlag (i – m), die Basssaiten D, A und E mit dem Daumen. Beim Saitenwechsel bleibt die Hand ruhig.' },
+};
+const GUITAR_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, GUITAR_TYPE[t.id] || {}));
+// Rhythmus-Bausteine im Gitarren-Pfad: ab welcher Stufe (fehlt = dort noch nicht)
+const GUITAR_CELL = { q: 1, h: 1, w: 1, qr: 3, hr: 3, ee: 10, dh: 12, dqe: 13 };
 export let TYPES = BRASS_TYPES;
 export const typeById = (id) => TYPES.find((t) => t.id === id);
 
 /** Lernpfad und Übungsarten zum Instrument des Profils wählen (nach setInstrument aufrufen) */
 export function syncStages() {
-  const nat = isNatural(), cello = isCello();
-  STAGES = cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
-  TYPES = cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
+  const nat = isNatural(), cello = isCello(), guitar = isGuitar();
+  STAGES = guitar ? GUITAR_STAGES : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
+  TYPES = guitar ? GUITAR_TYPES : cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
   return MAX_STAGE;
 }
@@ -471,16 +589,18 @@ export function stageConfig(n) {
   }
   const st = STAGES[n - 1];
   // Jagdhorn: nur Naturtöne im Tonumfang (sortiert), Cello am Anfang: nur leere Saiten; sonst alle Stufen dazwischen
-  const nat = isNatural(), cello = isCello();
+  const nat = isNatural(), cello = isCello(), guitar = isGuitar();
   const allowed = nat ? NATURAL.filter((i) => i >= range[0] && i <= range[1]) : only;
   const newPitches = [];
   if (n > 1 && st.range) for (let i = range[0]; i <= range[1]; i++) if (i < prevRange[0] || i > prevRange[1]) newPitches.push(i);
-  const cst = (c) => (cello ? c.cst : nat ? c.jst : c.st);
+  const cst = (c) => (guitar ? GUITAR_CELL[c.id] || 99 : cello ? c.cst : nat ? c.jst : c.st);
   // Cello: nur Töne, die das Kind schon greifen kann (fingers = erlaubte Abstände zur leeren Saite)
-  const okMidi = cello && fingers ? (m) => fingers.includes(celloOffset(m)) : null;
+  // Gitarre: fingers = erlaubte Bünde in der 1. Lage
+  const okMidi = cello && fingers ? (m) => fingers.includes(celloOffset(m))
+    : guitar && fingers ? (m) => fingers.includes(guitarFret(m)) : null;
   const pitches = st.focusPitches || (allowed ? newPitches.filter((i) => allowed.includes(i)) : newPitches);
   return {
-    n, range, keys, meters, allowed, pizz: cello && pizz, okMidi, home,
+    n, range, keys, meters, allowed, pizz: (cello && pizz) || guitar, okMidi, home,
     cells: CELLS.filter((c) => cst(c) <= n),
     focus: {
       cells: n > 1 ? CELLS.filter((c) => cst(c) === n).map((c) => c.id) : [],
@@ -667,7 +787,7 @@ function genBlatt(rng, cfg) {
     const mel = melodyFor(rng, cfg, key, notes.length);
     notes.forEach((e, k) => { e.i = mel.pitches[k]; });
     const okCells = !cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 3;
-    const needPitch = cfg.focus.pitches.length > 0 || cfg.focus.key === key;
+    const needPitch = cfg.focus.pitches.length > 0 || (cfg.focus.key === key && key !== 'Am');   // a-Moll: keine eigenen Töne
     const okPitch = !needPitch || countIf(notes, (e) => mel.isFocus(e.i)) >= 2;
     best = { events: ev, meter, key };
     if (okCells && okPitch) break;
@@ -681,7 +801,7 @@ function genRhythmus(rng, cfg) {
     const meter = chooseMeter(rng, cfg);
     const ev = cellEvents(rhythmBars(rng, cfg, meter, 7));
     ev.push({ len: FINAL[meter][0], rest: false, cell: 'final' });
-    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite
+    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : isGuitar() ? 6 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite
     best = { events: ev, meter, key: 'C' };
     if (!cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 4) break;
   }
@@ -744,6 +864,7 @@ function knownMidis(cfg) {
 
 function genTon(rng, cfg) {
   if (isCello()) return genTonCello(rng, cfg);
+  if (isGuitar()) return genTonGuitar(rng, cfg);
   if (cfg.allowed) return genTonNatural(rng, cfg);
   const known = knownMidis(cfg);
   // Neue Töne der Stufe (als MIDI) – die werden bevorzugt geübt
@@ -826,6 +947,25 @@ function genTonCello(rng, cfg) {
   return { events: ev, meter: '4/4', key: 'C' };
 }
 
+// Gitarre (seit 0.53.0): jede bekannte leere Saite einmal lang klingen lassen (von hoch nach tief), dann Saitenwechsel
+// zwischen Nachbarsaiten in Vierteln (Wechselschlag), Schluss auf der h-Saite.
+function genTonGuitar(rng, cfg) {
+  const lo = midiOf(cfg.range[0], 'C'), hi = midiOf(cfg.range[1], 'C');
+  const only = cfg.allowed ? cfg.allowed.map((i) => midiOf(i, 'C')) : null;
+  const opens = GUITAR_STRINGS.map(([, m]) => m).filter((m) => m >= lo && m <= hi && (!only || only.includes(m)));
+  const ev = [];
+  (opens.length < 3 ? opens.concat(opens) : opens).forEach((m) => { ev.push({ len: 12, abc: abcMidi(m), midi: m }, { len: 4, rest: true }); });
+  const pairs = [];
+  for (let k = 0; k + 1 < opens.length; k++) pairs.push([opens[k], opens[k + 1]]);
+  pairs.sort(() => rng() - 0.5);
+  pairs.slice(0, 2).forEach(([a, b]) => {
+    [a, b, a, b, a, b, a, b].forEach((m) => ev.push({ len: 4, abc: abcMidi(m), midi: m }));
+  });
+  padToBar(ev, '4/4');
+  ev.push({ len: 16, abc: abcMidi(71), midi: 71 });
+  return { events: ev, meter: '4/4', key: 'C' };
+}
+
 const GEN = { blatt: genBlatt, rhythmus: genRhythmus, tonleiter: genTonleiter, ton: genTon };
 const QPM = { blatt: 84, rhythmus: 88, tonleiter: 92, ton: 72 };
 
@@ -852,7 +992,7 @@ export function makeExercise(id, seed) {
   let qpm = QPM[p.type.id];
   if (p.type.id !== 'ton' && g.events.some((e) => e.len === 1)) qpm = 72;   // mit Sechzehnteln etwas ruhiger
   if (p.type.id === 'tonleiter' && g.events.some((e) => e.len === 2)) qpm = 76;
-  const abc = writeAbc(g.events, g.meter, g.key, cfg.pizz);
+  const abc = writeAbc(g.events, g.meter, g.key, cfg.pizz && !isGuitar());   // „pizz.“ nur beim Cello
   const midis = g.events.filter((e) => !e.rest).map((e) => (e.midi !== undefined ? e.midi : midiOf(e.i, g.key)));
   const lo = Math.min(...midis), hi = Math.max(...midis);
   return {

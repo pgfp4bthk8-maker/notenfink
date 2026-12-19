@@ -434,6 +434,9 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .nh-cello .nh-str text { font: 800 16px var(--font); fill: var(--muted); }
 .nh-cello .nh-str.on line { stroke: var(--blue); stroke-width: 5; }
 .nh-cello .nh-str.on text { fill: var(--blue-dark); }
+.nh-guitar .nh-fret { stroke: var(--muted); stroke-width: 2; opacity: .6; }
+.nh-guitar .nh-str line { stroke-width: 2; }
+.nh-guitar .nh-str.on line { stroke-width: 4; }
 .tu-strings { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 4px; }
 .nh-mouth { font: 18px var(--font); fill: var(--muted); }
 .nh-cap { font: 600 12px var(--font); fill: var(--muted); }
