@@ -1798,6 +1798,7 @@ async function route() {
     cleanup.push(viewAlbum(app, { profile: currentProfile(), mutate, getState, onWear: (w) => setFinchWear(w) }));
   }
   else if (parts[0] === 'aufwaermen') {
+    if (isGuitar()) { location.replace('#/'); return; }   // Gitarre: Aufwärmen kommt später (Plan docs/plan-gitarre.md)
     keepAwake(true);
     const p = currentProfile();
     cleanup.push(viewWarmup(app, { profile: p, prefs: prefs(), stage: currentStage(p), getListener, sim: simMode(), micError, transpose: instrument.transpose }));
