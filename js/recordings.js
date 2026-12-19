@@ -36,9 +36,13 @@ const fmt = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMo
  * title (seit 0.63.0): eigene Überschrift, z. B. für die Zusammen-Aufnahme eines Duetts (nur 'letzte').
  * → Aufräum-Funktion (gibt die Objekt-URLs frei und hält die Wiedergabe an).
  */
-export async function showRecordings(box, pid, song, mixFor, title) {
+// oldSong (seit 0.65.0): alte Id desselben Stücks (einstimmige Fassung) – ihre Aufnahmen erscheinen, solange es unter
+// der neuen Id noch keine gibt.
+export async function showRecordings(box, pid, song, mixFor, title, oldSong) {
   const urls = [], mixes = [];
-  const [last, best] = await Promise.all([loadRecording(recKey(pid, song, 'letzte')), loadRecording(recKey(pid, song, 'beste'))]);
+  const load = (s) => Promise.all([loadRecording(recKey(pid, s, 'letzte')), loadRecording(recKey(pid, s, 'beste'))]);
+  let [last, best] = await load(song);
+  if (!last && !best && oldSong) [last, best] = await load(oldSong);
   const item = (r, label) => {
     if (!r || !(r.blob instanceof Blob)) return '';
     const url = URL.createObjectURL(r.blob);

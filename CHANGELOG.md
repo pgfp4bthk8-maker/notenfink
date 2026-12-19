@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.65.0 – 19.12.2026
+- **Jedes Lied nur noch einmal.** Bisher standen die Lieder einstimmig in ihrer Gruppe und noch einmal unten bei „Zweistimmig“. Jetzt gibt es nur noch die zweistimmige Fassung – mit Stimme A (Melodie) und Stimme B. Allein üben, mit der App oder zu zweit geht wie gewohnt.
+- Die Lieder stehen in ihren Gruppen (Weihnachtslieder, Klassiker, Volks- und Kinderlieder), auf jeder Karte die Sterne für A und B.
+- **Sortiert nach Schwierigkeit:** „ab Stufe …“ auf der Karte heißt, ab dieser Stufe im Lernpfad kennst du alle Töne und Rhythmen. Probieren darfst du jedes Lied.
+- **Nichts geht verloren:** Sterne, „📌 Zum Üben“, das gemerkte Tempo und Aufnahmen der einstimmigen Lieder zählen jetzt für Stimme A.
+- „Bruder Jakob“ gibt es jetzt als Kanon, „Zum Geburtstag viel Glück“ steht bei den Volks- und Kinderliedern.
+- Jagdhorn: Die Jagdsignale stehen zweistimmig in ihrer Gruppe. Cello und Gitarre behalten ihre eigenen Liederlisten.
+
 ## 0.64.0 – 19.12.2026
 - **Wiederholungen, Klammern und Sprünge in eigenen Stücken.** Beim Abtippen kannst du jetzt Noten so schreiben, wie sie im Heft stehen:
   - Wiederholungszeichen (‖: und :‖), Doppelstrich und Schlussstrich,
