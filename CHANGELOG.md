@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.60.0 – 19.12.2026
+- **Das Notenblatt scrollt früher.** Einen Schlag bevor der Ball in die nächste Zeile springt, steht diese schon in der Mitte – so kannst du vorauslesen.
+- **Mehrstimmige Noten sind kleiner.** Stehen zwei oder drei Stimmen untereinander (Mitspielen, Zusammen, Trio), werden die Noten etwa ein Viertel kleiner gezeichnet. So passen mehr Zeilen auf den Bildschirm, gerade im Querformat. Einstimmige Noten bleiben groß.
+- **„Ode an die Freude“ ist ruhiger.** Das Zieltempo ist jetzt 88 statt 104 Viertel pro Minute – beim Lied und beim zweistimmigen Stück. Bei 85 % sind das 75 statt 88.
+
 ## 0.59.0 – 19.12.2026
 - **Neu: Stücke zum Üben markieren.** Auf der Übe-Seite gibt es den Knopf „📌 Zum Üben“. Markierte Stücke stehen auf der Startseite ganz oben unter „📌 Zum Üben“ und haben in der Liste einen blauen Rahmen mit Pinnadel.
 - Das geht mit Liedern, einzelnen Stimmen von zweistimmigen Stücken, Übungen und eigenen Stücken.
