@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.57.1 – 19.12.2026
+- **Behoben:** Bei zweistimmigen Stücken klang die andere Stimme nach Klarinette, obwohl „wie ich“ (z. B. „Trompete (wie ich)“) ausgewählt war. Jetzt klingt sie wie dein eigenes Instrument. Wer die Klarinette hören will, wählt die Kachel „Klarinette“.
+
 ## 0.57.0 – 19.12.2026
 - **Die App merkt sich das Tempo je Lied.** Stellst du ein Lied zum Beispiel auf 70 %, steht es beim nächsten Mal wieder auf 70 % – auch nachdem das iPad die App geschlossen hat. Jedes Kind (Profil) hat sein eigenes Tempo. Lieder, die du noch nicht verstellt hast, starten wie bisher mit 85 %.
 - Das gilt auch für Übungen und fürs Begleiten mit der Gitarre.
