@@ -10,10 +10,10 @@
 import { SONGS, GROUPS, songById } from './songs.js';
 import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, pairAbc, duetBass } from './duets.js';
 import { createPlayer } from './player.js';
-import { finchSvg, setFinchWear } from './finch.js';
+import { finchSvg, setFinchWear, finchWear } from './finch.js';
 import { instIcon } from './inst-icons.js';
 import { viewReport } from './report.js';
-import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
+import { viewAlbum, earnItems, finchState, finchLook, newFeathers, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
   instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES,
@@ -64,7 +64,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.57.2';
+export const APP_VERSION = '0.58.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -101,7 +101,7 @@ function applyLook() {
   if (document.body.dataset.look !== look) document.body.dataset.look = look;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
-  setFinchWear(finchState(p).wear);   // was der Fink trägt (Fink-Album, seit 0.28.0)
+  setFinchWear(p ? finchLook(p, totalStars(getState(), p.id)) : {});   // was der Fink trägt (Fink-Album, seit 0.28.0; Federfarbe seit 0.58.0)
   instrument = setInstrument(p && p.instrument, p && p.clef);   // clef: Posaune im Bassschlüssel (seit 0.46.0)
   setStageCap(syncStages());   // Lernpfad zum Instrument (Jagdhorn: nur Naturtöne, seit 0.43.0)
 }
@@ -250,7 +250,9 @@ function albumGift(p) {
   const stars = totalStars(getState(), p.id);
   const balls = xmasSeason() ? newBalls(p, stars) : 0;
   const extras = xmasSeason() ? newExtras(p, stars) : [];   // Winterwelt (seit 0.33.0)
+  const feathers = newFeathers(p, stars);                    // Federfarben (seit 0.58.0)
   return (list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '')
+    + (feathers ? `<a class="album-gift" href="#/album">🎨 <b>${feathers === 1 ? 'Eine neue Federfarbe' : `${feathers} neue Federfarben`}</b> für deinen Fink – ausprobieren ›</a>` : '')
     + (balls ? `<a class="album-gift" href="#/album">🎄 <b>${balls === 1 ? 'Eine neue Kugel' : `${balls} neue Kugeln`}</b> für deinen Weihnachtsbaum – schmücken ›</a>` : '')
     + (extras.length ? `<a class="album-gift" href="#/album">❄️ <b>Neu in deiner Winterwelt:</b> ${extras.map((e) => esc(`${e.icon} ${e.name}`)).join(', ')} – ansehen ›</a>` : '');
 }
@@ -413,7 +415,7 @@ function viewHome(earn = true) {
   const b = backupStatus();
   app.innerHTML = `
     <header class="home-head">
-      ${p ? `<a class="home-finch" href="#/album" aria-label="Fink-Album">${finchSvg(96)}</a>` : finchSvg(96)}
+      ${p ? `<a class="home-finch" href="#/album" aria-label="Fink-Album">${finchSvg(96, 'normal', finchWear())}</a>` : finchSvg(96)}
       <div class="home-titles">
         <h1>${p ? `Hallo ${esc(p.name)}! <span class="home-inst" title="${esc(instLabel(instrument))}">${instIcon(choiceOf(p), 44)}</span>` : 'Notenfink'}</h1>
         <p class="lead">Was möchtest du heute spielen?</p>

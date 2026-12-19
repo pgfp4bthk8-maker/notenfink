@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.58.0 – 19.12.2026
+- **Neu: Fink-Album Seite 2.** Nach der Krone gibt es 12 neue Sachen für deinen Fink – zum Beispiel Piratenhut, Zauberhut, Rockstar-Brille, Goldene Trompete, Dirigentenstab und einen Superhelden-Umhang.
+- **Neue Stellen am Fink:** Auf dem Rücken (Noten-Rucksack, Umhang) und **wo dein Fink steht** – auf einer Bühne mit Scheinwerfern oder auf einem Piratenschiff.
+- Die neuen Ziele: mehr Sterne (150, 200, 300, 500), lange dranbleiben (20 Übe-Tage, 14 Tage hintereinander, 10 Stunden üben), mehr können (Lernstufe 12, ein Lied auf „normal“ oder „streng“ mit 3 Sternen, Gehör Stufe 6) und Neues ausprobieren (ein zweistimmiges Stück oder eine Problem-Töne-Übung mit 3 Sternen).
+- **🎨 Federfarben:** Ab 300 Sternen bekommt dein Fink alle 50 Sterne eine neue Farbe – von Gold und Himmelblau bis Regenbogen. Du kannst sie im Album frei wählen.
+- Im Album wechselst du oben zwischen Seite 1, Seite 2 und den Federfarben.
+
 ## 0.57.2 – 19.12.2026
 - **Messdaten:** Die Datei „Messdaten speichern“ enthält jetzt auch, wie geübt wurde: Allein oder Mitspielen, ob der 🎧 Kopfhörer-Modus an war, mit Klick, mit eigener Stimme und wie laut. So lassen sich Probleme leichter finden.
 
