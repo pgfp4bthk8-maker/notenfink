@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.56.0 – 19.12.2026
+- **Neu: 🎧 Kopfhörer-Modus.** Mit Kopfhörern (mit Kabel) spielt die App dir Begleitung ins Ohr, während du spielst – und hört trotzdem zu. Grün und Rot, Sterne und Aufnahme gibt es wie bei „▶ Los“. Einschalten mit dem Knopf „🎧 Kopfhörer“ auf der Übe-Seite.
+- **Zweistimmige Stücke:** Bei „🎶 Mitspielen“ mit Kopfhörer hörst du die andere Stimme (und mit „🎻 + Cello“ auch den Cello-Bass) im Ohr. Du siehst nur deine eigene Stimme, und die App gibt Sterne.
+- **Lieder mit Akkorden:** Ein Klavier spielt die Akkorde leise mit – ein Akkord je Takt bzw. Akkordwechsel.
+- **Gitarre beim Begleiten:** Bei „🎶 Mitspielen“ mit Kopfhörer spielt die App die Melodie, und die App hört, ob deine Akkorde stimmen und im Takt kommen.
+- **Zum Zuschalten:**
+  - 🥁 ein Klick auf jedem Schlag, bis zum Schluss.
+  - 🎵 deine eigene Stimme leise als Hilfe. Dann gibt es bis zu 2 Sterne – den 3. Stern gibt es ohne diese Hilfe.
+  - ein Regler für die Lautstärke.
+- Ohne Kopfhörer bleibt alles wie bisher: Während du spielst, ist die App still.
+
 ## 0.55.0 – 19.12.2026
 - **🎸 Begleiten mit der Gitarre:** Im Gitarren-Profil gibt es jetzt zwei Lernpfade nebeneinander – „🎵 Melodie“ und „🎸 Begleiten“, jeder mit eigener Stufe.
 - **Akkord-Lernpfad mit 13 Stufen:** zuerst Mini-Akkorde mit einem Finger (Mini-C, Mini-G7, Mini-G) und e-Moll, Daumen-Abschlag auf jedem Schlag. Dann die vollen Griffe C, G und G7, das kleine F (ohne Barré), a-Moll, D und D7, d-Moll, danach Schlagmuster „Ab – Ab-Auf“ (auch im 3/4-Takt) und zuletzt A und E.

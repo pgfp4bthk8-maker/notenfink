@@ -4,7 +4,7 @@
 // Tonerkennung es nicht für einen Ton. Die Eins klingt heller.
 
 // Einen Klick zum Zeitpunkt when (Sekunden, Uhr des AudioContext) an dest schicken. Gibt die Quelle zurück (zum Abbrechen).
-export function playClick(ctx, dest, when, one) {
+export function playClick(ctx, dest, when, one, vol = 1) {
   const len = Math.round(ctx.sampleRate * 0.04);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = buf.getChannelData(0);
@@ -17,7 +17,7 @@ export function playClick(ctx, dest, when, one) {
   bp.frequency.value = one ? 3200 : 2200;
   bp.Q.value = 2.5;
   const g = ctx.createGain();
-  g.gain.value = CLICK_GAIN;
+  g.gain.value = CLICK_GAIN * vol;
   src.connect(bp).connect(g).connect(dest);
   src.start(when);
   return src;
@@ -37,11 +37,12 @@ export function createClicker() {
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     },
     // list: [{ at: Zeitpunkt in performance.now()-Zeit (ms), one: Eins? }] – Klicks in der Vergangenheit fallen weg
-    schedule(list) {
+    // vol: Lautstärke (Kopfhörer-Modus, seit 0.56.0), Standard 1
+    schedule(list, vol = 1) {
       if (!ctx) return;
       this.cancel();
       const my = gen;
-      if (ctx.state !== 'running') { ctx.resume().then(() => { if (my === gen) this.schedule(list); }).catch(() => {}); return; }
+      if (ctx.state !== 'running') { ctx.resume().then(() => { if (my === gen) this.schedule(list, vol); }).catch(() => {}); return; }
       // Uhr des Ton-Kanals ↔ Bildschirm-Uhr: mit getOutputTimestamp ist die Ausgabe-Verzögerung schon drin
       const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
       const lat = ctx.outputLatency || ctx.baseLatency || 0;
@@ -51,7 +52,7 @@ export function createClicker() {
       for (const c of list) {
         const w = toCtx(c.at);
         if (w < ctx.currentTime - 0.03) continue;   // schon vorbei
-        srcs.push(playClick(ctx, ctx.destination, Math.max(ctx.currentTime, w), c.one));
+        srcs.push(playClick(ctx, ctx.destination, Math.max(ctx.currentTime, w), c.one, vol));
       }
     },
     cancel() {
@@ -69,6 +70,15 @@ export function createClicker() {
 
 // Die Klicks eines Einzähl-Takts: Schlag n bei t0 + n × beatMs, nur vor dem ersten Ton (musicAt, mit 80 ms Abstand –
 // bei einem Auftakt fallen die letzten Zählschläge weg, dort spielt das Kind schon).
+// Kopfhörer-Modus (seit 0.56.0): Klick auf jedem Schlag vom Einzählen bis zum Ende der Musik (grid.endAt).
+// Im Kopfhörer stört er das Mikrofon nicht – deshalb darf er hier durchlaufen (Ausnahme von Regel 2).
+export function allClicks(grid) {
+  const out = [];
+  const end = grid.endAt != null ? grid.endAt - 20 : grid.t0 + grid.countIn * grid.beatMs;
+  for (let n = 0; grid.t0 + n * grid.beatMs < end; n++) out.push({ at: grid.t0 + n * grid.beatMs, one: n % grid.count === 0 });
+  return out;
+}
+
 export function countInClicks(grid) {
   const out = [];
   const end = grid.musicAt != null ? grid.musicAt - 80 : grid.t0 + grid.countIn * grid.beatMs;

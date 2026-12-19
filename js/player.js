@@ -164,6 +164,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   let run = null;   // Zuhören in diesem Durchgang: { listener, level, latency, targets, frames, next, results, musicStart, unsub }
   let demo = null;  // Vorspielen in diesem Durchgang: abcjs-Synth, der zu musicAt startet
   let accomp = false;   // Mitspielen (seit 0.39.0): Die App spielt die andere Stimme, das Kind spielt dazu – ohne Bewertung
+  let phones = false;   // Kopfhörer-Modus (seit 0.56.0): Die App spielt in den Kopfhörer UND hört zu
   let wait = null;  // Warte-Modus (seit 0.22.0): { listener, targets, idx, catcher, unsub, results, timers }
   let audioCtx = null;
 
@@ -175,6 +176,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // Muss nach einem Fingertipp laufen – Safari erlaubt Ton nur dann.
   // extra.voicesOff: Stimmen (Nummern ab 0), die nicht klingen – beim Mitspielen die eigene Stimme (seit 0.39.0).
   // Zweistimmige Stücke bringen ihren Klang je Stimme selbst mit (%%MIDI program, js/duets.js).
+  // Kopfhörer-Modus (seit 0.56.0): extra.visualObj = anderes (unsichtbares) Notenbild, z. B. die anderen Duett-Stimmen,
+  // extra.midiTranspose = Verschiebung dafür, extra.volume = Lautstärke-Faktor (1 = wie beim Vorspielen).
   async function prepareDemo(percent, extra = {}) {
     if (!ABCJS.synth || !ABCJS.synth.supportsAudio()) throw new Error('kein-audio');
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -183,10 +186,12 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const beatMs = 60000 / (song.qpm * percent / 100 / beats.len);
     const synth = new ABCJS.synth.CreateSynth();
     await synth.init({
-      visualObj: visual, audioContext: audioCtx,
+      visualObj: extra.visualObj || visual, audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
       // Klingend angezeigte Noten (Euphonium) brauchen keine Verschiebung mehr: transpose -14, shift -14 → 0
-      options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.mixed ? 0 : (opts.transpose || 0) - shift,   // Posaune: 57 (seit 0.38.0)
+      options: { ...SYNTH_OPTIONS, program: inst().program,   // Posaune: 57 (seit 0.38.0)
+        midiTranspose: extra.midiTranspose != null ? extra.midiTranspose : opts.mixed ? 0 : (opts.transpose || 0) - shift,
+        ...(extra.volume != null ? { soundFontVolumeMultiplier: SYNTH_OPTIONS.soundFontVolumeMultiplier * extra.volume } : {}),
         ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}),
         // Gitarre begleiten (seit 0.55.0): beim Vorspielen die Akkorde mitspielen (Klang aus %%MIDI chordprog im ABC)
         ...(extra.chords ? { chordsOff: false } : {}) },
@@ -272,7 +277,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     cursor.style.display = 'none';
     stopBeats();
     // Ton ausklingen lassen; Mitspielen endet wie ein Durchgang („Geschafft“), Vorspielen nur mit Stopp
-    if (demo) { const s = demo, acc = accomp; setTimeout(() => { if (demo === s) { stopTimer(); setState(acc ? 'done' : 'stop'); } }, 600); return; }
+    if (demo && !run) { const s = demo, acc = accomp; setTimeout(() => { if (demo === s) { stopTimer(); setState(acc ? 'done' : 'stop'); } }, 600); return; }
     if (!run) { stopTimer(); setState('done'); return; }
     // noch kurz weiter zuhören, damit die letzte Note fertig bewertet werden kann
     const L = LEVELS[run.level];
@@ -323,11 +328,13 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // percent: Tempo in Prozent vom Zieltempo des Lieds.
   // listen: null (nicht zuhören) oder { listener, level, latencyMs, simErrors }
   // synth: zum Vorspielen (aus prepareDemo) – dann wird nicht zugehört und nichts gefärbt
-  function start(percent, listen, synth, withKid) {
+  // phonesOn (seit 0.56.0): Kopfhörer-Modus – synth klingt im Kopfhörer, trotzdem wird zugehört und bewertet
+  function start(percent, listen, synth, withKid, phonesOn) {
     stopTimer();
     accomp = !!(synth && withKid);
+    phones = !!(synth && phonesOn);
     mode = synth && !accomp ? 'demo' : 'play';
-    if (synth) { demo = synth; listen = null; }
+    if (synth) { demo = synth; if (!phones) listen = null; }
     // song.qpm zählt Viertel. abcjs zählt in Schlägen der Taktart (6/8: punktierte Viertel, 2/2: Halbe).
     const bpm = song.qpm * percent / 100 / beats.len;
     const beatMs = 60000 / bpm;
@@ -335,7 +342,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // Tonhöhen für die Bewertung immer frisch aus den Noten rechnen: Das Vorspielen (synth.init mit midiTranspose)
     // schreibt seine Verschiebung in die Noten hinein – danach stand jede erwartete Note einen Ganzton zu tief
     // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).
-    if (!synth) audioSetup();
+    if (!synth || phones) audioSetup();
     // abcjs zählt das Tempo in seinem eigenen Schlag (beats.tick) – bei 3/8 eine punktierte Viertel statt einer Achtel
     timer = new ABCJS.TimingCallbacks(visual, { qpm: song.qpm * percent / 100 / (beats.tick || beats.len), eventCallback: onEvent });
     setState('play');
@@ -377,17 +384,25 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
 
     // Taktraster für Einzählen und Metronom: Schlag n liegt bei t0 + n × beatMs, die Eins von Takt 1 bei n = count.
     // musicAt = erster Ton (bei Auftakt noch im Zähl-Takt) – bis dahin darf beim Einzählen geklickt werden.
-    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt });
+    // endAt (seit 0.56.0): Ende der Musik – bis dahin klickt der Kopfhörer-Modus durch
+    const all = buildTargets(timer.noteTimings, targetOpts);
+    const endAt = musicAt + (all.length ? all[all.length - 1].end : 0);
+    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt, endAt });
     runBeats(musicAt, beatMs);
     followFirst(timer.noteTimings);
 
     // Musik (Cursor, Bewertung) genau zu musicAt starten; setTimeout kommt manchmal etwas früh → nachfassen
+    // Kopfhörer: Der Ton kommt um die Ausgabe-Verzögerung später an – so viel früher starten, damit er zum Ball passt
+    const lead = phones && audioCtx ? Math.min(150, ((audioCtx.outputLatency || 0) + (audioCtx.baseLatency || 0)) * 1000) : 0;
+    let demoGone = false;
     const go = () => {
       if (state !== 'play') return;
-      const wait = musicAt - performance.now();
-      if (wait > 1) { countTimeout = setTimeout(go, wait); return; }
+      const now = performance.now();
+      if (demo && !demoGone && musicAt - lead - now <= 1) { demoGone = true; demo.start(); }
+      const wait = musicAt - now;
+      if (wait > 1) { countTimeout = setTimeout(go, demoGone || !demo ? wait : Math.max(1, wait - lead)); return; }
       if (run) run.musicStart = performance.now();
-      if (demo) demo.start();
+      if (demo && !demoGone) { demoGone = true; demo.start(); }
       timer.start();
     };
     go();
@@ -403,6 +418,29 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     try { synth = await prepareDemo(percent, extra); } catch (e) { setState('stop'); throw e; }
     if (state !== 'loading') return;   // inzwischen abgebrochen
     start(percent, null, synth, !!extra.accomp);
+  }
+
+  // Kopfhörer-Modus (seit 0.56.0): Begleitung in den Kopfhörer und gleichzeitig zuhören wie bei „Los“.
+  // listen: wie bei start(); plan: { abc (Begleitung, ABC wie im Lied – nicht angezeigt), voicesOff, midiTranspose,
+  //   volume (0–1), own (eigene Stimme leise dazu: Lautstärke-Faktor oder 0) }
+  async function startPhones(percent, listen, plan) {
+    stopTimer();
+    mode = 'play';
+    setState('loading');
+    const parts = [];
+    try {
+      if (plan.abc) {
+        const other = ABCJS.renderAbc('*', plan.abc)[0];
+        parts.push(await prepareDemo(percent, { visualObj: other, midiTranspose: plan.midiTranspose, volume: plan.volume,
+          ...(plan.voicesOff ? { voicesOff: plan.voicesOff } : {}), ...(plan.chords ? { chords: true } : {}) }));
+      }
+      if (plan.own) parts.push(await prepareDemo(percent, { volume: plan.own }));
+    } catch (e) { setState('stop'); throw e; }
+    if (state !== 'loading') return;   // inzwischen abgebrochen
+    if (!parts.length) { start(percent, listen); return; }
+    // mehrere Klänge gemeinsam starten und anhalten
+    const both = { start() { parts.forEach((p) => p.start()); }, stop() { parts.forEach((p) => { try { p.stop(); } catch (e) { /* schon aus */ } }); } };
+    start(percent, listen, both, true, true);
   }
 
   // ---------- Warte-Modus (seit 0.22.0, aus der Marktrecherche: Tomplay/flowkey) ----------
@@ -502,7 +540,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     setState('stop');
   }
 
-  return { start, startDemo, startWait, skipWait, stop, destroy, noteAt, get state() { return state; }, get mode() { return mode; }, beats };
+  return { start, startDemo, startPhones, startWait, skipWait, stop, destroy, noteAt, get state() { return state; }, get mode() { return mode; }, beats };
 }
 
 // Simulation zum Testen: spielt die Noten genau nach Plan. simErrors = true baut absichtlich Fehler ein
