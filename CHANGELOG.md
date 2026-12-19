@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.58.1 – 19.12.2026
+- **Leise Töne werden besser gehört.** Die App hat leise gespielte Töne manchmal gar nicht bemerkt und sie dann als „zu kurz“ oder „nicht gehört“ rot markiert – obwohl richtig gespielt wurde. Jetzt reicht ein leiserer Ton. In lauten Räumen stellt sich die App weiterhin selbst unempfindlicher ein.
+
 ## 0.58.0 – 19.12.2026
 - **Neu: Fink-Album Seite 2.** Nach der Krone gibt es 12 neue Sachen für deinen Fink – zum Beispiel Piratenhut, Zauberhut, Rockstar-Brille, Goldene Trompete, Dirigentenstab und einen Superhelden-Umhang.
 - **Neue Stellen am Fink:** Auf dem Rücken (Noten-Rucksack, Umhang) und **wo dein Fink steht** – auf einer Bühne mit Scheinwerfern oder auf einem Piratenschiff.

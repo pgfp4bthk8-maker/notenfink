@@ -34,6 +34,8 @@ export function chromaOf(db, sampleRate, fftSize, a4 = 440) {
 
 // opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' | 'klarinette' | 'cello' | 'gitarre' (nur Simulation) }
 // Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
+const GATE_MIN = 0.0025;   // kleinste Schwelle „da spielt jemand“ (Effektivwert), siehe setNoiseFloor
+
 export async function createListener(opts = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) throw new Error('kein-audio');
@@ -106,7 +108,9 @@ export async function createListener(opts = {}) {
     onFrame(fn) { subs.add(fn); return () => subs.delete(fn); },
     setA4(v) { a4 = v; },
     // Raumgeräusch (Effektivwert) → Schwelle für „da spielt jemand“
-    setNoiseFloor(level) { gate = Math.min(0.05, Math.max(0.006, level * 3)); },
+    // Untergrenze seit 0.58.1 GATE_MIN 0,0025 (vorher 0,006): Messdaten vom 19.12.2026 (Trompete, iPad mit Kopfhörern)
+    // zeigten gehaltene Töne mit 0,004–0,0055 knapp unter der Schwelle – die App hörte sie nicht („zu kurz“, „nicht gehört“).
+    setNoiseFloor(level) { gate = Math.min(0.05, Math.max(GATE_MIN, level * 3)); },
     get gate() { return gate; },
     // Aufnahme (seit 0.25.0): nimmt auf, was das Mikrofon hört (Simulation: den simulierten Ton).
     // → { stop(): Promise<{ blob, mime } | null> } oder null, wenn der Browser nicht aufnehmen kann
@@ -192,7 +196,7 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
           osc.frequency.setValueAtTime(hz(n.midi), ctx.currentTime);
           gain.gain.cancelScheduledValues(ctx.currentTime);
           gain.gain.setValueAtTime(0, ctx.currentTime);
-          gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.015);
+          gain.gain.linearRampToValueAtTime(0.12 * (opts.simGain || 1), ctx.currentTime + 0.015);
           // gezupft (Cello): klingt von selbst aus
           // Gitarre: klingt langsamer aus als ein gezupftes Cello
           if (n.pizz) gain.gain.setTargetAtTime(0, ctx.currentTime + 0.03, opts.timbre === 'gitarre' ? 0.45 : 0.18);
