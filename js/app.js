@@ -19,6 +19,7 @@ import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument,
   instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES } from './settings.js';
 import { shownInfo } from './concert.js';
 import { hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
+import { hasGuitarVersion, guitarSong, guitarStage, guitarKey } from './guitar-songs.js';
 import { BASS_KEY } from './cello-bass.js';
 import { loadNews, recentNews, newsHtml } from './news.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
@@ -35,7 +36,7 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
@@ -47,7 +48,7 @@ import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp
 // Knopf „Griffe“ unter den Noten: bei der Posaune „Zug“ (seit 0.38.0), bei der Klarinette nur „Namen“ (seit 0.39.0)
 const markWord = () => (!hasGrips() ? 'Namen' : usesSlide() ? 'Zug' : 'Griffe');
 const markModes = () => (hasGrips() ? MARK_MODES : ['', 'name']);
-const markIcon = () => (!hasGrips() ? '🔤' : usesSlide() ? '🔢' : isCello() ? '🎻' : '🎺');
+const markIcon = () => (!hasGrips() ? '🔤' : usesSlide() ? '🔢' : isCello() ? '🎻' : isGuitar() ? '🎸' : '🎺');
 const tapHint = () => `👆 Tippe eine Note an – dann siehst du ihren Namen${hasGrips() ? ` und den ${gripWord()}` : ''}.`;
 const markLabel = (mode) => (!mode ? markWord() : mode === 'griff' ? markWord() : mode === 'beide' ? `Namen + ${markWord()}` : MARK_LABEL[mode] || markWord());
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
@@ -57,7 +58,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.52.1';
+export const APP_VERSION = '0.53.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,7 +115,9 @@ const seedOf = new Map();
 function songFor(id) {
   const song = songById(id);
   // Cello (seit 0.48.0): Lied in Cello-Tonart und Bassschlüssel, gezupft bis zur Bogen-Stufe
-  if (song) return isCello() && hasCelloVersion(song) ? celloSong(song, currentStage(currentProfile())) : song;
+  // Gitarre (seit 0.53.0): Lied in C- oder G-Dur, Lage passend zum Gitarren-Lernpfad, gezupft
+  if (song) return isCello() && hasCelloVersion(song) ? celloSong(song, currentStage(currentProfile()))
+    : isGuitar() && hasGuitarVersion(song) ? guitarSong(song) : song;
   if (id.startsWith('st-')) {
     const piece = getState().pieces.find((x) => `st-${x.id}` === id);
     return piece ? pieceSong(piece) : null;
@@ -267,6 +270,7 @@ function goalHome(p, d) {
 // Jagdhorn (seit 0.45.0): nur die zweistimmigen Jagdsignale, sonst nur die Lieder-Duette
 function duetsHome(p, d) {
   if (isCello()) return trioHome(p, d);
+  if (isGuitar()) return '';   // Gitarre (seit 0.53.0): Duette später (Plan docs/plan-gitarre.md)
   const nat = isNatural();
   const list = DUETS.filter((x) => !!x.natural === nat);
   if (!list.length) return '';
@@ -326,13 +330,36 @@ function celloSongsHome(p, d) {
       <div class="cards">${later.map(card).join('')}</div></section>` : '');
 }
 
+// Lieder für die Gitarre (seit 0.53.0, wie beim Cello): passende oben, die anderen mit „ab Stufe …“
+function guitarSongsHome(p, d) {
+  const u = p ? unlockedStage(p) : 1;
+  const list = SONGS.filter(hasGuitarVersion).map((s) => ({ s, st: guitarStage(s) }));
+  const fits = (x) => x.st && x.st <= u;
+  const card = (x) => `
+      <a class="card" href="#/lied/${esc(x.s.id)}">
+        <span class="card-title">${esc(x.s.title)}</span>
+        <span class="card-meta">${esc(guitarKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
+      </a>`;
+  const now = list.filter(fits);
+  const later = list.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
+  const first = Math.min(...list.map((x) => x.st || 99));
+  return (now.length ? `<section><h2>🎵 Lieder für deine Stufe</h2>
+      <p class="muted">Diese Melodien brauchen nur Töne, die du schon kennst. Mit „Tabulatur“ siehst du unter den Noten, auf welcher Saite und in welchem Bund sie liegen.</p>
+      <div class="cards">${now.map(card).join('')}</div></section>`
+    : `<section><h2>🎵 Lieder</h2><p class="muted">Die ersten Lieder passen ab Stufe ${first} – dann kennst du genug Töne auf den hohen Saiten.</p></section>`)
+    + (later.length ? `<section><h2>Lieder für später</h2>
+      <p class="muted">Hier fehlen dir noch Töne – probieren darfst du sie trotzdem. „Griffe“ zeigt unter den Noten Bund und Saite.</p>
+      <div class="cards">${later.map(card).join('')}</div></section>` : '');
+}
+
 function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
   // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
   // Cello (seit 0.48.0): eigene Lieder-Liste nach Stufe (celloSongsHome), keine Duette
   const nat = isNatural(), cello = isCello();
-  const groups = cello ? celloSongsHome(p, d) + duetsHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g) => {
+  const groups = isGuitar() ? guitarSongsHome(p, d) : cello ? celloSongsHome(p, d) + duetsHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g) => {
     const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
       <a class="card" href="#/lied/${esc(s.id)}">
         <span class="card-title">${esc(s.title)}</span>
@@ -383,10 +410,10 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(t.text)}</span>
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
-  }).join('') + `<a class="card ex warm-card" href="#/aufwaermen">
+  }).join('') + (isGuitar() ? '' : `<a class="card ex warm-card" href="#/aufwaermen">
         <span class="card-title">☀️ Aufwärmen</span>
         <span class="card-meta">${isCello() ? 'Lockern, stimmen, lange Bogenstriche' : 'Atmen, Mundstück, stimmen, lange Töne'} – etwa 5 Minuten.</span>
-      </a>` + `<a class="card ex tune-card" href="#/stimmen">
+      </a>`) + `<a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
         <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
       </a><a class="card ex blitz-card" href="#/blitz">
@@ -549,7 +576,7 @@ async function viewStage(n) {
 // Seit 0.52.0 Kacheln mit Icon (inst-icons.js) statt Aufklappliste; der gewählte Wert steht in einem versteckten Feld
 // mit der alten id, damit pickedInst() und die Formulare unverändert bleiben. wireInstPickers() nach jedem Aufbau.
 const INST_SUB = { trompete: 'in B', posaune: 'Violinschlüssel', 'posaune:bass': 'Bassschlüssel', klarinette: 'in B',
-  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C' };
+  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', gitarre: 'Konzertgitarre' };
 const instTile = (k, sel, size, name, sub) => `<button type="button" class="inst-tile${k === sel ? ' on' : ''}" role="radio" aria-checked="${k === sel}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
     ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name)}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
 const instSelect = (id, sel) => `<div class="inst-pick" role="radiogroup" aria-label="Instrument" data-for="${id}">${INST_CHOICES.map((k) => {
@@ -832,6 +859,7 @@ function viewSong(id) {
   const pairInst = !mixed ? null : celloVoice ? { A: choiceInst('trompete'), B: choiceInst('klarinette') }
     : { [duet.voice]: instrument, [other]: partnerInst || instrument };
   const pairPrograms = mixed && !partnerInst ? duet.programs : null;
+  // nur bei Duetten (bis 0.52.0 auch ohne Duett ausgewertet → Absturz beim Öffnen jedes Lieds ohne zweite Stimme)
   const others = !duet ? '' : celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
     : `Stimme ${other} (klingt wie ${partnerInst ? esc(partnerInst.short) : esc(duet.sounds[other])})${trio ? ' und den Cello-Bass (Stimme C)' : ''}`;
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
@@ -869,6 +897,7 @@ function viewSong(id) {
       ${loop || both ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
       <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen"${both ? ' hidden' : ''}>👆 Tippen</button>
       ${(ex && ex.type === 'ton') || both ? '' : `<button class="chip${shownMarks ? ' on' : ''}" id="marks" type="button" title="${esc(markWord())} oder Notennamen unter den Noten">${markIcon()} ${esc(markLabel(shownMarks))}</button>`}
+      ${isGuitar() && !both ? `<button class="chip${settings.guitarTab ? ' on' : ''}" id="tab" type="button" aria-pressed="${settings.guitarTab}" title="Tabulatur unter den Noten: Saite und Bund">🎼 Tabulatur</button>` : ''}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
       <div class="tempo">
         <div class="tempo-row">
@@ -1106,6 +1135,7 @@ function viewSong(id) {
     transpose: instrument.transpose,
     beatMarks: settings.beatMarks,   // Zählzeiten unter den Takten (seit 0.17.0)
     marks: (ex && ex.type === 'ton') || both ? '' : shownMarks,   // Griffe/Namen unter den Noten (seit 0.21.0)
+    tab: isGuitar() && !both && settings.guitarTab,   // Gitarre (seit 0.53.0): Tabulatur unter den Noten
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
     // (Wunsch des Nutzers 03.12.2026: klingende Akkorde über B-Trompeten-Noten verwirren beim Mitlesen)
     // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Akkorde klingend wie die Noten (steps = instShift())
@@ -1126,6 +1156,12 @@ function viewSong(id) {
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     saveSettings({ chords: !loadSettings().chords });
+    route();
+  });
+  // Gitarre: Tabulatur ein/aus (Einstellung des Geräts)
+  if ($('#tab')) $('#tab').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    saveSettings({ guitarTab: !loadSettings().guitarTab });
     route();
   });
   // Griffe/Namen unter den Noten: aus → Griffe → Namen → beides → aus (Einstellung des Geräts)

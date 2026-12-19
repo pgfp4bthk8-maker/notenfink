@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.53.0 – 19.12.2026
+- **Neu: Gitarre** 🎸 (noch im Test) – für die Konzertgitarre mit Nylonsaiten. Die Noten stehen im Violinschlüssel, die Gitarre klingt wie üblich eine Oktave tiefer.
+- **Eigener Lernpfad mit 14 Stufen:** zuerst die leeren Saiten e und h mit Wechselschlag (Zeige- und Mittelfinger), dann die g-Saite und Pausen. Danach greift die linke Hand: c'' und d'' auf der h-Saite, f'' und g'' auf der e-Saite, a' auf der g-Saite. Dann die Basssaiten D, A und E mit dem Daumen, Achtel, G-Dur mit fis, 3/4-Takt, punktierte Viertel und a-Moll. Die Übungen nehmen nur Töne, die das Kind schon kennt.
+- **Gezupft:** Ein Gitarrenton klingt von selbst aus. Deshalb zählt nur, ob der Ton pünktlich kommt und stimmt – wie beim gezupften Cello.
+- **Griffe:** Mit „🎸 Griffe“ stehen unter den Noten Bund und Saite (z. B. „3“ über „e“ = e-Saite, 3. Bund; „0“ = leere Saite). Eine angetippte Note zeigt ein kleines Griffbrett.
+- **🎼 Tabulatur:** Der neue Knopf zeigt unter den Noten sechs Linien für die sechs Saiten – die Zahl sagt, in welchem Bund gegriffen wird.
+- **Lieder für die Gitarre:** Alle 26 Lieder stehen in C-Dur und so hoch oder tief, dass sie möglichst früh passen. Jingle Bells, Ode an die Freude, Kuckuck und das Te Deum gehen schon ab Stufe 5 auf den hohen Saiten. Auf der Startseite stehen „Lieder für deine Stufe“ und „Lieder für später“.
+- **Stimmen:** jede der sechs Saiten einzeln (E A D G H e) mit Anhören, Nadel und Tipp für den Stimmwirbel.
+- Noten-Blitz, Gehör mit dem Fink und Problem-Töne gehen auch mit der Gitarre, Vorspielen klingt wie eine Gitarre. Akkorde begleiten kommt bald.
+
 ## 0.52.1 – 19.12.2026
 - **Fehler behoben:** Seit Version 0.49.0 blieb die Seite leer, wenn man ein Lied oder eine Übung öffnen wollte – nur die zweistimmigen Stücke gingen. Jetzt lassen sich wieder alle Lieder und Übungen üben. Entschuldigung! 🐦
 

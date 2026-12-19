@@ -4,7 +4,7 @@
 // Nur wenn gerade nichts läuft – während des Spielens und Vorspielens bleibt die App still (CLAUDE.md, Regel 2).
 // Die Note unter dem Finger findet player.noteAt().
 
-import { GRIFF, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS } from './exercises.js';
+import { GRIFF, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS } from './exercises.js';
 import { inst } from './settings.js';
 
 const DE = ['c', 'd', 'e', 'f', 'g', 'a', 'h'];
@@ -17,24 +17,32 @@ const TONE_SECONDS = 1.4;
 const HIGH = { 77: '1', 78: '2', 79: '0', 80: '2-3', 81: '1-2', 82: '1', 83: '2', 84: '0' };
 // Klarinette (seit 0.39.0): keine Griffe → null, dann zeigen alle Stellen nur den Notennamen
 // Cello (seit 0.45.0): 'D-1' = D-Saite, 1. Finger (celloGrip in exercises.js)
-export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : GRIFF[midi] || HIGH[midi] || null);
-// Cello: Griff zerlegen → { string: 'D', finger: '1', extra: 'zurück' | 'weit' | '' }
+// Gitarre (seit 0.53.0): 'H-1' = H-Saite, 1. Bund (guitarGrip in exercises.js)
+export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : isGuitar() ? guitarGrip(midi) : GRIFF[midi] || HIGH[midi] || null);
+// Cello und Gitarre: Griff zerlegen → { string: 'D', finger: '1', extra: 'zurück' | 'weit' | '' }
+// (Gitarre: finger = Bund, in der 1. Lage greift derselbe Finger; die hohe e-Saite klein)
 export function celloParts(grip) {
-  const m = /^([ACDG])-(\d)([zw]?)$/.exec(grip || '');
+  const m = /^([ACDGEHe])-(\d)([zw]?)$/.exec(grip || '');
   return m ? { string: m[1], finger: m[2], extra: m[3] === 'z' ? 'zurück' : m[3] === 'w' ? 'weit' : '' } : null;
 }
-const fingerText = (c) => (c.finger === '0' ? `leere ${c.string}-Saite` : `${c.string}-Saite, ${c.finger}. Finger${c.extra === 'zurück' ? ' (etwas zurück)' : c.extra === 'weit' ? ' (weit gestreckt)' : ''}`);
+const fingerText = (c) => (isGuitar() ? (c.finger === '0' ? `leere ${c.string}-Saite` : `${c.string}-Saite, ${c.finger}. Bund`)
+  : c.finger === '0' ? `leere ${c.string}-Saite` : `${c.string}-Saite, ${c.finger}. Finger${c.extra === 'zurück' ? ' (etwas zurück)' : c.extra === 'weit' ? ' (weit gestreckt)' : ''}`);
 
 // Posaune (seit 0.38.0): Zugposition aus dem Trompetengriff (Tabelle ZUG in exercises.js).
 // Alle Stellen, die einen Griff zeigen, nehmen die Hilfen unten – die richten sich nach dem Instrument (inst()).
 export { usesSlide, gripShort, hasGrips };
 export const slidePos = (grip) => ZUG[grip] || 0;
 /** Für Sätze: Trompete „Griff 1 + 3“ / „offen“, Posaune „Zug 6“ */
-export const gripPhrase = (grip) => (!grip || !hasGrips() ? '' : isCello() ? (celloParts(grip) ? fingerText(celloParts(grip)) : '')
+export const gripPhrase = (grip) => (!grip || !hasGrips() ? '' : isCello() || isGuitar() ? (celloParts(grip) ? fingerText(celloParts(grip)) : '')
   : usesSlide() ? `Zug ${slidePos(grip)}`
   : grip === '0' ? 'offen' : `Griff ${grip.split('-').join(' + ')}`);
 /** Zeile im Kärtchen (HTML) */
 export function gripHtml(grip) {
+  if (isGuitar()) {
+    const c = celloParts(grip);
+    if (!c) return '';
+    return c.finger === '0' ? `<b>Leere ${c.string}-Saite</b> – kein Finger` : `<b>${c.string}-Saite, ${c.finger}. Bund</b> – mit dem ${c.finger}. Finger`;
+  }
   if (isCello()) {
     const c = celloParts(grip);
     if (!c) return '';
@@ -47,7 +55,7 @@ export function gripHtml(grip) {
   return grip === '0' ? '<b>Offen</b> – kein Ventil drücken' : `Griff: <b>${esc(grip.split('-').join(' + '))}</b>`;
 }
 /** Zeichnung: Ventile oder Zug */
-export const gripSvg = (grip) => (isCello() ? stringsSvg(grip) : usesSlide() ? slideSvg(slidePos(grip)) : valvesSvg(grip));
+export const gripSvg = (grip) => (isGuitar() ? fretsSvg(grip) : isCello() ? stringsSvg(grip) : usesSlide() ? slideSvg(slidePos(grip)) : valvesSvg(grip));
 /** „Griff“/„Griffe“ oder „Zug“/„Zugpositionen“ */
 export const gripWord = (plural) => (usesSlide() ? (plural ? 'Zugpositionen' : 'Zug') : (plural ? 'Griffe' : 'Griff'));
 
@@ -72,6 +80,29 @@ export function stringsSvg(grip) {
   </svg>`;
 }
 export { CELLO_STRINGS };
+
+// Gitarren-Griffbrett (seit 0.53.0): sechs Saiten E A D G H e von links nach rechts (wie auf Griffbildern),
+// oben der Sattel, darunter die Bünde 1–4. Die gegriffene Saite blau, der Finger als Punkt mit Zahl im Bund;
+// leere Saite: kleiner Kreis über dem Sattel. Feste Farben wie die Ventile.
+export function fretsSvg(grip) {
+  const c = celloParts(grip);
+  const order = GUITAR_STRINGS.map(([n]) => n).reverse();   // E A D G H e
+  const x = (k) => 40 + k * 30;
+  const fretY = (f) => 20 + f * 18;   // Bundstäbchen f (0 = Sattel)
+  const k = c ? order.indexOf(c.string) : -1;
+  const f = c ? Number(c.finger) : 0;
+  const frets = [1, 2, 3, 4].map((b) => `<line class="nh-fret" x1="${x(0)}" y1="${fretY(b)}" x2="${x(5)}" y2="${fretY(b)}"/>`).join('');
+  const lines = order.map((n, i) => `<g class="nh-str${i === k ? ' on' : ''}">
+      <line x1="${x(i)}" y1="20" x2="${x(i)}" y2="${fretY(4) + 6}"/>
+      <text x="${x(i)}" y="${fretY(4) + 24}" text-anchor="middle">${n}</text></g>`).join('');
+  const dot = !c ? '' : f ? `<g class="nh-valve on"><circle cx="${x(k)}" cy="${fretY(f) - 9}" r="10"/>
+      <text x="${x(k)}" y="${fretY(f) - 4}" text-anchor="middle" style="font-size:14px">${f}</text></g>`
+    : `<g class="nh-valve on"><circle cx="${x(k)}" cy="10" r="6" style="fill:none;stroke-width:3"/></g>`;
+  return `<svg class="nh-valves nh-cello nh-guitar" viewBox="0 0 230 120" role="img" aria-label="${c ? esc(fingerText(c)) : ''}">
+    <line class="nh-nut" x1="${x(0) - 4}" y1="20" x2="${x(5) + 4}" y2="20"/>
+    ${frets}${lines}${dot}
+  </svg>`;
+}
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

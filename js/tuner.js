@@ -11,12 +11,13 @@
 import { noteName } from './pitch.js';
 import { createTone, gripWord, usesSlide, hasGrips } from './notehelp.js';
 import { inst, instDie, instDeine, instSie } from './settings.js';
-import { isReed, isNatural, isCello, CELLO_STRINGS } from './exercises.js';
+import { isReed, isNatural, isCello, isGuitar, CELLO_STRINGS, GUITAR_STRINGS } from './exercises.js';
 // Jagdhorn (seit 0.43.0): Viele Fürst-Pless-Hörner haben einen kleinen Stimmzug; ohne ihn lässt sich nur wenig über das Mundstück ausgleichen.
 // Posaune (seit 0.38.0): Der Stimmzug sitzt am Schallstück (bei manchen Posaunen im Zug), beim Stimmen bleibt der Zug ganz drin.
 // Klarinette (seit 0.39.0): gestimmt wird an der Birne (zwischen Mundstück und Oberstück), Richtung wie beim Stimmzug.
 // Cello (seit 0.45.0): jede Saite einzeln, mit dem Feinstimmer (kleine Schraube unten am Saitenhalter).
-export const slideName = () => (isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
+// Gitarre (seit 0.53.0): jede der sechs Saiten einzeln, mit dem Stimmwirbel (Mechanik am Kopf der Gitarre).
+export const slideName = () => (isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
 const slideWhere = () => (isReed()
   ? 'Die <b>Birne</b> ist das kurze Stück zwischen Mundstück und Oberstück.'
   : isNatural()
@@ -38,7 +39,14 @@ const QUIET_MS = 600;             // Raumgeräusch messen vor dem Zuhören
 const LISTEN_PAUSE_MS = 1700;     // nach „Anhören“ so lange nicht messen (Ton 1,4 s + Nachklang)
 
 const CELLO_HELLO = 'Saite antippen, dann die Saite lang streichen oder zupfen – die Nadel zeigt, ob sie stimmt.';
-const stringName = (m) => (CELLO_STRINGS.find(([, o]) => o === m) || ['?'])[0];
+const GUITAR_HELLO = 'Saite antippen, dann die leere Saite kräftig zupfen und klingen lassen – die Nadel zeigt, ob sie stimmt.';
+// Saiten-Instrumente: Saiten zum Antippen (notierte MIDI-Tonhöhe), null = Bläser (freies Stimmen)
+const tuneStrings = () => (isGuitar() ? GUITAR_STRINGS : isCello() ? CELLO_STRINGS : null);
+const stringHello = () => (isGuitar() ? GUITAR_HELLO : CELLO_HELLO);
+const stringName = (m) => ((tuneStrings() || []).find(([, o]) => o === m) || ['?'])[0];
+// Gitarre: hohe und tiefe E-Saite unterscheiden
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const stringLabel = (m) => (isGuitar() && m === 76 ? 'hohe e-Saite' : isGuitar() && m === 52 ? 'tiefe E-Saite' : `${stringName(m)}-Saite`);
 const HELLO = () => `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – locker und gerade, nicht mit den Lippen nachdrücken.`;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 
@@ -76,7 +84,7 @@ export function tuneOffset(diag) {
 export function tuneTip(off) {
   if (!off || Math.abs(off.cents) < TUNE_TIP) return '';
   const low = off.cents < 0;
-  if (isCello()) {
+  if (isCello() || isGuitar()) {
     return `<span class="lag-tip tune-tip">🎚️ ${instDeine()} ${esc(inst().short)} klang im Schnitt <b>${Math.abs(off.cents)} Cent zu ${low ? 'tief' : 'hoch'}</b>
       – deshalb können Töne rot werden, obwohl die Finger richtig stehen. Die Saiten nachstimmen.
       <a href="#/stimmen">Jetzt stimmen ›</a></span>`;
@@ -89,7 +97,7 @@ export function tuneTip(off) {
 // ---------- Anzeige ----------
 // Stimmzug als einfache Zeichnung: Bogen (Trompete vorne, Posaune am Schallstück), Pfeil rein oder raus
 function slideSvg(dir) {
-  if (isReed() || isCello()) return '';   // Klarinette, Cello: keine Zeichnung, der Text reicht
+  if (isReed() || tuneStrings()) return '';   // Klarinette, Cello, Gitarre: keine Zeichnung, der Text reicht
   const arrow = dir === 'rein'
     ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
     : dir === 'raus' ? '<path class="tu-arrow" d="M150 60 H196 M184 48 L196 60 L184 72"/>' : '';
@@ -112,10 +120,10 @@ export function mountTuner(el, env) {
     <div class="tuner-box">
       ${env.say ? '' : `<div class="tu-top">
         <div class="tu-finch" id="tu-finch">${finchSvg(80, 'normal')}</div>
-        <p class="tu-say" id="tu-say" aria-live="polite">${isCello() ? CELLO_HELLO : HELLO()}</p>
+        <p class="tu-say" id="tu-say" aria-live="polite">${tuneStrings() ? stringHello() : HELLO()}</p>
       </div>`}
-      ${isCello() ? `<div class="tu-strings" id="tu-strings" role="group" aria-label="Saite">${CELLO_STRINGS.slice().reverse().map(([n, m]) =>
-        `<button class="chip" type="button" data-m="${m}">${n}-Saite</button>`).join('')}</div>` : ''}
+      ${tuneStrings() ? `<div class="tu-strings" id="tu-strings" role="group" aria-label="Saite">${tuneStrings().slice().reverse().map(([n, m]) =>
+        `<button class="chip" type="button" data-m="${m}">${esc(stringLabel(m))}</button>`).join('')}</div>` : ''}
       <div class="tu-read">
         <div class="tu-note" id="tu-note">–</div>
         <div class="tu-scale" aria-hidden="true">
@@ -125,13 +133,15 @@ export function mountTuner(el, env) {
         <div class="tu-cents" id="tu-cents">&nbsp;</div>
         <div class="tu-hold"><span id="tu-hold"></span></div>
       </div>
-      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">${isCello()
+      <div class="tu-advice" id="tu-advice">${slideSvg(null)}<p id="tu-adv-text">${isGuitar()
+        ? 'Die <b>Stimmwirbel</b> sitzen oben am Kopf der Gitarre, einer für jede Saite. Saite straffer drehen macht höher, lockerer macht tiefer.'
+        : isCello()
         ? 'Der <b>Feinstimmer</b> ist die kleine Schraube unten am Saitenhalter. Nach rechts drehen macht höher, nach links tiefer.'
         : `${slideWhere()} Rausziehen macht tiefer, reinschieben macht höher.`}</p></div>
       <p class="note-msg" id="tu-msg" hidden></p>
       <div class="tu-buttons">
         <button class="play" id="tu-go" type="button">▶ Stimmen</button>
-        <button class="demo" id="tu-hear" type="button">🔊 ${isCello() ? 'A-Saite' : esc(noteName(TUNE_NOTE))} anhören</button>
+        <button class="demo" id="tu-hear" type="button">🔊 ${isGuitar() ? esc(stringLabel(76)) : isCello() ? 'A-Saite' : esc(noteName(TUNE_NOTE))} anhören</button>
       </div>
     </div>`;
   const $ = (s) => el.querySelector(s);
@@ -140,13 +150,13 @@ export function mountTuner(el, env) {
   let pts = [];                        // [t, midi] der letzten SMOOTH_MS
   let quietUntil = 0;
   let okSince = null, lastOk = null, tuned = false, shown = null, latest = null, hold = 0;
-  // Cello: gewählte Saite (klingende MIDI-Tonhöhe), gestimmte Saiten
-  let target = isCello() ? 57 : null;
+  // Cello, Gitarre: gewählte Saite (notierte MIDI-Tonhöhe; Cello klingt wie notiert), gestimmte Saiten
+  let target = isGuitar() ? 76 : isCello() ? 57 : null;
   const done = new Set();
   const markStrings = () => el.querySelectorAll('#tu-strings [data-m]').forEach((b) => {
     const m = Number(b.dataset.m);
     b.classList.toggle('on', m === target);
-    b.textContent = `${done.has(m) ? '✓ ' : ''}${stringName(m)}-Saite`;
+    b.textContent = `${done.has(m) ? '✓ ' : ''}${stringLabel(m)}`;
   });
   // Abstand in Cent: zur gewählten Saite (Cello) oder zum nächsten Halbton
   const centsOf = (m) => Math.round((target != null ? m - target : m - Math.round(m)) * 100);
@@ -173,13 +183,13 @@ export function mountTuner(el, env) {
     }
     if (!near(midi)) {   // Cello: ganz anderer Ton als die gewählte Saite
       note.textContent = noteName(Math.round(midi));
-      cents.textContent = `Das ist nicht die ${stringName(target)}-Saite`;
+      cents.textContent = `Das ist nicht die ${stringLabel(target)}`;
       needle.style.left = '50%'; needle.classList.remove('ok');
       if (shown !== 'far') { shown = 'far'; adv.innerHTML = `<p id="tu-adv-text">Andere Saite gemeint? Oben die Saite antippen, die du spielst. Klingt sie ganz anders als beim Anhören, stimmt sie besser jemand Erwachsenes oder deine Lehrkraft am Wirbel.</p>`; }
       return;
     }
     const c = centsOf(midi);
-    note.textContent = target != null ? `${stringName(target)}-Saite` : noteName(Math.round(midi));
+    note.textContent = target != null ? stringLabel(target) : noteName(Math.round(midi));
     needle.style.left = `${50 + Math.max(-50, Math.min(50, c))}%`;
     const ok = Math.abs(c) <= TUNE_OK;
     needle.classList.toggle('ok', ok);
@@ -188,7 +198,11 @@ export function mountTuner(el, env) {
     if (dir !== shown) {
       shown = dir;
       const how = Math.abs(c) > 30 ? 'ein gutes Stück' : 'ein kleines Stück';
-      adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${isCello()
+      adv.innerHTML = slideSvg(ok ? null : dir) + `<p id="tu-adv-text">${isGuitar()
+        ? (ok ? '✓ Die Saite stimmt. Noch kurz weiter klingen lassen …'
+          : Math.abs(c) > 45 ? `Zu ${c < 0 ? 'tief' : 'hoch'} – ganz schön weit daneben. Am besten hilft dir jemand Erwachsenes oder deine Lehrkraft: Zu straff gedreht kann eine Saite reißen.`
+          : `Zu ${c < 0 ? 'tief' : 'hoch'}: Stimmwirbel ${how} drehen, so dass die Saite <b>${c < 0 ? 'straffer' : 'lockerer'}</b> wird, dann neu zupfen.`)
+        : isCello()
         ? (ok ? '✓ Die Saite stimmt. Noch kurz weiter klingen lassen …'
           : Math.abs(c) > 45 ? `Zu ${c < 0 ? 'tief' : 'hoch'} – so weit, dass besser jemand Erwachsenes oder deine Lehrkraft am Wirbel stimmt. Bis dahin: Feinstimmer nach ${c < 0 ? 'rechts' : 'links'} drehen.`
           : `Zu ${c < 0 ? 'tief' : 'hoch'}: Feinstimmer ${how} nach <b>${c < 0 ? 'rechts' : 'links'}</b> drehen, dann neu spielen.`)
@@ -218,9 +232,9 @@ export function mountTuner(el, env) {
       if (target != null) {
         done.add(target);
         markStrings();
-        const next = CELLO_STRINGS.map(([, o]) => o).find((o) => !done.has(o));
-        say(next ? `🎉 <b>${stringName(target)}-Saite gestimmt!</b> Jetzt die ${stringName(next)}-Saite antippen.`
-          : '🎉 <b>Alle vier Saiten gestimmt!</b> Wenn du an einer gedreht hast, die anderen noch einmal kurz prüfen.');
+        const next = tuneStrings().map(([, o]) => o).find((o) => !done.has(o));
+        say(next ? `🎉 <b>${cap(stringLabel(target))} gestimmt!</b> Jetzt die ${stringLabel(next)} antippen.`
+          : `🎉 <b>Alle ${isGuitar() ? 'sechs' : 'vier'} Saiten gestimmt!</b> Wenn du an einer gedreht hast, die anderen noch einmal kurz prüfen.`);
         if (env.onTuned) env.onTuned(centsOf(m));
         return;
       }
@@ -254,12 +268,12 @@ export function mountTuner(el, env) {
       off(); off = null;
       quiet.sort((a, b) => a - b);
       if (quiet.length > 5) listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
-      say(target != null ? `Jetzt die <b>${stringName(target)}-Saite</b> lang streichen oder zupfen.` : `Jetzt spielen: am besten <b>${esc(noteName(TUNE_NOTE))}</b>, lang und gerade.`);
+      say(target != null ? `Jetzt die <b>${stringLabel(target)}</b> ${isGuitar() ? 'zupfen und klingen lassen' : 'lang streichen oder zupfen'}.` : `Jetzt spielen: am besten <b>${esc(noteName(TUNE_NOTE))}</b>, lang und gerade.`);
       if (listener.sim) {
         // Simulation: erst 30 Cent zu tief, dann (wie nach dem Reinschieben) fast genau
         const t = performance.now();
         const want = env.sim === 'hoch' ? 0.35 : -0.3;
-        const base = target != null ? target - (env.transpose || 0) : TUNE_NOTE;
+        const base = target != null ? target : TUNE_NOTE;   // notiert (Cello: gleich klingend)
         listener.sim.play([{ at: t + 400, dur: 2600, midi: base + want }, { at: t + 3800, dur: 3500, midi: base + 0.04 }]);
       }
       off = listener.onFrame(onFrame);
@@ -276,16 +290,16 @@ export function mountTuner(el, env) {
   $('#tu-go').addEventListener('click', () => { if (off || timers.length) stop(); else start(); });
   $('#tu-hear').addEventListener('click', () => {
     quietUntil = performance.now() + LISTEN_PAUSE_MS;   // den eigenen Ton nicht messen
-    tone.play(target != null ? target : TUNE_NOTE + (env.transpose || 0));
+    tone.play((target != null ? target : TUNE_NOTE) + (env.transpose || 0));
   });
   // Cello: Saite wählen (läuft das Stimmen, geht es mit der neuen Saite weiter)
   el.querySelectorAll('#tu-strings [data-m]').forEach((b) => b.addEventListener('click', () => {
     target = Number(b.dataset.m);
     tuned = false; okSince = null; lastOk = null; pts = []; shown = null; hold = 0;
     markStrings();
-    el.querySelector('#tu-hear').textContent = `🔊 ${stringName(target)}-Saite anhören`;
-    if (!off) say(CELLO_HELLO);
-    else say(`Jetzt die <b>${stringName(target)}-Saite</b> lang streichen oder zupfen.`);
+    el.querySelector('#tu-hear').textContent = `🔊 ${stringLabel(target)} anhören`;
+    if (!off) say(stringHello());
+    else say(`Jetzt die <b>${stringLabel(target)}</b> ${isGuitar() ? 'zupfen und klingen lassen' : 'lang streichen oder zupfen'}.`);
   }));
   markStrings();
   const onHide = () => { if (document.visibilityState === 'hidden') { stop(); listener = null; } };
@@ -308,7 +322,13 @@ export function viewTuner(root, env) {
       <div id="tu-box"></div>
       <section class="panel tu-tips">
         <h2>So geht's</h2>
-        ${isCello() ? `<ol>
+        ${isGuitar() ? `<ol>
+          <li><b>Saite antippen</b> (E, A, D, G, H oder e) und mit „anhören“ hören, wie sie klingen soll.</li>
+          <li><b>Leere Saite kräftig zupfen</b> und klingen lassen – die anderen Saiten mit der Hand abdämpfen.</li>
+          <li><b>Nadel links (zu tief):</b> Stimmwirbel so drehen, dass die Saite straffer wird. <b>Nadel rechts (zu hoch):</b> lockerer. Immer nur ein kleines Stück, dann neu zupfen.</li>
+          <li><b>Sehr weit daneben?</b> Dann hilft besser jemand Erwachsenes oder deine Lehrkraft – zu straff gedreht kann eine Saite reißen.</li>
+          <li><b>Grün und still:</b> gestimmt! 🎉 Dann die nächste Saite.</li>
+        </ol>` : isCello() ? `<ol>
           <li><b>Saite antippen</b> (A, D, G oder C) und mit „anhören“ hören, wie sie klingen soll.</li>
           <li><b>Saite lang streichen oder zupfen</b> und klingen lassen.</li>
           <li><b>Nadel links (zu tief):</b> Feinstimmer nach rechts drehen. <b>Nadel rechts (zu hoch):</b> nach links drehen. Immer nur ein kleines Stück.</li>
