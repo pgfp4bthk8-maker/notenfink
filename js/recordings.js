@@ -22,14 +22,21 @@ export async function keepRecording(pid, song, got, info) {
   return true;
 }
 
+/** Aufnahme ohne Bewertung (seit 0.63.0: Duett „Zu zweit“ oder „Mit der App“ ohne Kopfhörer) – nur als 'letzte' */
+export async function keepPlainRecording(pid, song, got, info) {
+  await saveRecording(recKey(pid, song, 'letzte'), { blob: got.blob, mime: got.mime, at: new Date().toISOString(),
+    ms: Math.round(info.ms || 0), ok: 0, total: 0, tempo: info.tempo || 0, ...(info.mode ? { mode: info.mode } : {}) });
+}
+
 const fmt = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}. ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /**
  * Die beiden Aufnahmen einer Übung in box zeigen (leer, wenn es keine gibt).
  * mixFor(entry) (seit 0.61.0): Angaben für den Abspieler mit Begleitung (js/mixdown.js) oder null = Abspieler des Browsers.
+ * title (seit 0.63.0): eigene Überschrift, z. B. für die Zusammen-Aufnahme eines Duetts (nur 'letzte').
  * → Aufräum-Funktion (gibt die Objekt-URLs frei und hält die Wiedergabe an).
  */
-export async function showRecordings(box, pid, song, mixFor) {
+export async function showRecordings(box, pid, song, mixFor, title) {
   const urls = [], mixes = [];
   const [last, best] = await Promise.all([loadRecording(recKey(pid, song, 'letzte')), loadRecording(recKey(pid, song, 'beste'))]);
   const item = (r, label) => {
@@ -43,8 +50,10 @@ export async function showRecordings(box, pid, song, mixFor) {
       ${mix ? `<div class="rec-mix" data-mix-n="${mixes.length - 1}"></div>` : `<audio controls preload="metadata" src="${url}"></audio>`}</div>`;
   };
   const same = last && best && last.at === best.at;
-  const html = item(last, same ? '🎧 Letzte und beste Aufnahme' : '🎧 Letzte Aufnahme') + (same ? '' : item(best, '⭐ Beste Aufnahme'));
-  box.innerHTML = html ? `${html}<p class="muted small">Nur auf diesem Gerät. Hör dir an, wie es klingt – und vergleiche mit der besten.</p>` : '';
+  const html = title ? item(last, title)
+    : item(last, same ? '🎧 Letzte und beste Aufnahme' : '🎧 Letzte Aufnahme') + (same ? '' : item(best, '⭐ Beste Aufnahme'));
+  box.innerHTML = html ? `${html}<p class="muted small">${title ? 'Nur auf diesem Gerät. Mit „💾 Als Datei speichern“ kannst du sie verschicken.'
+    : 'Nur auf diesem Gerät. Hör dir an, wie es klingt – und vergleiche mit der besten.'}</p>` : '';
   box.hidden = !html;
   const mounted = [...box.querySelectorAll('.rec-mix')].map((el) => mountMixer(el, mixes[Number(el.dataset.mixN)]));
   return () => {
