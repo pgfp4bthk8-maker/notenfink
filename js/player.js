@@ -25,6 +25,12 @@ const RENDER = {
   format: { gchordfont: 'Helvetica 15 bold', annotationfont: 'Helvetica 13 bold' },   // Klavier-Akkorde und Griffe gut lesbar
 };
 
+// Mehrere Notensysteme übereinander (Duett, Trio, Begleiten): kleiner zeichnen, damit mehr Zeilen auf den Bildschirm
+// passen (seit 0.60.0, Rückmeldung des Nutzers 19.12.2026: beim Mitspielen kam die nächste Doppelzeile zu spät ins Bild).
+// 740 statt 560 → Noten etwa ein Viertel kleiner.
+const COMPACT_STAFFWIDTH = 740;
+const voiceCount = (abc) => new Set((abc.match(/(?:^|\[)V:\s*[^\s\]]+/gm) || []).map((m) => m.replace(/^\[?V:\s*/, ''))).size;
+
 // Gitarren-Tabulatur: sechs Linien = sechs Saiten (oben die hohe e-Saite), Zahl = Bund
 const TAB = { instrument: 'guitar', label: '', tuning: ['E,', 'A,', 'D', 'G', 'B', 'e'], highestNote: "c'''" };
 
@@ -69,8 +75,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // Gitarre (seit 0.53.0): opts.tab = Tabulatur unter den Noten (abcjs zeichnet sie selbst; notierte Tonhöhen,
   // Standardstimmung). Die Tab-Zeile hat keine eigenen Töne – Bewertung, Cursor und Antippen bleiben bei den Noten.
   // abcjs 6.7.3 verliert die Tabulatur, wenn es selbst umbricht (wrap) – dann gelten die Zeilen aus dem ABC.
-  const { wrap, ...noWrap } = RENDER;
-  const render = opts.tab ? { ...noWrap, tablature: [TAB] } : RENDER;
+  const base = voiceCount(abc) >= 2 ? { ...RENDER, staffwidth: COMPACT_STAFFWIDTH } : RENDER;
+  const { wrap, ...noWrap } = base;
+  const render = opts.tab ? { ...noWrap, tablature: [TAB] } : base;
   const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...render, paddingbottom: BEAT_PADDING })[0];
   let visual;
   if (opts.beatMarks) {
@@ -161,6 +168,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   let countTimeout = null;
   let state = 'stop';
   let lastTop = null;
+  let aheadTimer = null, aheadMs = 0, leftTop = null;   // früher scrollen (followAhead)
   let run = null;   // Zuhören in diesem Durchgang: { listener, level, latency, targets, frames, next, results, musicStart, unsub }
   let demo = null;  // Vorspielen in diesem Durchgang: abcjs-Synth, der zu musicAt startet
   let accomp = false;   // Mitspielen (seit 0.39.0): Die App spielt die andere Stimme, das Kind spielt dazu – ohne Bewertung
@@ -207,7 +215,25 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     cursor.setAttribute('y', String(ev.top - 4));
     cursor.setAttribute('height', String(ev.height + 8));
     cursor.style.display = '';
-    if (ev.top !== lastTop) { lastTop = ev.top; followLine(ev.top, ev.height); }
+    // leftTop: Zeile, die followAhead schon verlassen hat – ihre letzten Noten holen das Blatt nicht zurück
+    if (ev.top === lastTop) leftTop = null;
+    else if (ev.top !== leftTop) { lastTop = ev.top; leftTop = null; followLine(ev.top, ev.height); }
+    followAhead(ev);
+  }
+
+  // Einen Schlag vor dem Zeilenwechsel schon zur nächsten Zeile scrollen (seit 0.60.0, Wunsch des Nutzers 19.12.2026):
+  // Wer vorausliest, braucht die nächste Zeile, bevor der Ball dort ist – bisher wurde erst auf ihrer ersten Note
+  // gescrollt. Kommt der Ball dann an, steht die Zeile schon da (lastTop), es wird nicht noch einmal gescrollt.
+  function followAhead(ev) {
+    clearTimeout(aheadTimer);
+    aheadTimer = null;
+    if (!timer || ev.milliseconds == null) return;
+    const next = timer.noteTimings.find((e) => e.type === 'event' && e.milliseconds > ev.milliseconds && e.top != null
+      && (e.line != null && ev.line != null ? e.line !== ev.line : e.top !== ev.top));
+    if (!next) return;
+    const go = () => { aheadTimer = null; if (next.top !== lastTop) { leftTop = ev.top; lastTop = next.top; followLine(next.top, next.height); } };
+    const wait = next.milliseconds - ev.milliseconds - aheadMs;
+    if (wait <= 0) go(); else aheadTimer = setTimeout(go, wait);
   }
 
   // Neue Notenzeile: mitscrollen, sodass die Zeile in der Mitte des freien Bereichs steht (seit 0.31.0, Wunsch des
@@ -319,6 +345,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     cursor.style.display = 'none';
     stopBeats();
     lastTop = null;
+    leftTop = null;
+    clearTimeout(aheadTimer);
+    aheadTimer = null;
     if (!keepMarks) clearMarks();
     if (hooks.onGrid) hooks.onGrid(null);   // Metronom aus
   }
@@ -339,6 +368,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const bpm = song.qpm * percent / 100 / beats.len;
     const beatMs = 60000 / bpm;
     const quarterMs = beatMs / beats.len;
+    aheadMs = beatMs;   // so viel früher zur nächsten Zeile scrollen
     // Tonhöhen für die Bewertung immer frisch aus den Noten rechnen: Das Vorspielen (synth.init mit midiTranspose)
     // schreibt seine Verschiebung in die Noten hinein – danach stand jede erwartete Note einen Ganzton zu tief
     // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).

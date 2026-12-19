@@ -100,7 +100,7 @@ F2 F A>FD | B,3 D3 | B,>B,G, A,3 | G,6 |]`,
   {
     id: 'zw-ode-an-die-freude',
     title: 'Ode an die Freude',
-    qpm: 104,
+    qpm: 88,   // wie das Lied (seit 0.59.1, vorher 104)
     key: 'F-Dur', signs: '1 ♭ (b)',
     source: 'Melodie: Ludwig van Beethoven, 9. Sinfonie, 1824 (gemeinfrei), Thema ohne Synkope; zweite Stimme von Notenfink',
     check: true,

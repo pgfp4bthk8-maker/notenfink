@@ -250,7 +250,7 @@ K:D
     id: 'ode-an-die-freude',
     title: 'Ode an die Freude',
     group: 'klassiker',
-    qpm: 104,
+    qpm: 88,   // seit 0.59.1 (vorher 104 – zu schnell, Rückmeldung des Nutzers 19.12.2026)
     key: 'F-Dur', signs: '1 ♭ (b)', range: 'f\' – c\'\'',
     source: 'Melodie: Ludwig van Beethoven, 9. Sinfonie, 1824 (gemeinfrei), Thema ohne Synkope, der tiefe Ton in Takt 12 eine Oktave höher (Wunsch des Nutzers)',
     check: true,
