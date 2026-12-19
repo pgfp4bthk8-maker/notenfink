@@ -64,7 +64,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.57.1';
+export const APP_VERSION = '0.57.2';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1033,6 +1033,7 @@ function viewSong(id) {
   let tapL = null;            // Rhythmus tippen: „Mikrofon“ aus der Tipp-Fläche (seit 0.27.0)
   let tapRun = false;         // läuft/lief der Durchgang mit Tippen?
   let helpRun = false;        // Kopfhörer: eigene Stimme lief leise mit (Hilfe → höchstens 2 Sterne, seit 0.56.0)
+  let runPhones = null;       // Kopfhörer-Einstellungen des letzten Durchgangs, für die Messdaten (seit 0.57.2)
   cleanup.push(() => { if (tapL) tapL.close(); document.body.classList.remove('tapping'); });
   if (tapOf.get(id)) document.body.classList.add('tapping');
   let recCleanup = [];
@@ -1421,6 +1422,11 @@ function viewSong(id) {
   }
   async function startRun(listen) {
     const plan = phonesPlan();
+    const s = loadSettings();
+    runPhones = phonesOn(s) ? {
+      click: s.phonesClick, own: s.phonesOwn, vol: s.phonesVol,
+      plays: !plan || !plan.abc ? 'nichts' : phonesMit ? `stimmen${partnerInst ? `:${partner}` : ''}${trio ? '+cello' : ''}` : 'klavier',
+    } : null;
     if (!plan) { player.start(Number(tempo.value), listen); return; }
     helpRun = !!plan.own;
     try { await player.startPhones(Number(tempo.value), listen, plan); } catch (e) {
@@ -1473,7 +1479,9 @@ function viewSong(id) {
     const d = new Date();
     const p = (n) => String(n).padStart(2, '0');
     downloadText(`notenfink-messung-${song.id}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`,
-      JSON.stringify({ ...result.diag, saved: d.toISOString(), version: APP_VERSION }));
+      JSON.stringify({ ...result.diag, saved: d.toISOString(), version: APP_VERSION,
+        // seit 0.57.2: wie geübt wurde – Duett-Modus und Kopfhörer (null = ohne 🎧)
+        mode: dmode, phones: runPhones, help: helpRun }));
   });
   keepAwake(true);
 }

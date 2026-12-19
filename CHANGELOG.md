@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.57.2 – 19.12.2026
+- **Messdaten:** Die Datei „Messdaten speichern“ enthält jetzt auch, wie geübt wurde: Allein oder Mitspielen, ob der 🎧 Kopfhörer-Modus an war, mit Klick, mit eigener Stimme und wie laut. So lassen sich Probleme leichter finden.
+
 ## 0.57.1 – 19.12.2026
 - **Behoben:** Bei zweistimmigen Stücken klang die andere Stimme nach Klarinette, obwohl „wie ich“ (z. B. „Trompete (wie ich)“) ausgewählt war. Jetzt klingt sie wie dein eigenes Instrument. Wer die Klarinette hören will, wählt die Kachel „Klarinette“.
 
