@@ -2,11 +2,11 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.66.0';
+const CACHE = 'notenfink-v0.68.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
-  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/guitar-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/mixdown.js', './js/jumps.js',
+  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/guitar-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js',
   './lib/abcjs-basic-min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];

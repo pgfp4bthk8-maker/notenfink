@@ -40,11 +40,11 @@ export function transposeAbc(abc, s, clef, chords = false) {
 // Tonarten eine None (= einen Ganzton) tiefer, mit Vorzeichen – nur für shift -14 (das einzige, was es gibt)
 const KEY_DOWN = {
   'C-Dur': 'B-Dur', 'F-Dur': 'Es-Dur', 'G-Dur': 'F-Dur', 'D-Dur': 'C-Dur', 'B-Dur': 'As-Dur', 'A-Dur': 'G-Dur',
-  'Es-Dur': 'Des-Dur', 'E-Dur': 'D-Dur', 'a-Moll': 'g-Moll', 'd-Moll': 'c-Moll', 'e-Moll': 'd-Moll', 'g-Moll': 'f-Moll', 'h-Moll': 'a-Moll',
+  'Es-Dur': 'Des-Dur', 'As-Dur': 'Ges-Dur', 'Des-Dur': 'Ces-Dur', 'E-Dur': 'D-Dur', 'c-Moll': 'b-Moll', 'a-Moll': 'g-Moll', 'd-Moll': 'c-Moll', 'e-Moll': 'd-Moll', 'g-Moll': 'f-Moll', 'h-Moll': 'a-Moll',
 };
 const SIGNS = {
   'C-Dur': 'keine', 'F-Dur': '1 ♭ (b)', 'B-Dur': '2 ♭ (b, es)', 'Es-Dur': '3 ♭ (b, es, as)', 'As-Dur': '4 ♭ (b, es, as, des)',
-  'Des-Dur': '5 ♭ (b, es, as, des, ges)', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)',
+  'Des-Dur': '5 ♭ (b, es, as, des, ges)', 'Ges-Dur': '6 ♭ (b, es, as, des, ges, ces)', 'Ces-Dur': '7 ♭', 'b-Moll': '5 ♭ (b, es, as, des, ges)', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)',
   'a-Moll': 'keine', 'd-Moll': '1 ♭ (b)', 'g-Moll': '2 ♭ (b, es)', 'c-Moll': '3 ♭ (b, es, as)', 'f-Moll': '4 ♭ (b, es, as, des)',
 };
 

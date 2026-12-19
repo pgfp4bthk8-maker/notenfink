@@ -67,7 +67,7 @@ function chordNotes(ch, transpose) {
  */
 export function pianoAbc(abc, transpose = 0) {
   const ABCJS = window.ABCJS;
-  if (!ABCJS || !/"[A-H]/.test(abc) || /^V:/m.test(abc)) return null;
+  if (!ABCJS || !(abc.match(/"[^"\n]*"/g) || []).some((s) => /^"[A-H]/.test(s)) || /^V:/m.test(abc)) return null;
   const all = abc.split('\n');
   const k = all.findIndex((l) => /^K:/.test(l));
   if (k < 0) return null;

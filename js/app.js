@@ -13,6 +13,7 @@ import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear, finchWear } from './finch.js';
 import { instIcon } from './inst-icons.js';
 import { viewReport } from './report.js';
+import { cheerBefore, cheerAfter, showCheer, primeCheer } from './cheer.js';
 import { viewAlbum, earnItems, finchState, finchLook, newFeathers, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
@@ -31,7 +32,7 @@ import { pianoAbc } from './piano-accomp.js';
 import { unrollAbc } from './jumps.js';
 import { attachNoteHelp } from './notehelp.js';
 import { chordsForDisplay } from './chords.js';
-import { pieceSong, newPiece, keyById } from './pieces.js';
+import { pieceSong, newPiece } from './pieces.js';
 import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
@@ -66,7 +67,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.66.0';
+export const APP_VERSION = '0.68.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,6 +134,8 @@ async function updateProfile(patch) {
   await mutate((d) => { const q = d.profiles.find((x) => x.id === p.id); if (q) Object.assign(q, patch); });
 }
 // Erzeugte Übungen: Startwert der Zufallsnoten je Übung, nur für diese Sitzung. „🎲 Neue Noten“ zählt ihn hoch.
+// Hat das ABC Akkordsymbole? Texte in Anführungszeichen paarweise lesen – „"^pizz."D“ ist kein Akkord (seit 0.67.0)
+const hasChordSyms = (abc) => (String(abc).match(/"[^"\n]*"/g) || []).some((s) => /^"[A-H]/.test(s));
 const seedOf = new Map();
 function songFor(id) {
   const song = songById(id);
@@ -142,7 +145,7 @@ function songFor(id) {
     : isGuitar() && hasGuitarVersion(song) ? guitarSong(song) : song;
   if (id.startsWith('st-')) {
     const piece = getState().pieces.find((x) => `st-${x.id}` === id);
-    return piece ? pieceSong(piece) : null;
+    return piece ? pieceSong(piece, { cello: isCello() }) : null;
   }
   if (id.startsWith('pt-')) return problemSong(id);   // Problem-Töne üben (seit 0.24.0)
   if (id.startsWith('zw-')) return duetSong(id);      // eine Stimme eines zweistimmigen Stücks (seit 0.39.0)
@@ -488,7 +491,7 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${todoHome(p, d)}${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
+    <main class="home">${todoHome(p, d)}${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
   if (p) markTodoCards(p);
@@ -556,22 +559,20 @@ function earHome(p, d) {
     </section>`;
 }
 
-// Euphonium, Posaune im Bassschlüssel, Cello: Eingabe kennt noch keinen Bassschlüssel (Cello-Lieder seit 0.48.0 weiter unten)
-function bassPiecesNote() {
-  return `<section>
-      <h2>Meine Stücke</h2>
-      <p class="muted">Eigene Stücke im Bassschlüssel abtippen kommt in einer der nächsten Versionen.</p>
-    </section>`;
-}
+// Bassschlüssel im Editor (seit 0.67.0, docs/plan-bassschluessel-editor.md): Cello, Euphonium und Posaune im
+// Bassschlüssel lesen klingend im Bassschlüssel und legen Stücke im Bassschlüssel an. Sichtbar: Bassschlüssel-Stücke
+// nur für sie; Violinschlüssel-Stücke für alle außer dem Cello (Euphonium/Posaune sehen sie umgeschrieben wie die Lieder).
+const readsBass = () => isCello() || !!instShift();
+const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : !isCello());
 
 // Eigene Stücke (abgetippt, nur auf diesem Gerät) auf der Startseite
 function piecesHome(p, d) {
-  const cards = d.pieces.map((x) => {
+  const cards = d.pieces.filter(pieceVisible).map((x) => {
     const song = pieceSong(x);
     const href = song.empty ? `#/stueck/${esc(x.id)}` : `#/lied/${esc(song.id)}`;
     return `<a class="card" href="${href}">
         <span class="card-title">${esc(song.title)}</span>
-        <span class="card-meta">${song.empty ? 'noch keine Noten – weiter abtippen' : `${esc(keyById(x.key).name)} · ${esc(x.meter)}-Takt`}</span>
+        <span class="card-meta">${song.empty ? 'noch keine Noten – weiter abtippen' : `${esc(shownInfo(song).key)} · ${esc(x.meter)}-Takt`}</span>
         ${p && !song.empty ? starsHtml(songResult(d, p.id, song.id).stars || 0) : ''}
       </a>`;
   }).join('');
@@ -587,7 +588,12 @@ function piecesHome(p, d) {
 // Neues Stück anlegen und gleich zur Eingabe
 async function createPiece() {
   let created = null;
-  try { await mutate((d) => { created = addPiece(d, newPiece()); }); } catch (e) { location.replace('#/'); return; }
+  // Schlüssel nach dem Instrument (seit 0.67.0); Cello: gezupft, solange der Lernpfad noch zupft (bis Stufe 5)
+  const p = currentProfile();
+  const fresh = newPiece();
+  if (readsBass()) fresh.clef = 'bass';
+  if (isCello() && p && stageConfig(currentStage(p)).pizz) fresh.pizz = true;
+  try { await mutate((d) => { created = addPiece(d, fresh); }); } catch (e) { location.replace('#/'); return; }
   location.replace(`#/stueck/${created.id}`);
 }
 
@@ -962,7 +968,9 @@ function viewSong(id) {
   const withOthers = dmode === 'mit' || dmode === 'zusammen';
   const phonesMit = dmode === 'mit' && loadSettings().phones;
   const both = withOthers && !phonesMit;   // beide Stimmen werden angezeigt
-  const info = shownInfo(song);   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
+  const info = shownInfo(song);
+  // Eigene Stücke im Bassschlüssel (seit 0.67.0) stehen klingend: Klavier-Begleitung ohne Verschiebung
+  const songTr = song.clef === 'bass' ? 0 : instrument.transpose;   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
   const celloVoice = bassPlay;   // spielt den Bass, A und B kommen von der App (Cello seit 0.49.0, Euphonium/Posaune seit 0.66.0)
   const other = duet ? (bassVoice ? 'A' : otherVoice(duet.voice)) : null;
   // Zwei Instrumente im Duett (seit 0.47.0, Wunsch des Nutzers 18.12.2026: Trompete + Euphonium auf einem iPad):
@@ -997,7 +1005,7 @@ function viewSong(id) {
         : '👫 <b>Zu zweit:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.')
       : bassView ? `🎻 <b>Bass:</b> Die dritte Stimme – der Grundton jedes Akkords, lange Töne. Sie steht klingend im Bassschlüssel und ist für Cello, Euphonium oder Posaune (Bassschlüssel) gedacht. Hier kannst du sie dir ansehen und anhören; bei „Mit der App“ und „Zu zweit“ schaltest du sie mit „+ Bass“ dazu.`
       : `🎯 <b>Allein:</b> Nur ${bassVoice ? 'der Bass' : `Stimme ${duet.voice}`} (${esc(bassVoice ? 'lange Töne, der Grundton jedes Akkords' : duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
-  const hasChords = !ex && /"[A-H]/.test(both ? duet.abc : song.abc);
+  const hasChords = !ex && hasChordSyms(both ? duet.abc : song.abc);
   const settings = loadSettings();
   const pr = prefs();
   const profile = currentProfile();
@@ -1010,7 +1018,7 @@ function viewSong(id) {
   // Was im Kopfhörer klingt (seit 0.56.0); bei „Zusammen“ (mehrere Spieler) gibt es keinen Kopfhörer-Modus
   const phonesOn = (s) => !!s.phones && dmode !== 'zusammen';
   // Lieder mit Akkorden: liegende Klavier-Akkorde im Kopfhörer (js/piano-accomp.js)
-  const pianoOk = !phonesMit && !ex && /"[A-H]/.test(song.abc);
+  const pianoOk = !phonesMit && !ex && hasChordSyms(song.abc);
   const phonesWhat = [phonesMit ? (celloVoice ? 'Stimme A und B' : trio ? `Stimme ${other} und Bass` : `Stimme ${other}`) : pianoOk ? 'Klavier-Akkorde' : '',
     settings.phonesClick ? 'Klick' : '', settings.phonesOwn ? 'deine Stimme leise' : ''].filter(Boolean).join(' · ') || 'noch nichts – Klick oder deine Stimme zuschalten';
   if (both || bassView) tapOf.set(id, false);
@@ -1112,7 +1120,7 @@ function viewSong(id) {
   let result = null;
   let earned = null;          // { stars, best, record } nach dem Eintragen
   let unlockedNow = null;     // neu freigeschaltete Stufe (nur bei „Vom Blatt“)
-  let albumNew = null;        // neu verdiente Sachen fürs Fink-Album (seit 0.28.0)
+  let cheerCards = [];        // Feier-Fenster (seit 0.68.0): erreichte Meilensteine, gezeigt sobald das Ergebnis sichtbar ist
   let stopMetro = null;
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
@@ -1168,11 +1176,21 @@ function viewSong(id) {
     if (r && r.total) Object.assign(entry, { ok: r.ok, total: r.total, level: pr.level, ...(helpRun ? { help: true } : {}) });
     try {
       await mutate((d) => {
+        const before = cheerBefore(d, profile.id);
         earned = recordPlay(d, profile.id, entry);
         unlockedNow = ex && ex.type === 'blatt' ? checkUnlock(d, profile.id, MAX_STAGE) : null;
-        albumNew = earnItems(d, profile.id);
+        const stage = unlockedNow ? { label: `Stufe ${unlockedNow}`, title: STAGES[unlockedNow - 1].title, href: `#/stufe/${unlockedNow}`, link: 'Jetzt ausprobieren ›' } : null;
+        cheerCards.push(...cheerAfter(before, d, profile.id, { stage }));   // trägt auch neue Album-Sachen ein
       });
-    } catch (e) { earned = null; unlockedNow = null; albumNew = null; }
+    } catch (e) { earned = null; unlockedNow = null; }
+    flushCheer();
+  }
+  // Feier-Fenster erst, wenn das Ergebnis-Fenster steht – nie während des Spielens (Regel 2)
+  function flushCheer() {
+    if (done.hidden || !cheerCards.length || !profile) return;
+    const list = cheerCards;
+    cheerCards = [];
+    showCheer(list, profile.id);
   }
 
   const showTempo = (save = true) => {   // save = false beim Aufbau: nur Verstellen merkt sich das Tempo
@@ -1200,11 +1218,6 @@ function viewSong(id) {
         const left = UNLOCK_RUNS - stageProgress(getState(), pr2.id, u);
         if (left > 0) { un.hidden = false; un.innerHTML = `<span class="muted">Noch ${left}× „Vom Blatt“ mit 2 Sternen bis Stufe ${u + 1}.</span>`; }
       }
-    }
-    if (albumNew && albumNew.length) {
-      const gift = `🎁 <b>Neu für deinen Fink:</b> ${albumNew.map((x) => esc(x.name)).join(', ')}! <a href="#/album">Ins Album ›</a>`;
-      un.innerHTML = un.hidden ? gift : `${un.innerHTML}<br>${gift}`;
-      un.hidden = false;
     }
     if (result && result.wait) {
       const share = result.total ? result.ok / result.total : 0;
@@ -1282,7 +1295,7 @@ function viewSong(id) {
       if (s === 'stop' && rec) { rec.cancel(); rec = null; }
       if (s === 'done' && rec && both) { keepDuetRec(rec.stop(), performance.now() - (playStart || performance.now())); rec = null; }
       if (s === 'done' && rec) { recPending = rec.stop(); rec = null; }
-      if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; albumNew = null; playStart = performance.now(); }
+      if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
       if (s === 'stop' && mode !== 'demo' && playStart !== null) {
         if (performance.now() - playStart >= 20000) record(null); else playStart = null;
@@ -1290,6 +1303,7 @@ function viewSong(id) {
       if (s === 'done' && loop && mode !== 'wait') { if (!expectResult) { record(null); ladderNext(true, null); } return; }
       if (s === 'done') { showDone(); if (!expectResult) record(null); }
       done.hidden = s !== 'done';
+      if (s === 'done') flushCheer();
     },
     async onResult(r) {
       result = r;
@@ -1311,6 +1325,7 @@ function viewSong(id) {
       }
       if (loop && !r.wait) { ladderNext(r.total ? r.ok / r.total >= LADDER_SHARE : true, r); return; }
       showDone();
+      flushCheer();
     },
     // Warte-Modus: Stand und falsche Töne nur anzeigen – still, kein Pop-up (Regel 2)
     onWait({ idx, total, wrong }) {
@@ -1330,7 +1345,7 @@ function viewSong(id) {
     abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst,
       { programs: pairPrograms, bass: trio ? duet.bass : null })
       : bassView ? song.abc.replace(/^(K:.*)$/m, '$1\n%%MIDI program 42')   // nur ansehen/anhören: klingend, Cello-Klang
-      : chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: instShift(), notation: settings.notation }),
+      : chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: song.clef === 'bass' ? 0 : instShift(), notation: settings.notation }),
     mixed: mixed || bassView,
   });
   if (!player) return;
@@ -1415,6 +1430,7 @@ function viewSong(id) {
       $('#done-detail').innerHTML = `${scoreTxt ? `<b>${esc(scoreTxt)}</b><br>` : ''}${laps} ${laps === 1 ? 'Durchgang' : 'Durchgänge'} · Jetzt das ganze Stück probieren!`;
       $('#done-stars').innerHTML = '';
       done.hidden = false;
+      flushCheer();
       msg.hidden = true;
       return;
     }
@@ -1555,13 +1571,13 @@ function viewSong(id) {
     if (duet) {
       choices.push({ id: 'voice', label: celloVoice ? '🎶 + Stimme A und B' : `🎶 + Stimme ${other}`, on: true });
       if (duet.bass && !celloVoice) choices.push({ id: 'cello', label: '🎻 + Bass', on: !!s.duetCello });
-    } else if (!ex && /"[A-H]/.test(song.abc)) choices.push({ id: 'piano', label: '🎹 Klavier', on: true });
+    } else if (!ex && hasChordSyms(song.abc)) choices.push({ id: 'piano', label: '🎹 Klavier', on: true });
     if (!choices.length) return null;
     return { entry, choices, planFor: mixPlan, title: song.title, minHz: instrument.minHz, program: instrument.program };
   }
   function mixPlan(sel) {
     const s = loadSettings();
-    if (!duet) return sel.piano ? { abc: pianoAbc(unrollAbc(song.abc), instrument.transpose), voicesOff: [0], midiTranspose: instrument.transpose } : null;
+    if (!duet) return sel.piano ? { abc: pianoAbc(unrollAbc(song.abc), songTr), voicesOff: [0], midiTranspose: songTr } : null;
     const plain = (abc) => chordsForDisplay(abc, { show: false, steps: 0, notation: s.notation });
     if (celloVoice) {
       return sel.voice ? { abc: pairAbc(plain(duet.raw), { A: choiceInst('trompete'), B: choiceInst('klarinette') }, { programs: duet.programs, bass: duet.bass }),
@@ -1583,7 +1599,7 @@ function viewSong(id) {
     const s = loadSettings();
     if (!phonesOn(s)) return null;
     const vol = s.phonesVol / 100;
-    let abc = null, voicesOff = null, midiTranspose = instrument.transpose;
+    let abc = null, voicesOff = null, midiTranspose = songTr;
     if (phonesMit) {
       // die anderen Stimmen wie beim Mitspielen; die eigene klingt nicht (oder leise über own)
       abc = mixedAcc ? pairAbc(chordsForDisplay(duet.raw, { show: false, steps: 0, notation: s.notation }), pairInst, { programs: pairPrograms, bass: trio ? duet.bass : null })
@@ -1592,7 +1608,7 @@ function viewSong(id) {
       if (mixedAcc) midiTranspose = 0;
     } else if (pianoOk) {
       // Klavier: das Lied selbst als stumme Stimme 1, die Akkorde als Stimme 2
-      abc = pianoAbc(unrollAbc(song.abc), instrument.transpose);
+      abc = pianoAbc(unrollAbc(song.abc), songTr);
       voicesOff = [0];
     }
     const own = s.phonesOwn ? vol * PHONES_OWN : 0;
@@ -1812,6 +1828,12 @@ function viewSettings() {
         ${seg('countClick', s.countClick, [[true, 'An'], [false, 'Aus']])}
       </section>
       <section class="panel">
+        <h2>Jubel-Pfiff</h2>
+        <p class="muted">Schafft das Kind einen Meilenstein – neue Sache für den Fink, neue Stufe, Wochenziel –, feiert die App
+          gleich nach der Übung mit einem großen Fenster. Dazu pfeift der Fink kurz. Nie während des Spielens.</p>
+        ${seg('cheerSound', s.cheerSound, [[true, 'An'], [false, 'Aus']])}
+      </section>
+      <section class="panel">
         <h2>Schläge unter den Noten</h2>
         <p class="muted">Unter jedem Takt stehen die Zählzeiten 1 2 3 4 – genau dort, wo der Schlag in den Noten liegt.
           Beim Spielen leuchtet die Zahl, bei der der Ball gerade ist. So sieht man, wie lange eine Note dauert.</p>
@@ -1872,7 +1894,7 @@ function viewSettings() {
   app.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
     const key = b.dataset.set;
     let val = b.dataset.val;
-    if (['listen', 'metro', 'chords', 'countClick', 'beatMarks', 'record', 'recBackup'].includes(key)) val = val === 'true';
+    if (['listen', 'metro', 'chords', 'countClick', 'cheerSound', 'beatMarks', 'record', 'recBackup'].includes(key)) val = val === 'true';
     if (key === 'a4') { val = Number(val); if (listener) listener.setA4(val); }
     b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     if (key === 'level') levelHelp(val);
@@ -2108,6 +2130,7 @@ async function route() {
   else { keepAwake(false); viewHome(); }
 }
 window.addEventListener('hashchange', route);
+document.addEventListener('click', primeCheer, true);   // Jubel-Pfiff: Ton-Kanal im ersten Fingertipp holen (Safari)
 initStore().then(route, route);
 
 // ---------- Offline-Betrieb ----------

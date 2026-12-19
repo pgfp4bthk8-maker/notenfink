@@ -6,10 +6,11 @@
 
 import { getState, mutate, updatePiece, deletePiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, KEY_RANGE, pickupChoices, normalizePiece, pieceAbc, durName, isBar, BAR_KINDS, jumpProblems,
+  PIECE_KEYS, METERS, DURATIONS, keyRange, pickupChoices, normalizePiece, pieceAbc, durName, isBar, BAR_KINDS, jumpProblems,
 } from './pieces.js';
 import { JUMPS } from './jumps.js';
-import { noteName } from './pitch.js';
+// Im Editor stehen die Namen so, wie geschrieben (rawNoteName): beim Euphonium-Profil verschiebt noteName() sonst
+import { rawNoteName as noteName } from './pitch.js';
 import { formatChord, chordFromInput } from './chords.js';
 import { loadSettings, inst } from './settings.js';
 
@@ -46,8 +47,10 @@ const RENDER = {
   selectTypes: ['note', 'bar'],   // auch Taktstriche antippbar (seit 0.12.0)
 };
 
-// Klaviatur von KEY_RANGE[0] bis KEY_RANGE[1]: weiße Tasten nebeneinander, schwarze darüber
-function keyboardHtml() {
+// Klaviatur von range[0] bis range[1]: weiße Tasten nebeneinander, schwarze darüber
+// (Violinschlüssel notiert f – c''', Bassschlüssel seit 0.67.0 klingend C – g')
+function keyboardHtml(range) {
+  const KEY_RANGE = range;
   const whites = [];
   for (let m = KEY_RANGE[0]; m <= KEY_RANGE[1]; m++) if (!BLACK.has(m % 12)) whites.push(m);
   const w = 100 / whites.length;
@@ -55,7 +58,7 @@ function keyboardHtml() {
     const name = noteName(m);
     const label = m % 12 === 0 ? name : name.replace(/['’,]/g, '');
     // Jagdhorn (seit 0.43.0): die Naturtöne c' g' c'' e'' g'' sind markiert
-    const nat = inst().natural && NATURAL_MIDI.has(m) ? ' nat' : '';
+    const nat = inst().natural && KEY_RANGE[0] > 40 && NATURAL_MIDI.has(m) ? ' nat' : '';
     return `<button class="key white${m % 12 === 0 ? ' c' : ''}${nat}" data-m="${m}" type="button" aria-label="${esc(name)}"><span>${esc(label)}</span></button>`;
   }).join('');
   whites.forEach((m, i) => {
@@ -81,7 +84,7 @@ export function viewEditor(root, id) {
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
-      <h1 class="bar-title">Stück abtippen</h1>
+      <h1 class="bar-title">Stück abtippen${piece.clef === 'bass' ? ' · Bassschlüssel' : ''}</h1>
     </header>
     <main class="editor">
       <section class="panel ed-meta">
@@ -90,11 +93,12 @@ export function viewEditor(root, id) {
         <label>Tonart <select id="ed-key">${PIECE_KEYS.map((k) => `<option value="${k.id}"${k.id === piece.key ? ' selected' : ''}>${esc(k.name)} · ${esc(k.signs)}</option>`).join('')}</select></label>
         <label>Auftakt <select id="ed-pickup"></select></label>
         <label>Tempo ♩ = <input id="ed-qpm" type="number" min="30" max="200" step="1" value="${piece.qpm}" inputmode="numeric"></label>
+        ${piece.clef === 'bass' && inst().id === 'cello' ? `<button class="chip${piece.pizz ? ' on' : ''}" id="ed-pizz" type="button" aria-pressed="${!!piece.pizz}" title="Gezupft (pizzicato): „pizz.“ über den Noten, die App bewertet nur Einsatz und Tonhöhe">✋ gezupft</button>` : ''}
       </section>
       <div class="sheet ed-sheet"><div id="ed-notes"></div></div>
       <p class="ed-status" id="ed-status"></p>
-      <div class="ed-barops" id="ed-barops" hidden></div>
       <div class="ed-pad">
+        <div class="ed-barops" id="ed-barops" hidden></div>
         <div class="ed-tools">
           <div class="seg" id="ed-dur">${DURATIONS.map((x) => `<button type="button" data-d="${x.d}">${x.name}</button>`).join('')}</div>
           <button class="tool" id="ed-dot" type="button" title="Punktiert: Note wird um die Hälfte länger">Punkt</button>
@@ -109,7 +113,7 @@ export function viewEditor(root, id) {
           <button class="tool" id="ed-del" type="button">⌫ Löschen</button>
           <button class="tool" id="ed-undo" type="button">↶ Zurück</button>
         </div>
-        <div class="keys" id="ed-keys">${keyboardHtml()}</div>
+        <div class="keys" id="ed-keys">${keyboardHtml(keyRange(piece))}</div>
       </div>
       <div class="ed-foot">
         <a class="play" id="ed-play" href="#/lied/st-${esc(id)}">▶ Üben</a>
@@ -145,7 +149,8 @@ export function viewEditor(root, id) {
   function save() {
     dirty = false;
     clearTimeout(saveTimer); saveTimer = null;
-    const data = { title: piece.title, meter: piece.meter, key: piece.key, qpm: piece.qpm, pickup: piece.pickup, notes: piece.notes };
+    const data = { title: piece.title, meter: piece.meter, key: piece.key, qpm: piece.qpm, pickup: piece.pickup, notes: piece.notes,
+      ...(piece.clef === 'bass' ? { clef: 'bass', pizz: !!piece.pizz } : {}) };
     return mutate((d) => { updatePiece(d, id, JSON.parse(JSON.stringify(data))); }).catch(() => {
       status.innerHTML = '<b>Speichern hat nicht geklappt.</b> Bitte die App schließen und neu öffnen.';
     });
@@ -458,6 +463,13 @@ export function viewEditor(root, id) {
   $('#ed-title').addEventListener('input', (e) => { piece.title = e.target.value.slice(0, 60); dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(save, 800); });
   $('#ed-meter').addEventListener('change', (e) => { piece.meter = e.target.value; if (!pickupChoices(piece.meter).some((c) => c.d === piece.pickup)) piece.pickup = 0; fillPickup(); changed(); });
   $('#ed-key').addEventListener('change', (e) => { piece.key = e.target.value; changed(); });
+  // Cello: gezupft an/aus (seit 0.67.0)
+  if ($('#ed-pizz')) $('#ed-pizz').addEventListener('click', (e) => {
+    piece.pizz = !piece.pizz;
+    e.currentTarget.classList.toggle('on', piece.pizz);
+    e.currentTarget.setAttribute('aria-pressed', String(piece.pizz));
+    changed();
+  });
   $('#ed-pickup').addEventListener('change', (e) => { piece.pickup = Number(e.target.value); changed(); });
   $('#ed-qpm').addEventListener('change', (e) => {
     const v = Math.round(Number(e.target.value));

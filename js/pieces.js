@@ -21,9 +21,13 @@
 //            jump  = 'D.C.alfine' | 'D.S.alfine' | 'D.C.alcoda' | 'D.S.alcoda' (js/jumps.js), withRep = nach dem
 //                    Sprung mit Wiederholungen (sonst ohne, gleich die letzte Klammer)
 //          Ein Strich ganz am Anfang (vor der ersten Note) ist erlaubt, z. B. für |:.
+//   clef   'bass' = Bassschlüssel (seit 0.67.0, docs/plan-bassschluessel-editor.md): Töne in m stehen dann KLINGEND
+//          (Cello, Euphonium, Posaune im Bassschlüssel lesen klingend). Fehlt = Violinschlüssel (notiert wie im Heft,
+//          bei der Trompete in B). Wird beim Anlegen nach dem Instrument festgelegt und danach nicht mehr geändert.
+//   pizz   true = gezupft (seit 0.67.0, nur fürs Cello: „pizz.“ über den Noten, Bewertung nur Einsatz und Tonhöhe)
 // Alle Felder werden robust gelesen: Fehlendes bekommt einen Standardwert (Regel 4).
 
-import { noteName } from './pitch.js';
+import { rawNoteName } from './pitch.js';
 import { JUMPS, WITH_REPEAT } from './jumps.js';
 
 const LETTERS = 'CDEFGAB';
@@ -37,9 +41,14 @@ export const PIECE_KEYS = [
   { id: 'G', name: 'G-Dur', abc: 'G', sig: { 3: 1 }, signs: '1 ♯ (fis)', flats: false },
   { id: 'D', name: 'D-Dur', abc: 'D', sig: { 3: 1, 0: 1 }, signs: '2 ♯ (fis, cis)', flats: false },
   { id: 'A', name: 'A-Dur', abc: 'A', sig: { 3: 1, 0: 1, 4: 1 }, signs: '3 ♯ (fis, cis, gis)', flats: false },
+  // seit 0.67.0 (Bassschlüssel: Euphonium und Posaune klingen dort, wo die Trompete B- und Es-Dur liest)
+  { id: 'Ab', name: 'As-Dur', abc: 'Ab', sig: { 6: -1, 2: -1, 5: -1, 1: -1 }, signs: '4 ♭ (b, es, as, des)', flats: true },
+  { id: 'Db', name: 'Des-Dur', abc: 'Db', sig: { 6: -1, 2: -1, 5: -1, 1: -1, 4: -1 }, signs: '5 ♭ (b, es, as, des, ges)', flats: true },
   { id: 'Am', name: 'a-Moll', abc: 'Am', sig: {}, signs: 'keine', flats: false },
   { id: 'Dm', name: 'd-Moll', abc: 'Dm', sig: { 6: -1 }, signs: '1 ♭ (b)', flats: true },
   { id: 'Em', name: 'e-Moll', abc: 'Em', sig: { 3: 1 }, signs: '1 ♯ (fis)', flats: false },
+  { id: 'Gm', name: 'g-Moll', abc: 'Gm', sig: { 6: -1, 2: -1 }, signs: '2 ♭ (b, es)', flats: true },
+  { id: 'Cm', name: 'c-Moll', abc: 'Cm', sig: { 6: -1, 2: -1, 5: -1 }, signs: '3 ♭ (b, es, as)', flats: true },
 ];
 export const METERS = ['4/4', '3/4', '2/4', '6/8', '2/2'];
 export const DURATIONS = [
@@ -48,6 +57,8 @@ export const DURATIONS = [
 const DUR_NAME = { 16: 'Ganze', 12: 'punktierte Halbe', 8: 'Halbe', 6: 'punktierte Viertel', 4: 'Viertel', 3: 'punktierte Achtel', 2: 'Achtel', 1: 'Sechzehntel' };
 export const durName = (d, tri) => (tri ? `${{ 1: 'Sechzehntel', 2: 'Achtel', 4: 'Viertel', 8: 'Halbe' }[d] || `${d}/16`}-Triole` : DUR_NAME[d] || `${d}/16`);
 export const KEY_RANGE = [53, 84];   // Klaviatur: notiert f bis c'''
+export const BASS_RANGE = [36, 67];  // Klaviatur im Bassschlüssel (seit 0.67.0): klingend C bis g'
+export const keyRange = (piece) => (piece && piece.clef === 'bass' ? BASS_RANGE : KEY_RANGE);
 
 export const keyById = (id) => PIECE_KEYS.find((k) => k.id === id) || PIECE_KEYS[0];
 export const barLength = (meter) => { const [n, d] = String(meter).split('/').map(Number); return n && d ? (n * 16) / d : 16; };
@@ -72,6 +83,9 @@ export function normalizePiece(p) {
   if (!PIECE_KEYS.some((k) => k.id === out.key)) out.key = n.key;
   out.qpm = Number.isFinite(out.qpm) ? Math.min(200, Math.max(30, Math.round(out.qpm))) : n.qpm;
   out.pickup = pickupChoices(out.meter).some((c) => c.d === out.pickup) ? out.pickup : 0;
+  if (out.clef !== 'bass') delete out.clef;
+  out.pizz = out.clef === 'bass' && out.pizz === true;
+  if (!out.pizz) delete out.pizz;
   out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => isBar(x) || (x && Number.isFinite(x.d) && x.d > 0))
     .map((x) => (isBar(x) ? normBar(x)
       : { ...x, m: Number.isFinite(x.m) ? x.m : null, tri: x.tri === true && [1, 2, 4, 8].includes(x.d) })) : [];
@@ -204,7 +218,7 @@ export function pieceAbc(piece) {
   const key = keyById(p.key);
   const bar = barLength(p.meter);
   const beam = (p.meter === '6/8' ? 6 : 4) * 3;
-  const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}\n`;
+  const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}${p.clef === 'bass' ? ' clef=bass' : ''}\n`;
   const groups = tripletGroups(p.notes);
   const manual = p.notes.some(isBar);
   const segs = manual ? barSegments(p, bar * 3) : [];
@@ -348,16 +362,20 @@ export function pieceAbc(piece) {
   return { abc, map, bars, open, long, loose, manual, bad };
 }
 
-// Stück → „Lied“ für die Üben-Ansicht
-export function pieceSong(piece) {
+// Stück → „Lied“ für die Üben-Ansicht. opts.cello: gezupfte Stücke mit „pizz.“ und pizz-Bewertung (nur beim Cello)
+export function pieceSong(piece, opts = {}) {
   const p = normalizePiece(piece);
   const key = keyById(p.key);
   const midis = p.notes.filter((n) => !isBar(n) && n.m !== null).map((n) => n.m);
+  const abc = pieceAbc(p).abc;
+  const pizz = !!p.pizz && !!opts.cello && midis.length > 0;
   return {
     id: `st-${p.id}`, title: p.title.trim() || 'Ohne Titel', group: 'eigene', qpm: p.qpm,
     key: key.name, signs: key.signs,
-    range: midis.length ? `${noteName(Math.min(...midis))} – ${noteName(Math.max(...midis))}` : '–',
+    // Namen wie geschrieben (rawNoteName): beim Euphonium verschiebt shownInfo() Violinschlüssel-Stücke selbst
+    range: midis.length ? `${rawNoteName(Math.min(...midis))} – ${rawNoteName(Math.max(...midis))}` : '–',
     source: 'Eigenes Stück – nur auf diesem Gerät gespeichert',
-    check: false, abc: pieceAbc(p).abc, own: p.id, empty: !midis.length,
+    check: false, abc: pizz ? abc.replace(/^(K:[^\n]*\n[\s|:]*)/m, '$1"^pizz."') : abc, own: p.id, empty: !midis.length,
+    ...(pizz ? { pizz: true } : {}), ...(p.clef === 'bass' ? { clef: 'bass' } : {}),
   };
 }
