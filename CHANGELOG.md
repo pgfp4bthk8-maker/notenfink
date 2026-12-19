@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.61.0 – 19.12.2026
+- **Aufnahme mit Begleitung anhören.** Bei zweistimmigen Stücken spielt beim Anhören der eigenen Aufnahme die andere Stimme mit – auf Wunsch auch der Cello-Bass. Bei Liedern mit Akkorden kommt das Klavier dazu.
+  - Mit dem Regler „Ich ↔ Begleitung“ stellst du ein, was lauter klingt. Leise Aufnahmen werden automatisch lauter gemacht.
+  - Die Begleitung läuft genau im Takt – wer hinter dem Ball war, hört das auch.
+  - **„💾 Gemischt speichern“** macht daraus eine kleine Datei (etwa 1 MB pro Minute), die du über „📤 Teilen“ verschicken kannst, zum Beispiel an Oma und Opa. Das Mischen dauert so lange wie das Stück.
+  - Gilt für neue Aufnahmen ab dieser Version. Ältere Aufnahmen spielen wie bisher ohne Begleitung.
+
 ## 0.60.1 – 19.12.2026
 - **Lautstärke im Kopfhörer leichter einstellen.** Der Regler ist jetzt so groß wie der Tempo-Regler, mit Knöpfen „−“ und „+“ (je 10 %) und der Zahl daneben.
 

@@ -54,7 +54,7 @@ function pickupQuarters(visual) {
 // onResult({ total, ok, reasons }) nach dem Ende, wenn zugehört wurde.
 // Vorspielen: Klang lokal aus sounds/ (Fluid R3, wie der Standardklang von abcjs, siehe sounds/LIZENZ.txt).
 // abcjs spielt Fluid R3 mit dreifacher Lautstärke ab – hier genauso. program 56 = Trompete (General MIDI).
-const SYNTH_OPTIONS = { soundFontUrl: './sounds/', soundFontVolumeMultiplier: 3, program: 56, chordsOff: true };
+export const SYNTH_OPTIONS = { soundFontUrl: './sounds/', soundFontVolumeMultiplier: 3, program: 56, chordsOff: true };
 
 // opts.transpose: Instrument (Trompete in B: -2) – beim Vorspielen klingt jede Note so, wie die echte Trompete sie spielt.
 // opts.beatMarks: Zählzeiten unter jedem Takt, die im Takt aufleuchten (js/beatmarks.js, seit 0.17.0).

@@ -480,6 +480,17 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .rec-item { margin: 6px 0 10px; }
 .rec-label { margin-bottom: 4px; }
 .rec-item audio { width: 100%; }
+/* Aufnahme mit Begleitung (seit 0.61.0, js/mixdown.js) */
+.mix { background: var(--well); border-radius: 14px; padding: 10px 12px; }
+.mix-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0; }
+.mix-row[hidden] { display: none; }
+.mix-play { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--blue); color: #fff; font-size: 1.3rem; cursor: pointer; flex: none; }
+.mix-seek { flex: 1; min-width: 120px; height: 36px; }
+.mix-time { font-variant-numeric: tabular-nums; min-width: 6.5em; text-align: right; }
+.mix-bal { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.mix-bal input { flex: 1; height: 36px; }
+.mix-out a.chip { text-decoration: none; }
+
 .rec-done { text-align: left; margin: 4px 0 14px; max-width: 420px; }
 
 /* Aufwärmen (seit 0.26.0) */
