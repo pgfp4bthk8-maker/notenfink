@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.66.0 – 19.12.2026
+- **Die dritte Stimme heißt jetzt „Bass“.** Bisher hieß sie „Stimme C (Cello)“. In Klammern steht, wer den Bass spielt – zum Beispiel „Bass (Cello)“ oder „Bass (Euphonium)“.
+- **Alle können den Bass ansehen und anhören.** Bei jedem Lied gibt es neben A und B den Knopf **„Bass“**. Mit Trompete, Klarinette oder Posaune im Violinschlüssel kannst du ihn dir anschauen und vorspielen lassen.
+- **Euphonium und Posaune im Bassschlüssel spielen den Bass mit.** Er liegt für sie bequem zwischen dem tiefen F und dem g. Allein mit Sternen und Aufnahme, oder „Mit der App“ – dann spielt die App Stimme A und B dazu.
+- Auf der Startseite zeigen die Lied-Karten beim Euphonium und bei der Posaune im Bassschlüssel die Sterne für A, B und Bass.
+- Bei „Mit der App“ und „Zu zweit“ heißt der Knopf für die dritte Stimme jetzt **„🎻 + Bass“**.
+
 ## 0.65.1 – 19.12.2026
 - **Taktstriche im Editor leichter antippen.** Am iPad traf der Finger oft die Note neben dem Taktstrich – dann kam die Leiste für Wiederholungen, Klammern und Sprünge nicht.
   - Ein Tipp nahe an einem Taktstrich wählt jetzt den Taktstrich.
