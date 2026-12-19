@@ -57,7 +57,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.52.0';
+export const APP_VERSION = '0.52.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -832,7 +832,7 @@ function viewSong(id) {
   const pairInst = !mixed ? null : celloVoice ? { A: choiceInst('trompete'), B: choiceInst('klarinette') }
     : { [duet.voice]: instrument, [other]: partnerInst || instrument };
   const pairPrograms = mixed && !partnerInst ? duet.programs : null;
-  const others = celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
+  const others = !duet ? '' : celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
     : `Stimme ${other} (klingt wie ${partnerInst ? esc(partnerInst.short) : esc(duet.sounds[other])})${trio ? ' und den Cello-Bass (Stimme C)' : ''}`;
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');

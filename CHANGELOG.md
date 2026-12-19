@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.52.1 – 19.12.2026
+- **Fehler behoben:** Seit Version 0.49.0 blieb die Seite leer, wenn man ein Lied oder eine Übung öffnen wollte – nur die zweistimmigen Stücke gingen. Jetzt lassen sich wieder alle Lieder und Übungen üben. Entschuldigung! 🐦
+
 ## 0.52.0 – 18.12.2026
 - **Bilder für die Instrumente** 🎺: Jedes Instrument hat jetzt ein eigenes buntes Bild im Stil des Finks – Trompete, Posaune, Posaune im Bassschlüssel (mit 𝄢), Klarinette, Jagdhorn, Cello und Euphonium.
 - **Instrument wählen** geht jetzt mit großen Kacheln statt einer Liste – beim ersten Start, bei „Neues Profil“ und bei „Profil ändern“.
