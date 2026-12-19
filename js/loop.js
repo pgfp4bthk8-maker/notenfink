@@ -16,14 +16,15 @@ export function measureMap(abc) {
   let hdr = 0, pos = 0;
   for (const l of lines) { pos += l.length + 1; if (/^K:/.test(l)) { hdr = pos; break; } }
   const measures = [];
-  let cur = null, k = 0;
+  let cur = null, k = 0, open = null;
   const close = (to) => { if (cur && cur.first != null) { cur.to = to; measures.push(cur); } cur = null; };
   tune.lines.forEach((line) => {
     if (!line.staff || !line.staff[0]) return;
     line.staff[0].voices[0].forEach((e) => {
-      if (e.el_type === 'bar') { close(e.endChar); return; }
+      if (e.el_type === 'bar') { close(e.endChar); open = abc.slice(e.startChar, e.endChar); return; }
       if (e.el_type !== 'note') return;
-      if (!cur) cur = { from: e.startChar, first: null, last: null, len: 0 };
+      // open: Taktstrich davor (seit 0.64.0 für Stelle üben: |: am Anfang der Stelle behalten)
+      if (!cur) { cur = { from: e.startChar, first: null, last: null, len: 0, open }; open = null; }
       cur.len += e.duration || 0;
       if (cur.first == null) cur.first = k;
       cur.last = k;
@@ -45,15 +46,23 @@ export function barLabel(map, i) {
 
 export const measureOfNote = (map, idx) => map.measures.findIndex((m) => idx >= m.first && idx <= m.last);
 
-/** Ausschnitt Takt a … b (Index ab 0) als eigenes ABC. Wiederholungen und Klammern fallen weg. */
+/** Ausschnitt Takt a … b (Index ab 0) als eigenes ABC.
+ *  Seit 0.64.0 (Nutzer-Entscheidung 19.12.2026) bleiben Wiederholungen, Klammern und Sprünge in der Stelle erhalten.
+ *  Ein Sprung, dessen Ziel außerhalb liegt (D.C. in einer Stelle, die nicht am Anfang beginnt; D.S. ohne 𝄋 in der
+ *  Stelle), fällt weg – die Stelle endet dann dort. */
 export function excerptAbc(abc, a, b) {
   const map = measureMap(abc);
   const A = map.measures[a], B = map.measures[b];
   if (!A || !B || b < a) return null;
-  let body = abc.slice(A.from, B.to)
-    .replace(/:\|/g, '|').replace(/\|:/g, '|').replace(/::/g, '|')
-    .replace(/\[[12](?=[^\]])/g, '').replace(/\|[12]/g, '|')
-    .replace(/^\s+/, '');
-  body = body.replace(/\|*\s*$/, '');
-  return `${map.header}${body}|]\n`;
+  let body = abc.slice(A.from, B.to).replace(/^\s+/, '');
+  // Anfang: nur ein |: behalten (Ende einer Wiederholung davor, Klammern und Zeichen gehören nicht zur Stelle)
+  const open = (A.open || '').replace(/![^!]*!/g, '').replace(/\[\d.,-]*$/, '').replace(/^:+/, '').trim();
+  if (/^\|:/.test(open)) body = `|: ${body}`;
+  if (a > 0) body = body.replace(/!D\.C\.al(fine|coda)!/g, '');
+  if (!/!segno!/.test(body)) body = body.replace(/!D\.S\.al(fine|coda)!/g, '');
+  // Ende: Wiederholungs-Ende behalten, sonst Schlussstrich; eine Klammer dahinter gehört zum nächsten Takt
+  body = body.replace(/\[[\d.,-]*\s*$/, '').replace(/\s+$/, '');
+  if (/(:\|:?|::)$/.test(body)) body = body.replace(/(:\|:?|::)$/, ':|');
+  else body = `${body.replace(/[|\]\s]+$/, '')} |]`;
+  return `${map.header}${body}\n`;
 }

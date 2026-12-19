@@ -13,9 +13,18 @@
 //          tie = Haltebogen zur nächsten Note, sp = 'sharp' | 'flat' (Schreibweise schwarzer Tasten),
 //          ch = Akkordsymbol (notiert, z. B. 'G7'), tri = Triolen-Note (seit 0.11.0, siehe tripletGroups)
 //          { bar: true } = Taktstrich, vom Nutzer gesetzt (seit 0.12.0, freiwillig; siehe pieceAbc)
+//          Seit 0.64.0 (Wiederholungen und Sprünge, docs/plan-wiederholungen.md) darf er mehr tragen, alles optional:
+//            kind  = Art des Strichs: '|:' ':|' ':|:' '||' '|]' (fehlt = einfacher Strich)
+//            volta = 1 | 2: Klammer 1. bzw. 2. beginnt hinter diesem Strich
+//            segno / coda = true: 𝄋 bzw. Coda 𝄌 am Anfang des nächsten Takts (Ziel von D.S. bzw. „zur Coda“)
+//            toCoda / fine = true: „zur Coda“ bzw. Fine an diesem Strich
+//            jump  = 'D.C.alfine' | 'D.S.alfine' | 'D.C.alcoda' | 'D.S.alcoda' (js/jumps.js), withRep = nach dem
+//                    Sprung mit Wiederholungen (sonst ohne, gleich die letzte Klammer)
+//          Ein Strich ganz am Anfang (vor der ersten Note) ist erlaubt, z. B. für |:.
 // Alle Felder werden robust gelesen: Fehlendes bekommt einen Standardwert (Regel 4).
 
 import { noteName } from './pitch.js';
+import { JUMPS, WITH_REPEAT } from './jumps.js';
 
 const LETTERS = 'CDEFGAB';
 const STEP = [0, 2, 4, 5, 7, 9, 11];
@@ -64,13 +73,48 @@ export function normalizePiece(p) {
   out.qpm = Number.isFinite(out.qpm) ? Math.min(200, Math.max(30, Math.round(out.qpm))) : n.qpm;
   out.pickup = pickupChoices(out.meter).some((c) => c.d === out.pickup) ? out.pickup : 0;
   out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => isBar(x) || (x && Number.isFinite(x.d) && x.d > 0))
-    .map((x) => (isBar(x) ? { bar: true }
+    .map((x) => (isBar(x) ? normBar(x)
       : { ...x, m: Number.isFinite(x.m) ? x.m : null, tri: x.tri === true && [1, 2, 4, 8].includes(x.d) })) : [];
   return out;
 }
 
 // Taktstrich-Eintrag (seit 0.12.0). Ältere Versionen lassen ihn beim Lesen einfach weg (er hat keine Länge).
 export const isBar = (x) => !!x && x.bar === true;
+
+// Arten von Taktstrichen (seit 0.64.0): ABC-Zeichen und Name
+export const BAR_KINDS = [
+  { kind: '|', name: 'Taktstrich' }, { kind: '|:', name: 'Wiederholung Anfang' }, { kind: ':|', name: 'Wiederholung Ende' },
+  { kind: ':|:', name: 'Wiederholung Ende und Anfang' }, { kind: '||', name: 'Doppelstrich' }, { kind: '|]', name: 'Schlussstrich' },
+];
+const BAR_FLAGS = ['segno', 'coda', 'toCoda', 'fine'];
+// Taktstrich robust lesen: nur bekannte Angaben behalten
+function normBar(x) {
+  const b = { bar: true };
+  if (BAR_KINDS.some((k) => k.kind === x.kind) && x.kind !== '|') b.kind = x.kind;
+  if (x.volta === 1 || x.volta === 2) b.volta = x.volta;
+  BAR_FLAGS.forEach((k) => { if (x[k] === true) b[k] = true; });
+  if (JUMPS[x.jump]) { b.jump = x.jump; if (x.withRep === true) b.withRep = true; }
+  return b;
+}
+
+/** Was mit Wiederholungen und Sprüngen nicht zusammenpasst: Liste kurzer Meldungen (seit 0.64.0) */
+export function jumpProblems(piece) {
+  const bars = (piece.notes || []).filter(isBar);
+  const has = (k) => bars.some((b) => b[k]);
+  const jumps = bars.filter((b) => b.jump);
+  const out = [];
+  if (jumps.length > 1) out.push('Es gibt mehr als einen Sprung (D.C./D.S.) – Notenfink kann nur einen.');
+  jumps.slice(0, 1).forEach((b) => {
+    const j = JUMPS[b.jump];
+    if (j.back === 'segno' && !has('segno')) out.push(`${j.text} braucht ein Segno-Zeichen – an einem Taktstrich davor setzen.`);
+    if (j.end === 'fine' && !has('fine')) out.push(`${j.text} braucht ein Fine – dort endet das Stück nach dem Sprung.`);
+    if (j.end === 'coda' && !has('toCoda')) out.push(`${j.text} braucht „zur Coda“ – dort springt man nach dem Sprung zur Coda.`);
+    if (j.end === 'coda' && !has('coda')) out.push(`${j.text} braucht eine Coda ⊕ – am Taktstrich vor dem Schlussteil setzen.`);
+  });
+  if (!jumps.length && (has('fine') || has('toCoda'))) out.push('Fine und „zur Coda“ wirken nur zusammen mit einem Sprung (D.C./D.S.).');
+  if (bars.some((b) => b.volta === 2) && !bars.some((b) => b.volta === 1)) out.push('Es gibt eine 2. Klammer, aber keine 1.');
+  return out;
+}
 
 // Länge für Meldungen: in Vierteln (6/8: in Achteln), Bruchteile als ½, ⅓ …
 const FRACS = [[1 / 2, '½'], [1 / 4, '¼'], [3 / 4, '¾'], [1 / 3, '⅓'], [2 / 3, '⅔'], [1 / 6, '⅙'], [5 / 6, '⅚']];
@@ -174,10 +218,15 @@ export function pieceAbc(piece) {
   const map = [], long = [];
   let loose = false;
   let barLen = (p.pickup || bar) * 3, pos = 0, bars = 0, acc = new Map(), prev = null, inGroup = 0;
+  let lastBar = -1;                       // Stelle des letzten '|' im Text
+  let pendDeco = '';                      // 𝄋 / Coda für die nächste Note (seit 0.64.0)
+  let lastNote = null;                    // { at (Textstelle), idx } der letzten geschriebenen Note
   const endBar = () => {
     bars++;
     if (pos > barLen) long.push(label(bars));
-    body += bars % 4 === 0 ? ' |\n' : ' | ';
+    body += ' ';
+    lastBar = body.length;
+    body += bars % 4 === 0 ? '|\n' : '| ';
     pos = 0; barLen = bar * 3; acc = new Map(); prev = null;
   };
   // Meldung zu einem falschen Abschnitt
@@ -193,6 +242,7 @@ export function pieceAbc(piece) {
   // Text einer Note (oder eines Teils davon) mit Akkord, Vorzeichen, Länge und Haltebogen
   const noteText = (n, len, first, tieOut) => {
     let txt = '';
+    if (first && pendDeco) { txt += pendDeco; pendDeco = ''; }
     if (first && n.ch) txt += `"${String(n.ch).replace(/"/g, '')}"`;
     if (n.m === null) return txt + 'z' + (len === 1 ? '' : len);
     const s = spell(n.m, p.key, n.sp);
@@ -206,18 +256,40 @@ export function pieceAbc(piece) {
     }
     return txt + abcLetter(n.m, s) + (len === 1 ? '' : len) + (tieOut ? '-' : '');
   };
-  let lastNote = -1;
-  p.notes.forEach((n, i) => { if (!isBar(n)) lastNote = i; });
+  let lastIdx = -1;
+  p.notes.forEach((n, i) => { if (!isBar(n)) lastIdx = i; });
+  const endsWithBar = p.notes.length > 0 && isBar(p.notes[p.notes.length - 1]) && lastIdx >= 0;
   let curSeg = null;
   p.notes.forEach((n, idx) => {
-    const hasNext = idx < lastNote;
+    const hasNext = idx < lastIdx;
     let start = -1;
     if (isBar(n)) {
       // Taktstrich vom Nutzer: Takt schließen (bei einem richtigen Abschnitt hat die App ihn schon geschlossen)
       if (pos > 0) endBar();
-      const at = body.lastIndexOf('|');
-      if (at >= 0) map[idx] = [header.length + at, header.length + at + 1];
       curSeg = null;
+      // Seit 0.64.0: Art des Strichs, Zeichen davor (Fine, zur Coda, Sprung), Klammer dahinter, 𝄋/Coda an der nächsten Note
+      const last = idx === p.notes.length - 1;
+      const sym = n.kind || (last ? '|]' : '|');
+      let pre = (n.fine ? '!fine!' : '') + (n.toCoda ? '!coda!' : '') + (n.jump ? `!${n.jump}!` : '');
+      const post = n.volta && !last ? `[${n.volta}` : '';
+      pendDeco = (n.segno ? '!segno!' : '') + (n.coda ? '!coda!' : '');
+      if (lastIdx < 0 || idx < p.notes.findIndex((x) => !isBar(x))) {
+        // ganz am Anfang (vor der ersten Note)
+        if (!body) { body = `${sym} `; map[idx] = [header.length, header.length + sym.length]; }
+        return;
+      }
+      // „mit Wiederholung“ als Anmerkung unter die letzte Note vor dem Sprung
+      if (n.jump && n.withRep && lastNote) {
+        const ann = `"_${WITH_REPEAT}"`;
+        body = body.slice(0, lastNote.at) + ann + body.slice(lastNote.at);
+        if (map[lastNote.idx]) map[lastNote.idx][1] += ann.length;
+        if (lastBar > lastNote.at) lastBar += ann.length;
+      }
+      if (lastBar < 0) return;
+      body = body.slice(0, lastBar) + pre + sym + post + body.slice(lastBar + 1);
+      map[idx] = [header.length + lastBar, header.length + lastBar + pre.length + sym.length + post.length];
+      lastBar += pre.length + sym.length + post.length - 1;
+      pre = '';
       return;
     }
     if (segAt.has(idx)) {
@@ -233,6 +305,7 @@ export function pieceAbc(piece) {
       const sameBeam = inGroup > 0 && prev && prev.short && short && prev.tri;
       if (body && !/\s$/.test(body) && !sameBeam) body += ' ';
       start = header.length + body.length;
+      lastNote = { at: body.length, idx };
       if (g) {
         body += `(3:2:${g.count}`;
         inGroup = g.count;
@@ -254,7 +327,7 @@ export function pieceAbc(piece) {
         const short = n.m !== null && len < 4;
         const sameBeam = prev && prev.short && short && !prev.tri && Math.floor(prev.pos / beam) === Math.floor(pos / beam);
         if (body && !/\s$/.test(body) && !sameBeam) body += ' ';
-        if (start < 0) start = header.length + body.length;
+        if (start < 0) { start = header.length + body.length; lastNote = { at: body.length, idx }; }
         body += noteText(n, len, first, more || (!!n.tie && hasNext));
         prev = { short, pos, tri: false };
         left -= len; pos += len * 3; first = false;
@@ -265,9 +338,14 @@ export function pieceAbc(piece) {
   });
   const open = pos > 0 ? (barLen - pos) / 3 : 0;
   if (pos > 0) bars++;
-  body = body.replace(/[\s|]+$/, '');
-  if (!p.notes.length) body = `x${p.pickup || bar}`;   // leeres Notensystem
-  return { abc: `${header}${body} |]`, map, bars, open, long, loose, manual, bad };
+  let abc;
+  if (endsWithBar && pos === 0) abc = `${header}${body.replace(/\s+$/, '')}`;   // Schlussstrich vom Nutzer (seit 0.64.0)
+  else {
+    body = body.replace(/[\s|]+$/, '');
+    if (lastIdx < 0) body = `${body.replace(/[|:\s]+$/, '')} x${p.pickup || bar}`.trim();   // leeres Notensystem
+    abc = `${header}${body} |]`;
+  }
+  return { abc, map, bars, open, long, loose, manual, bad };
 }
 
 // Stück → „Lied“ für die Üben-Ansicht

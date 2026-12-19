@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.64.0 – 19.12.2026
+- **Wiederholungen, Klammern und Sprünge in eigenen Stücken.** Beim Abtippen kannst du jetzt Noten so schreiben, wie sie im Heft stehen:
+  - Wiederholungszeichen (‖: und :‖), Doppelstrich und Schlussstrich,
+  - 1. und 2. Klammer (Volta),
+  - Segno, Coda, „zur Coda“ und Fine,
+  - D.C. al Fine, D.S. al Fine, D.C. al Coda und D.S. al Coda.
+- **So geht's:** Taktstrich setzen und antippen – dann erscheint darunter eine Leiste mit allen Zeichen. Fehlt etwas (z. B. D.S. ohne Segno), sagt der Editor Bescheid.
+- **Beim Üben springt der Cursor** wie beim Lesen im Orchester: zurück zur Wiederholung, an den Anfang oder zum Segno, zur Coda. Bewertung, Zählzeiten und Vorspielen springen mit.
+- Nach D.C. oder D.S. werden Wiederholungen wie üblich nicht nochmal gespielt (gleich die letzte Klammer). Steht im Heft „mit Wiederholung“, gibt es dafür einen Schalter am Sprung.
+- **Stelle üben** nimmt Wiederholungen und Sprünge innerhalb der gewählten Takte mit.
+
 ## 0.63.0 – 19.12.2026
 - **Klarere Knöpfe bei zweistimmigen Stücken.** Unter jedem Knopf steht jetzt, wer spielt:
   - **🎯 Allein** – nur deine Stimme, mit Farben und Sternen.
