@@ -31,8 +31,12 @@ Entstanden am 19.12.2026 aus einem Interview mit dem Nutzer. Gebaut in Version 0
 - Automatisches Erkennen, ob Kopfhörer eingesteckt sind (der Browser kann das nicht).
 - Kopfhörer-Modus im Gehör-Training, beim Noten-Blitz und im Aufwärmen.
 
+## Am iPad geprüft
+
+- **19.12.2026, erster Test** (Trompete, Duett O Tannenbaum Stimme A, „Mitspielen“ + 🎧, Kabel-Kopfhörer ohne Mikrofon, Stufe locker, 85 %, Stand 0.56.0): Das Mikrofon hat die Begleitung **nicht** mitgehört – beim Einzählen und in den Pausen praktisch Stille (Lautstärke ≤ 0,0006, kein Ton erkannt). 38 von 49 richtig, alle roten Noten waren echte Spielfehler. Im Schnitt 0,14 s hinter dem Ball (mitlaufende Bewertung). Auffällig: Das Trompetensignal war nur halb so laut wie bei den Messungen vom 03.12.2026 (Median 0,009 statt 0,013–0,016), die leisesten Töne lagen genau an der Schwelle 0,006 – Ursache unklar (Abstand/Richtung zum iPad?). Die Lautstärke der Begleitung ist in dieser Messung nicht bekannt; seit 0.57.2 speichern die Messdaten `mode`, `phones` (`click`, `own`, `vol`, `plays`) und `help` mit.
+
 ## Offen – am iPad mit echten Kopfhörern prüfen
 
-- Hört das Mikrofon die Begleitung bei hoher Lautstärke trotz Kopfhörer?
+- Hört das Mikrofon die Begleitung auch bei **hoher** Lautstärke nicht? (Erster Test unauffällig, Lautstärke unbekannt.)
 - Passt die Begleitung zeitlich zum Ball (Ausgabe-Verzögerung wird ausgeglichen)?
 - Ist die Lautstärke der eigenen Stimme (45 % der Begleitung) passend?
