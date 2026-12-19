@@ -55,11 +55,14 @@ import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { viewTuner, tuneOffset, tuneTip } from './tuner.js';
 import { viewChordTest } from './chord-view.js';
+import { viewAccompany, viewAccStages, accSongs, accTitle, ACC_SONG_PREFIX } from './acc-view.js';
+import { ACC_STAGES, accState, accExerciseId, accProgress, ACC_UNLOCK_RUNS } from './accompany.js';
+import { chordSvg, shapeById } from './guitar-chords.js';
 import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.54.0';
+export const APP_VERSION = '0.55.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -129,7 +132,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
+const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
@@ -197,7 +200,7 @@ async function keepAwake(on) {
   } catch (e) { /* nicht unterstützt → iPad: Automatische Sperre auf „Nie“ */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen') || location.hash.startsWith('#/stimmen') || location.hash.startsWith('#/akkord-test'))) keepAwake(true);
+  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen') || location.hash.startsWith('#/stimmen') || location.hash.startsWith('#/akkord-test') || location.hash.startsWith('#/begleiten/'))) keepAwake(true);
   if (document.visibilityState === 'hidden') {
     if (player) player.stop();   // App verlassen → anhalten
     closeListener();             // und Mikrofon aus
@@ -331,6 +334,37 @@ function celloSongsHome(p, d) {
       <div class="cards">${later.map(card).join('')}</div></section>` : '');
 }
 
+// Gitarre begleiten (seit 0.55.0): zweiter Lernpfad mit eigener Stufe (profile.acc), Akkordwechsel und Lieder begleiten
+function accHome(p, d) {
+  if (!p) return '';
+  const st = accState(p), n = st.stage, stage = ACC_STAGES[n - 1];
+  const id = accExerciseId(n);
+  const songs = accSongs();
+  const fits = (x) => x.st && x.st <= st.unlocked;
+  const card = (x) => `<a class="card" href="#/begleiten/${esc(x.s.id)}">
+        <span class="card-title">${esc(x.s.title)}</span>
+        <span class="card-meta">${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        ${starsHtml(songResult(d, p.id, ACC_SONG_PREFIX + x.s.id).stars || 0)}
+      </a>`;
+  const now = songs.filter(fits), later = songs.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
+  const shapes = (stage.chords || []).map(shapeById).filter(Boolean);
+  return `<section>
+      <h2>🎸 Begleiten · Stufe ${n}: ${esc(stage.title)}</h2>
+      <p class="stage-link"><a href="#/begleiten">📖 Griffe, Erklärung und alle Stufen ›</a></p>
+      <div class="cards">
+        ${st.unlocked > n ? `<a class="card new-stage" href="#/begleiten"><span class="card-title">✨ Freigeschaltet: Stufe ${st.unlocked}</span><span class="card-meta">${esc(ACC_STAGES[st.unlocked - 1].title)} – tippen zum Ausprobieren</span></a>` : ''}
+        <a class="card ex" href="#/begleiten/${id}">
+          <span class="card-title">🔁 Akkordwechsel</span>
+          <span class="card-meta">Auf jeden Schlag anschlagen und rechtzeitig umgreifen.${st.unlocked < ACC_STAGES.length && n === st.unlocked ? ` Noch ${Math.max(0, ACC_UNLOCK_RUNS - accProgress(d, p.id, n))}× mit 2 Sternen bis Stufe ${n + 1}.` : ''}</span>
+          ${starsHtml(songResult(d, p.id, id).stars || 0)}
+        </a>
+        ${shapes.length ? `<a class="card ex acc-new" href="#/begleiten"><span class="card-title">✋ Neu: ${shapes.map((x) => esc(x.label)).join(', ')}</span><span class="acc-grips">${shapes.map((x) => chordSvg(x, 64)).join('')}</span></a>` : ''}
+      </div>
+    </section>
+    ${now.length ? `<section><h2>🎸 Lieder begleiten</h2><p class="muted">Diese Lieder gehen mit den Akkorden, die du schon kennst. Allein (die App hört zu), zur Melodie aus der App – oder mit Geschwistern.</p><div class="cards">${now.map(card).join('')}</div></section>` : ''}
+    ${later.length ? `<section><h2>Begleiten für später</h2><p class="muted">Hier fehlen dir noch Akkorde – probieren darfst du trotzdem.</p><div class="cards">${later.map(card).join('')}</div></section>` : ''}`;
+}
+
 // Lieder für die Gitarre (seit 0.53.0, wie beim Cello): passende oben, die anderen mit „ab Stufe …“
 function guitarSongsHome(p, d) {
   const u = p ? unlockedStage(p) : 1;
@@ -392,7 +426,7 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${exercisesHome(p, d)}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
+    <main class="home">${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
   if (p && earn && !storageProblem()) earnOnHome(p);
@@ -436,7 +470,7 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(STAGES[u - 1].title)} – tippen zum Ausprobieren</span>
       </a>` : '';
   return `<section>
-      <h2>Übungen · Stufe ${n}: ${esc(STAGES[n - 1].title)}</h2>
+      <h2>${isGuitar() ? '🎵 Melodie' : 'Übungen'} · Stufe ${n}: ${esc(STAGES[n - 1].title)}</h2>
       <p class="stage-link"><a href="#/stufe/${n}">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
       <div class="cards">${next}${cards}${probCard}</div>
     </section>`;
@@ -1771,6 +1805,15 @@ async function route() {
   else if (parts[0] === 'stimmen') {
     keepAwake(true);
     cleanup.push(viewTuner(app, { getListener, a4: prefs().a4, transpose: instrument.transpose, sim: simMode(), micError }));
+  }
+  else if (parts[0] === 'begleiten') {   // Gitarre begleiten (seit 0.55.0)
+    const p = currentProfile();
+    if (!isGuitar()) { location.replace('#/'); return; }
+    if (parts[1]) {
+      keepAwake(true);
+      cleanup.push(viewAccompany(app, { id: decodeURIComponent(parts[1]), profile: p, prefs: prefs(), settings: loadSettings(), getListener, sim: simMode(), micError,
+        mutate, recordPlay, earnItems, starsHtml, reroute: route }));
+    } else { keepAwake(false); cleanup.push(viewAccStages(app, { profile: p, mutate, getState })); }
   }
   else if (parts[0] === 'akkord-test') {   // Gitarre (seit 0.54.0): welchen Akkord hört die App?
     keepAwake(true);

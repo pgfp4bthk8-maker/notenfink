@@ -82,6 +82,24 @@ export function meanChroma(list) {
 }
 
 /**
+ * Chroma eines Anschlags ohne den Nachklang davor (seit 0.55.0): Beim Akkordwechsel klingt der alte Akkord noch,
+ * besonders leere Saiten. post/pre = Listen [chroma, rms] nach bzw. kurz vor dem Anschlag. Abgezogen wird der
+ * Vorher-Klang mit seiner Energie × 0,6 (er klingt weiter aus); bleibt zu wenig übrig, gilt das Nachher-Mittel.
+ */
+export function strumChroma(post, pre) {
+  const energy = (l) => (l.length ? l.reduce((a, [, r]) => a + r * r, 0) / l.length : 0);
+  const a = meanChroma(post.map(([c]) => c)), ea = energy(post);
+  if (!pre.length || !ea) return a;
+  const b = meanChroma(pre.map(([c]) => c)), eb = energy(pre) * 0.6;
+  const out = new Float32Array(12);
+  let sum = 0;
+  for (let i = 0; i < 12; i++) { out[i] = Math.max(0, a[i] * ea - b[i] * eb); sum += out[i]; }
+  if (sum < ea * 0.25) return a;
+  for (let i = 0; i < 12; i++) out[i] /= sum;
+  return out;
+}
+
+/**
  * Anschläge finden (Abschlag oder Aufschlag). Nach einem Anschlag steigt die Lautstärke bis zu einer Spitze und
  * klingt dann aus. Erst wenn sie unter 75 % der Spitze gefallen ist, ist der Finder wieder bereit; ein neuer Anschlag
  * ist dann ein Sprung auf mindestens das 1,4-Fache des Leisesten seitdem (und über die Schwelle). So zählt das
@@ -154,7 +172,7 @@ export function createStrummer() {
       if (!ctx) ctx = new AC();
       if (ctx.state === 'suspended') ctx.resume();
       stop();
-      const ms = shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 74);
+      const ms = shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 79);
       const bufs = await Promise.all(ms.map(load));
       if (!ctx) return;
       const t = ctx.currentTime + 0.03;

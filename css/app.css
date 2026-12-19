@@ -721,3 +721,11 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 .ct-log li { padding: 2px 0; }
 .ct-log li.ok b { color: var(--green, #2e9e4f); }
 .ct-log li.bad b { color: var(--red, #c0392b); }
+/* Begleiten (Gitarre, seit 0.55.0) */
+.acc-ok path { fill: var(--green); stroke: var(--green); }
+.acc-bad path { fill: var(--red); stroke: var(--red); }
+.acc-grips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.acc-grip { background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font: 700 13px var(--font); }
+.acc-grip .chord-svg { box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.acc-new .acc-grips { margin: 4px 0 0; }
+.acc-stages { list-style: none; padding-left: 0; }
