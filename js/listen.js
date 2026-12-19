@@ -6,6 +6,31 @@ import { yin, rms, midiFromHz } from './pitch.js';
 import { playClick } from './click.js';
 
 const FFT = 2048;   // bei 48 kHz ≈ 43 ms Signal pro Messung
+const CHROMA_FFT = 8192;   // Akkord-Erkennung: ≈ 170 ms Signal, Auflösung ≈ 6 Hz
+
+/**
+ * Chroma (seit 0.54.0): wie stark jeder der 12 Tonnamen (0 = C … 11 = H) im Klang steckt, aus dem Spektrum in dB.
+ * Nur Frequenzen 90–1800 Hz (darunter ist die Auflösung zu grob, darüber kaum Grundtöne); je Bin die Leistung beim
+ * nächsten Halbton, wenn der Bin höchstens 0,35 Halbtöne daneben liegt. → Float32Array(12), Summe 1 (oder alles 0).
+ */
+export function chromaOf(db, sampleRate, fftSize, a4 = 440) {
+  const out = new Float32Array(12);
+  const binHz = sampleRate / fftSize;
+  const lo = Math.ceil(90 / binHz), hi = Math.min(db.length - 1, Math.floor(1800 / binHz));
+  let sum = 0;
+  for (let k = lo; k <= hi; k++) {
+    const v = db[k];
+    if (!(v > -100)) continue;
+    const p = 69 + 12 * Math.log2((k * binHz) / a4);
+    const r = Math.round(p);
+    if (Math.abs(p - r) > 0.35) continue;
+    const e = Math.pow(10, v / 10);   // Leistung
+    out[((r % 12) + 12) % 12] += e;
+    sum += e;
+  }
+  if (sum > 0) for (let i = 0; i < 12; i++) out[i] /= sum;
+  return out;
+}
 
 // opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' | 'klarinette' | 'cello' | 'gitarre' (nur Simulation) }
 // Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
@@ -17,18 +42,31 @@ export async function createListener(opts = {}) {
   const analyser = ctx.createAnalyser();
   analyser.fftSize = FFT;
   analyser.smoothingTimeConstant = 0;
+  // Eingang: Mikrofon bzw. Simulation → input → Analyser (seit 0.54.0 ein eigener Knoten, damit die Akkord-Erkennung
+  // einen zweiten, feineren Analyser anhängen kann)
+  const input = ctx.createGain();
+  input.connect(analyser);
+  // Akkord-Erkennung (seit 0.54.0, opts.chroma): Spektrum mit feiner Auflösung (8192 Punkte ≈ 6 Hz) → Chroma je Messpunkt
+  let spec = null, specBuf = null;
+  if (opts.chroma) {
+    spec = ctx.createAnalyser();
+    spec.fftSize = CHROMA_FFT;
+    spec.smoothingTimeConstant = 0;
+    input.connect(spec);
+    specBuf = new Float32Array(spec.frequencyBinCount);
+  }
 
   let stream = null;
   let sim = null;
   if (opts.sim) {
-    sim = createSim(ctx, analyser, opts);
+    sim = createSim(ctx, input, opts);
   } else {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { ctx.close(); throw new Error('kein-mikrofon'); }
     try {
       // Ohne Echo-Unterdrückung und automatische Lautstärke – die verfälschen Tonhöhe und Einsätze
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch (e) { ctx.close(); throw new Error('mikrofon-verweigert'); }
-    ctx.createMediaStreamSource(stream).connect(analyser);   // nicht an die Lautsprecher!
+    ctx.createMediaStreamSource(stream).connect(input);   // nicht an die Lautsprecher!
   }
 
   const buf = new Float32Array(FFT);
@@ -50,7 +88,9 @@ export async function createListener(opts = {}) {
       // der neue Ton ist dann etwas weniger „klar“, aber noch sicher erkennbar
       if (r && r.clarity > 0.7) { hz = r.hz; midi = midiFromHz(hz, a4) - transpose; }
     }
-    return { t: performance.now(), rms: level, hz, midi };
+    const f = { t: performance.now(), rms: level, hz, midi };
+    if (spec) { spec.getFloatFrequencyData(specBuf); f.chroma = chromaOf(specBuf, ctx.sampleRate, CHROMA_FFT, a4); }
+    return f;
   }
 
   function loop() {
@@ -109,7 +149,7 @@ export async function createListener(opts = {}) {
 
 // ---------- Simulation (nur zum Testen) ----------
 // Erzeugt einen trompetenähnlichen Ton (Posaune: tiefer, dunkler) direkt im Analyser. play(list): [{ at: performance.now()-Zeit, dur, midi (notiert) | null }]
-function createSim(ctx, analyser, opts) {
+function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in den die Simulation spielt
   const a4 = opts.a4 || 440;
   const transpose = opts.transpose || 0;
   // Obertöne: Trompete mit schwachem Grundton, Posaune mit kräftigerem Grundton und weniger hohen Obertönen
@@ -160,6 +200,27 @@ function createSim(ctx, analyser, opts) {
         // kurz vor dem Ende absetzen (Zunge), damit wiederholte Töne getrennt sind
         const off = setTimeout(() => gain.gain.setTargetAtTime(0, ctx.currentTime, 0.008), Math.max(0, n.at + n.dur * 0.9 - performance.now()));
         timers.push(on, off);
+      });
+    },
+    // Akkord anschlagen (seit 0.54.0, Gitarre): mehrere Saiten kurz nacheinander (Abschlag von tief nach hoch,
+    // je 12 ms), jede klingt aus. list: [{ at, midis: [notiert], dur, up? (Aufschlag: von hoch nach tief) }]
+    strum(list) {
+      list.forEach((s) => {
+        timers.push(setTimeout(() => {
+          const ms = s.up ? s.midis.slice().reverse() : s.midis;
+          ms.forEach((m, k) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.setPeriodicWave(ctx.createPeriodicWave(real, imag));
+            o.frequency.value = hz(m);
+            const t = ctx.currentTime + k * 0.012;
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.05, t + 0.01);
+            g.gain.setTargetAtTime(0, t + 0.03, 0.6);
+            o.connect(g).connect(analyser);
+            o.start(t);
+            o.stop(t + Math.max(0.3, (s.dur || 1000) / 1000) + 0.05);
+          });
+        }, Math.max(0, s.at - performance.now())));
       });
     },
     // Klick beim Einzählen, wie ihn das Mikrofon im Zimmer hören würde (zum Prüfen, dass er nicht stört)

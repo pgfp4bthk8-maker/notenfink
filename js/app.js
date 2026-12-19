@@ -54,11 +54,12 @@ const markLabel = (mode) => (!mode ? markWord() : mode === 'griff' ? markWord() 
 import { keepRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { viewTuner, tuneOffset, tuneTip } from './tuner.js';
+import { viewChordTest } from './chord-view.js';
 import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.53.0';
+export const APP_VERSION = '0.54.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -196,7 +197,7 @@ async function keepAwake(on) {
   } catch (e) { /* nicht unterstützt → iPad: Automatische Sperre auf „Nie“ */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen') || location.hash.startsWith('#/stimmen'))) keepAwake(true);
+  if (document.visibilityState === 'visible' && (location.hash.startsWith('#/lied/') || location.hash.startsWith('#/gehoer/') || location.hash.startsWith('#/blitz') || location.hash.startsWith('#/aufwaermen') || location.hash.startsWith('#/stimmen') || location.hash.startsWith('#/akkord-test'))) keepAwake(true);
   if (document.visibilityState === 'hidden') {
     if (player) player.stop();   // App verlassen → anhalten
     closeListener();             // und Mikrofon aus
@@ -209,7 +210,7 @@ const simMode = () => { const q = (location.hash.split('?')[1] || ''); const m =
 async function getListener() {
   if (listener) return listener;
   listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', a4: prefs().a4, transpose: instrument.transpose,
-    minHz: instrument.minHz, timbre: instrument.id });
+    minHz: instrument.minHz, timbre: instrument.id, chroma: isGuitar() });   // Gitarre: Akkord-Erkennung (seit 0.54.0)
   return listener;
 }
 function closeListener() { if (listener) { listener.close(); listener = null; } }
@@ -416,7 +417,10 @@ function exercisesHome(p, d) {
       </a>`) + `<a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
         <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
-      </a><a class="card ex blitz-card" href="#/blitz">
+      </a>${isGuitar() ? `<a class="card ex chordtest-card" href="#/akkord-test">
+        <span class="card-title">🧪 Akkord-Test</span>
+        <span class="card-meta">Akkord anschlagen – welchen hört die App? Kommst du im Takt?</span>
+      </a>` : ''}<a class="card ex blitz-card" href="#/blitz">
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
         ${starsHtml(songResult(d, p.id, blitzId(n)).stars || 0)}
@@ -1767,6 +1771,10 @@ async function route() {
   else if (parts[0] === 'stimmen') {
     keepAwake(true);
     cleanup.push(viewTuner(app, { getListener, a4: prefs().a4, transpose: instrument.transpose, sim: simMode(), micError }));
+  }
+  else if (parts[0] === 'akkord-test') {   // Gitarre (seit 0.54.0): welchen Akkord hört die App?
+    keepAwake(true);
+    cleanup.push(viewChordTest(app, { getListener, a4: prefs().a4, latencyMs: loadSettings().latencyMs, sim: simMode(), micError }));
   }
   else if (parts[0] === 'blitz') {
     keepAwake(true);

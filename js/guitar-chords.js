@@ -1,0 +1,174 @@
+// Gitarren-Akkorde (seit 0.54.0): Griffe, Griffbilder und die Akkord-Erkennung (Plan docs/plan-gitarre.md).
+//
+// Griffe: frets je Saite von der tiefen E- zur hohen e-Saite (E A D G H e), -1 = Saite nicht anschlagen (x),
+// 0 = leer, n = n. Bund; fingers = welcher Finger (für das Griffbild). Mini-Akkorde (Nutzer-Entscheidung 18.12.2026):
+// 1–2 Finger auf den hohen 3–4 Saiten, für den Anfang. family = der Akkord, den sie vertreten (Mini-G zählt als G).
+//
+// Erkennung: Aus dem Spektrum kommt je Messpunkt ein Chroma (listen.js: Stärke der 12 Tonnamen). Jeder Griff hat eine
+// Vorlage aus den Tönen seiner Saiten (Grundton 1, dazu der 3. Oberton = Quinte darüber schwächer, so wie eine Saite
+// klingt). Verglichen wird mit dem Kosinus (1 = gleich). Erkennt Akkorde, nicht ob eine einzelne Saite schnarrt oder fehlt.
+
+import { GUITAR_STRINGS } from './exercises.js';
+
+const OPEN = GUITAR_STRINGS.map(([, m]) => m).reverse();   // notiert: E 52, A 57, D 62, G 67, H 71, e 76
+export const STRING_NAMES = ['E', 'A', 'D', 'G', 'H', 'e'];
+
+export const SHAPES = [
+  { id: 'mini-c', name: 'C', label: 'Mini-C', family: 'C', mini: true, frets: [-1, -1, -1, 0, 1, 0], fingers: [0, 0, 0, 0, 1, 0] },
+  { id: 'mini-g', name: 'G', label: 'Mini-G', family: 'G', mini: true, frets: [-1, -1, -1, 0, 0, 3], fingers: [0, 0, 0, 0, 0, 3] },
+  { id: 'mini-g7', name: 'G7', label: 'Mini-G7', family: 'G7', mini: true, frets: [-1, -1, -1, 0, 0, 1], fingers: [0, 0, 0, 0, 0, 1] },
+  { id: 'em', name: 'Em', label: 'Em', family: 'Em', mini: true, frets: [0, 2, 2, 0, 0, 0], fingers: [0, 2, 3, 0, 0, 0] },
+  { id: 'c', name: 'C', label: 'C', family: 'C', frets: [-1, 3, 2, 0, 1, 0], fingers: [0, 3, 2, 0, 1, 0] },
+  { id: 'g', name: 'G', label: 'G', family: 'G', frets: [3, 2, 0, 0, 0, 3], fingers: [2, 1, 0, 0, 0, 3] },
+  { id: 'g7', name: 'G7', label: 'G7', family: 'G7', frets: [3, 2, 0, 0, 0, 1], fingers: [3, 2, 0, 0, 0, 1] },
+  { id: 'd', name: 'D', label: 'D', family: 'D', frets: [-1, -1, 0, 2, 3, 2], fingers: [0, 0, 0, 1, 3, 2] },
+  { id: 'd7', name: 'D7', label: 'D7', family: 'D7', frets: [-1, -1, 0, 2, 1, 2], fingers: [0, 0, 0, 2, 1, 3] },
+  { id: 'am', name: 'Am', label: 'Am', family: 'Am', frets: [-1, 0, 2, 2, 1, 0], fingers: [0, 0, 2, 3, 1, 0] },
+  { id: 'dm', name: 'Dm', label: 'Dm', family: 'Dm', frets: [-1, -1, 0, 2, 3, 1], fingers: [0, 0, 0, 2, 3, 1] },
+  { id: 'a', name: 'A', label: 'A', family: 'A', frets: [-1, 0, 2, 2, 2, 0], fingers: [0, 0, 1, 2, 3, 0] },
+  { id: 'a7', name: 'A7', label: 'A7', family: 'A7', frets: [-1, 0, 2, 0, 2, 0], fingers: [0, 0, 2, 0, 3, 0] },
+  { id: 'e', name: 'E', label: 'E', family: 'E', frets: [0, 2, 2, 1, 0, 0], fingers: [0, 2, 3, 1, 0, 0] },
+  { id: 'e7', name: 'E7', label: 'E7', family: 'E7', frets: [0, 2, 0, 1, 0, 0], fingers: [0, 2, 0, 1, 0, 0] },
+  // F nur als kleiner Griff (ohne Barré, Plan: Barré später): 4 Saiten
+  { id: 'f', name: 'F', label: 'F (klein)', family: 'F', frets: [-1, -1, 3, 2, 1, 1], fingers: [0, 0, 3, 2, 1, 1] },
+];
+export const shapeById = (id) => SHAPES.find((s) => s.id === id) || null;
+/** Notierte Töne eines Griffs (tief → hoch); klingen eine Oktave tiefer */
+export const shapeMidis = (sh) => sh.frets.map((f, i) => (f < 0 ? null : OPEN[i] + f)).filter((m) => m != null);
+
+// Vorlage: Chroma, wie es der Griff ungefähr erzeugt
+const templates = new Map();
+export function shapeTemplate(sh) {
+  if (templates.has(sh.id)) return templates.get(sh.id);
+  const t = new Float32Array(12);
+  shapeMidis(sh).forEach((m) => { t[m % 12] += 1; t[(m + 7) % 12] += 0.3; });
+  templates.set(sh.id, t);
+  return t;
+}
+function cosine(a, b) {
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < 12; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+  return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
+}
+
+/**
+ * Welcher Akkord klingt? chroma: Float32Array(12). shapes: Griffe zur Auswahl (Standard: alle).
+ * → [{ family, shape, score }] je Akkord-Familie, bester zuerst (score 0 … 1, Kosinus mit der besten Vorlage der Familie)
+ */
+export function rankChords(chroma, shapes = SHAPES) {
+  const best = new Map();
+  shapes.forEach((sh) => {
+    const sc = cosine(chroma, shapeTemplate(sh));
+    const b = best.get(sh.family);
+    if (!b || sc > b.score) best.set(sh.family, { family: sh.family, shape: sh, score: sc });
+  });
+  return [...best.values()].sort((x, y) => y.score - x.score);
+}
+
+/** Sicherheit der Erkennung (0 … 1): Ähnlichkeit, abgewertet, wenn der Zweitbeste fast gleich gut passt */
+export function confidence(rank) {
+  if (!rank.length) return 0;
+  const gap = rank.length > 1 ? rank[0].score - rank[1].score : rank[0].score;
+  return Math.max(0, Math.min(1, (rank[0].score - 0.6) / 0.35)) * Math.min(1, gap / 0.08);
+}
+
+/** Durchschnitt mehrerer Chroma-Messungen (Float32Array(12)), z. B. nach einem Anschlag */
+export function meanChroma(list) {
+  const out = new Float32Array(12);
+  list.forEach((c) => { for (let i = 0; i < 12; i++) out[i] += c[i]; });
+  const s = out.reduce((a, b) => a + b, 0);
+  if (s > 0) for (let i = 0; i < 12; i++) out[i] /= s;
+  return out;
+}
+
+/**
+ * Anschläge finden (Abschlag oder Aufschlag). Nach einem Anschlag steigt die Lautstärke bis zu einer Spitze und
+ * klingt dann aus. Erst wenn sie unter 75 % der Spitze gefallen ist, ist der Finder wieder bereit; ein neuer Anschlag
+ * ist dann ein Sprung auf mindestens das 1,4-Fache des Leisesten seitdem (und über die Schwelle). So zählt das
+ * Anschlagen mehrerer Saiten nacheinander nur einmal, und gleiche Akkorde hintereinander werden trotzdem getrennt.
+ * Zeitpunkt = Messpunkt − halbes Messfenster (≈ 20 ms) − Verzögerung des Mikrofons (eingemessen, latencyMs).
+ * Rückgabe: Funktion feed(frame, gate) → Zeitpunkt des Anschlags oder null.
+ */
+export function createStrumFinder(latencyMs = 0) {
+  let ready = true, peak = 0, low = Infinity, last = -1e9;
+  return function feed(f, gate) {
+    if (!ready) {
+      peak = Math.max(peak, f.rms);
+      if (f.rms < peak * 0.75 || f.t - last > 1500) { ready = true; low = f.rms; }
+      return null;
+    }
+    low = Math.min(low, f.rms);
+    if (f.rms >= gate * 1.5 && f.rms >= low * 1.4 && f.t - last > 120) {
+      ready = false; peak = f.rms; last = f.t;
+      return f.t - 20 - latencyMs;
+    }
+    return null;
+  };
+}
+
+// ---------- Griffbild ----------
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/**
+ * Akkord-Diagramm wie in Gitarrenschulen: senkrecht sechs Saiten (links die tiefe E-Saite), oben der Sattel,
+ * Punkte mit Fingernummer, über dem Sattel o = leer anschlagen, × = nicht anschlagen. Feste Farben wie das Notenblatt.
+ */
+export function chordSvg(sh, size = 96) {
+  if (!sh) return '';
+  const x = (i) => 14 + i * 12, y = (b) => 26 + b * 16;
+  const strings = [0, 1, 2, 3, 4, 5].map((i) => `<line x1="${x(i)}" y1="${y(0)}" x2="${x(i)}" y2="${y(4)}" stroke="#2b2b2b" stroke-width="${i < 3 ? 1.4 : 1}"/>`).join('');
+  const frets = [1, 2, 3, 4].map((b) => `<line x1="${x(0)}" y1="${y(b)}" x2="${x(5)}" y2="${y(b)}" stroke="#2b2b2b" stroke-width="1"/>`).join('');
+  const marks = sh.frets.map((f, i) => (f < 0
+    ? `<path d="M${x(i) - 3.5} ${y(0) - 11.5} l7 7 m0 -7 l-7 7" stroke="#2b2b2b" stroke-width="1.6"/>`
+    : f === 0 ? `<circle cx="${x(i)}" cy="${y(0) - 8}" r="3.6" fill="none" stroke="#2b2b2b" stroke-width="1.4"/>`
+    : `<circle cx="${x(i)}" cy="${y(f) - 8}" r="5.4" fill="#2b2b2b"/><text x="${x(i)}" y="${y(f) - 5}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="Helvetica, Arial, sans-serif">${sh.fingers[i] || ''}</text>`)).join('');
+  return `<svg class="chord-svg" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 -12 88 101" role="img" aria-label="Griffbild ${esc(sh.label)}">
+    <text x="44" y="0" text-anchor="middle" font-size="13" font-weight="800" fill="#2b2b2b" font-family="Helvetica, Arial, sans-serif">${esc(sh.label)}</text>
+    <rect x="${x(0) - 1}" y="${y(0) - 2.5}" width="${x(5) - x(0) + 2}" height="3.5" fill="#2b2b2b"/>
+    ${strings}${frets}${marks}
+  </svg>`;
+}
+
+// ---------- Akkord anhören ----------
+const FILE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+/**
+ * Akkord mit den Gitarrenklängen anschlagen (nur auf Fingertipp – nie während das Kind spielt, Regel 2).
+ * → { play(shape), stop(), close() }; play muss im Fingertipp aufgerufen werden (Safari).
+ */
+export function createStrummer() {
+  let ctx = null;
+  const buffers = new Map();
+  let nodes = [];
+  const stop = () => { nodes.forEach((n) => { try { n.stop(); } catch (e) { /* schon aus */ } }); nodes = []; };
+  async function load(sounding) {
+    if (buffers.has(sounding)) return buffers.get(sounding);
+    const url = `./sounds/acoustic_guitar_nylon-mp3/${FILE_NAMES[sounding % 12]}${Math.floor(sounding / 12) - 1}.mp3`;
+    const data = await (await fetch(url)).arrayBuffer();
+    const buf = await new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail));
+    buffers.set(sounding, buf);
+    return buf;
+  }
+  return {
+    async play(sh) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !sh) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+      stop();
+      const ms = shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 74);
+      const bufs = await Promise.all(ms.map(load));
+      if (!ctx) return;
+      const t = ctx.currentTime + 0.03;
+      bufs.forEach((b, k) => {
+        const s = ctx.createBufferSource(), g = ctx.createGain();
+        g.gain.value = 0.9;
+        s.buffer = b;
+        s.connect(g).connect(ctx.destination);
+        s.start(t + k * 0.03);
+        s.stop(t + k * 0.03 + Math.min(2.2, b.duration));
+        nodes.push(s);
+      });
+    },
+    stop,
+    close() { stop(); if (ctx) ctx.close(); ctx = null; },
+  };
+}
