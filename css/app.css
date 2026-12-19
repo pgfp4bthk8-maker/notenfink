@@ -349,6 +349,8 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .ed-err { color: var(--red); font-weight: 700; }
 /* Leiste am Taktstrich (seit 0.64.0) */
 .ed-barops { margin: 0 0 10px; padding: 10px 12px; border: 2px solid var(--blue); border-radius: 14px; background: var(--card); }
+/* Seit 0.68.0 in der festen Leiste unten (vorher darüber im Fluss – die feste Leiste deckte sie beim Scrollen zu) */
+.ed-pad .ed-barops { max-height: 42vh; overflow: auto; }
 .ed-barops .ed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .ed-barops .ed-lbl { min-width: 7.5em; font-weight: 800; }
 .ed-barops .seg button { padding: 10px 12px; font-size: 16px; }
@@ -780,3 +782,39 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 .acc-grip .chord-svg { box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 .acc-new .acc-grips { margin: 4px 0 0; }
 .acc-stages { list-style: none; padding-left: 0; }
+
+/* ---------- Feier-Fenster (seit 0.68.0, js/cheer.js) ---------- */
+.cheer { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); overflow: hidden; padding: 16px; }
+.ch-confetti { position: absolute; inset: 0; pointer-events: none; }
+.ch-confetti i { position: absolute; top: -20px; opacity: 0; transform: rotate(var(--r));
+  animation: ch-fall var(--t) cubic-bezier(.3, .2, .6, 1) var(--d) 2 both; }
+@keyframes ch-fall {
+  0% { opacity: 1; transform: translate3d(0, -12vh, 0) rotate(var(--r)); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(4vw, 105vh, 0) rotate(calc(var(--r) + 540deg)); }
+}
+.ch-box { position: relative; background: var(--card); border-radius: 30px; box-shadow: var(--shadow); padding: 22px 34px 26px;
+  text-align: center; width: min(620px, 100%); max-height: calc(100vh - 32px); overflow: auto; animation: ch-pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes ch-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.ch-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 6px; }
+.ch-dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.ch-dots span.on { background: var(--blue); }
+.ch-kicker { margin: 0; font-size: 23px; font-weight: 800; color: var(--orange-dark, var(--orange)); }
+.ch-title { margin: 4px 0 6px; font-size: 42px; line-height: 1.15; }
+.ch-pic { display: flex; justify-content: center; margin: 4px 0; }
+.ch-pic > svg { animation: ch-bounce 1.2s ease-in-out .4s 2; }
+@keyframes ch-bounce { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-14px); } 60% { transform: translateY(0); } }
+.ch-signed { position: relative; display: inline-block; }
+.ch-sign { position: absolute; right: -44px; top: 10px; transform: rotate(8deg); background: #fff7d6; color: #5a3517; border: 3px solid #9a6634;
+  border-radius: 10px; padding: 4px 14px; font: 800 27px var(--font); box-shadow: 0 2px 6px rgba(0,0,0,.2); white-space: nowrap; }
+.ch-tree { width: min(540px, 100%); }
+.ch-tree .xm-tree { width: 100%; height: auto; border-radius: 16px; display: block; }
+.ch-text { font-size: 21px; margin: 6px 0 12px; }
+.ch-actions { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.ch-actions .linkish { font-size: 17px; }
+.ch-do.ok { background: var(--green); border-color: var(--green); color: #fff; }
+.ch-next { min-width: 200px; }
+@media (prefers-reduced-motion: reduce) {
+  .ch-confetti i { animation: none; opacity: .9; top: var(--y); }
+  .ch-box, .ch-pic > svg { animation: none; }
+}

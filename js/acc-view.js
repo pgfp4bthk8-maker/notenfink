@@ -14,6 +14,7 @@ import { SONGS } from './songs.js';
 import { hasGuitarVersion, guitarSong } from './guitar-songs.js';
 import { loadSettings, saveSettings, TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
 import { SHAPES, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
+import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { ACC_STAGES, ACC_MAX, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, setAccStage,
   makeAccExercise, songAccompaniment, accStageOf, chordFamily, ACC_UNLOCK_RUNS } from './accompany.js';
 
@@ -308,17 +309,20 @@ export function viewAccompany(root, env) {
     const res = evalNow ? targets.map((t) => t.res) : null;
     targets = []; grid = null;
     const ok = res ? res.filter((r) => r.ok).length : 0, total = res ? res.length : 0;
-    let earned = null, unlocked = null;
+    let earned = null, unlocked = null, cards = [];
     if (p && ms > 3000) {
       try {
         await env.mutate((d) => {
+          const before = cheerBefore(d, p.id);   // Feier-Fenster (seit 0.68.0)
           earned = env.recordPlay(d, p.id, { song: key, tempo: Number(tempo.value), ms, ...(total ? { ok, total, level } : {}) });
           if (total && exN) unlocked = accUnlock(d, p.id);
-          env.earnItems(d, p.id);
+          cards = cheerAfter(before, d, p.id, { stage: unlocked ? { label: `Begleit-Stufe ${unlocked}`, title: ACC_STAGES[unlocked - 1].title,
+            href: '#/begleiten', link: 'Ansehen ›' } : null });
         });
       } catch (e) { earned = null; }
     }
     showDone(res, ok, total, earned, unlocked);
+    if (p) showCheer(cards, p.id);
   }
 
   function showDone(res, ok, total, earned, unlocked) {

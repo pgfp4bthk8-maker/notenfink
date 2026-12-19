@@ -26,6 +26,7 @@ import { isReed, isNatural, isCello, celloPitchStage, CELLO_STRINGS } from './ex
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
+import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { mountTuner, slideName } from './tuner.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -441,11 +442,20 @@ export function viewWarmup(root, env) {
   }
 
   // ---------- 5. Bindungen ----------
-  let recorded = false;
+  let recorded = false, finished = false;
+  let cheerLater = [];   // erst am Ende des Aufwärmens feiern, nicht mitten in den Bindungen
   async function saveTime() {
     if (recorded) return;
     recorded = true;
-    try { await mutate((d) => recordPlay(d, env.profile.id, { song: WARMUP_ID, tempo: 100, ms: performance.now() - started })); } catch (e) { /* egal */ }
+    const pid = env.profile.id;
+    try {
+      await mutate((d) => {
+        const before = cheerBefore(d, pid);   // Feier-Fenster (seit 0.68.0): z. B. Sonnenbrille, Wochenziel
+        recordPlay(d, pid, { song: WARMUP_ID, tempo: 100, ms: performance.now() - started });
+        cheerLater = cheerAfter(before, d, pid);
+      });
+    } catch (e) { /* egal */ }
+    if (finished) showCheer(cheerLater.splice(0), pid);
   }
   function slurs() {
     saveTime();   // schon hier: Tippt das Kind gleich auf die Bindungen, zählt die Zeit trotzdem
@@ -465,6 +475,8 @@ export function viewWarmup(root, env) {
     say(`Aufgewärmt! Jetzt bist du bereit zum Üben. ${cello ? '🎻' : '🎺'}`);
     stageEl.innerHTML = '';
     setGo('Zu den Übungen ›', () => { location.hash = '#/'; });
+    finished = true;
+    if (recorded) showCheer(cheerLater.splice(0), env.profile.id);
     saveTime();
   }
 

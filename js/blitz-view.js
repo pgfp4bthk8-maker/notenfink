@@ -12,6 +12,7 @@ import {
 import { KEYS, isNatural, isCello } from './exercises.js';
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordBlitz, recordNotes, songResult, unlockedStage, currentStage } from './store.js';
+import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { noteName } from './pitch.js';
 import { spellNote, fingering, gripSvg, gripHtml, gripPhrase, usesSlide, accLines } from './notehelp.js';
 
@@ -241,12 +242,14 @@ export function viewBlitz(root, env) {
     skipBtn.hidden = true;
     const hits = res.filter((r) => r.hit).length, total = res.length;
     const ms = res.reduce((s, r) => s + r.ms, 0), avgMs = ms / total;
-    let earned = null;
+    let earned = null, cards = [];
     try {
       await mutate((d) => {
+        const before = cheerBefore(d, pid);   // Feier-Fenster (seit 0.68.0)
         earned = recordBlitz(d, pid, { song: blitzId(stage), hits, total, ms, avgMs, level: env.prefs.level });
         // Problem-Töne (seit 0.24.0): verwechselt oder erst mit Hilfe gefunden zählt als daneben
         recordNotes(d, pid, res.map((r) => ({ midi: r.midi, ok: r.hit, reason: r.hit ? null : r.wrong.length ? 'falsch' : 'hilfe' })));
+        cards = cheerAfter(before, d, pid);
       });
     } catch (e) { earned = null; }
     // Welche Töne haben gehakt?
@@ -273,6 +276,7 @@ export function viewBlitz(root, env) {
     goFn = start;
     setFinch('normal');
     say('Noch eine Runde?');
+    showCheer(cards, pid);
     showLevel();
   }
 

@@ -1,5 +1,24 @@
 # Änderungen
 
+## 0.68.0 – 19.12.2026
+- **Meilensteine werden jetzt richtig gefeiert.** Schaffst du etwas Besonderes, öffnet sich gleich nach der Übung ein großes Fenster mit Konfetti, und der Fink pfeift vor Freude:
+  - eine neue Sache für deinen Fink – er trägt sie schon, mit **„Gleich anziehen“** bleibt sie an,
+  - eine neue Lernstufe, auch im Gehör und beim Gitarre-Begleiten,
+  - eine neue Federfarbe – mit **„Gleich umfärben“**,
+  - das Wochenziel,
+  - im Dezember bei jeder 10. Kugel für den Weihnachtsbaum und bei allem Neuen in der Winterwelt.
+- Ist mehreres auf einmal neu, kommt eine Karte nach der anderen. Mit „Weiter“ siehst du danach dein Ergebnis wie gewohnt.
+- Während du spielst, bleibt alles still – gefeiert wird erst danach.
+- Der Jubel-Pfiff lässt sich unter Einstellungen → „Jubel-Pfiff“ ausschalten.
+- **Stück abtippen:** Die Leiste für Wiederholung, Klammer und Sprung am Taktstrich steht jetzt in der Leiste unten bei den Notenwerten. Vorher konnte sie beim Scrollen darunter verschwinden.
+
+## 0.67.0 – 19.12.2026
+- **Eigene Stücke im Bassschlüssel.** Cello, Euphonium und Posaune im Bassschlüssel können jetzt unter „Meine Stücke“ Noten aus dem Heft abtippen – im Bassschlüssel, so wie sie im Heft stehen.
+  - Die Klaviatur reicht dann vom großen C bis zum g'.
+  - Neue Tonarten für alle: As-Dur, Des-Dur, g-Moll und c-Moll.
+  - Beim Cello gibt es den Knopf **„✋ gezupft“**: Dann steht „pizz.“ über den Noten und die App achtet nur auf Einsatz und Ton, nicht auf die Länge. Am Anfang des Lernpfads ist er schon an.
+- **Euphonium und Posaune im Bassschlüssel sehen auch die Stücke für die Trompete** – automatisch im Bassschlüssel, so wie die Lieder.
+
 ## 0.66.0 – 19.12.2026
 - **Die dritte Stimme heißt jetzt „Bass“.** Bisher hieß sie „Stimme C (Cello)“. In Klammern steht, wer den Bass spielt – zum Beispiel „Bass (Cello)“ oder „Bass (Euphonium)“.
 - **Alle können den Bass ansehen und anhören.** Bei jedem Lied gibt es neben A und B den Knopf **„Bass“**. Mit Trompete, Klarinette oder Posaune im Violinschlüssel kannst du ihn dir anschauen und vorspielen lassen.

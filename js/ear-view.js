@@ -12,6 +12,7 @@ import {
 } from './ear.js';
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordPlay, earState, setEarLevel, earUnlock } from './store.js';
+import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { startMetro } from './metronome.js';
 import { findOnsets, LEVELS } from './judge.js';
 import { loadSettings, inst } from './settings.js';
@@ -421,11 +422,13 @@ export function viewEar(root, typeId, env) {
     abort();
     const ok = round.results.filter(Boolean).length, total = round.results.length;
     const ms = performance.now() - round.started;
-    let earned = null, unlocked = null;
+    let earned = null, unlocked = null, cards = [];
     try {
       await mutate((d) => {
+        const before = cheerBefore(d, pid);   // Feier-Fenster (seit 0.68.0)
         earned = recordPlay(d, pid, { song: earSongId(type.id, level), tempo: 100, ms, ok, total, level: env.prefs.level });
         unlocked = ok / total >= EAR_SHARE ? earUnlock(d, pid, type.id, level, max) : null;
+        cards = cheerAfter(before, d, pid, { stage: unlocked ? { label: `Stufe ${unlocked}`, title: `${type.title}: ${earLevelText(type.id, unlocked)}` } : null });
       });
     } catch (e) { earned = null; }
     round = null;
@@ -456,6 +459,7 @@ export function viewEar(root, typeId, env) {
     answersEl.hidden = true;
     setGo('▶ Los', start);
     setAgain(null);
+    showCheer(cards, pid);
   }
 
   async function changeLevel(n) {
