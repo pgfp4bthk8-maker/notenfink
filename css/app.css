@@ -52,6 +52,9 @@ button, .btn { font: inherit; }
   text-decoration: none; border: 3px solid transparent;
 }
 .card:active { transform: translateY(2px); border-color: var(--orange); }
+/* Zum Üben markiert (seit 0.59.0): oranger Rahmen und Pinnadel */
+.card.todo { border-color: var(--blue); position: relative; }   /* blau: Orange tragen schon Problem-Töne und neue Stufen */
+.card.todo::after { content: '📌'; position: absolute; top: -10px; right: -6px; font-size: 22px; }
 .card-title { font-size: 21px; font-weight: 700; }
 .card-meta { color: var(--muted); font-size: 16px; }
 .foot { margin-top: 30px; color: var(--muted); font-size: 14px; text-align: center; }
@@ -146,6 +149,7 @@ label.btn { cursor: pointer; }
   background: var(--card); color: var(--muted); border: 3px solid var(--line); font-size: 17px; font-weight: 800; box-shadow: var(--shadow);
 }
 .chip.on { border-color: var(--orange); color: var(--orange-dark); background: var(--soft); }
+.todo-chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }   /* 📌 Zum Üben (seit 0.59.0) kräftiger als andere Schalter */
 .hint { font-size: 14px; margin-top: 10px; }
 
 .tempo { flex: 1 1 280px; max-width: 520px; }

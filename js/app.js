@@ -44,6 +44,7 @@ import {
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, setStageCap, stageProgress, checkUnlock,
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
+  todoList, isTodo, toggleTodo,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
 import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp.js';
@@ -64,7 +65,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.58.1';
+export const APP_VERSION = '0.59.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,6 +137,16 @@ function songFor(id) {
 }
 const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
+
+// Knopf „📌 Zum Üben“ (seit 0.59.0) auf der Übe-Seite
+const TODO_TITLE = (on) => (on ? 'Markiert zum Üben – nochmal tippen zum Entfernen' : 'Dieses Stück zum Üben markieren – es steht dann oben auf der Startseite');
+const todoChip = (on) => `<button class="chip todo-chip${on ? ' on' : ''}" id="todo" type="button" aria-pressed="${on}" title="${TODO_TITLE(on)}">📌 ${on ? 'Zum Üben ✓' : 'Zum Üben'}</button>`;
+function setTodoChip(btn, on) {
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+  btn.title = TODO_TITLE(on);
+  btn.textContent = `📌 ${on ? 'Zum Üben ✓' : 'Zum Üben'}`;
+}
 
 const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
@@ -396,6 +407,35 @@ function guitarSongsHome(p, d) {
       <div class="cards">${later.map(card).join('')}</div></section>` : '');
 }
 
+// Zum Üben markiert (seit 0.59.0): Bereich ganz oben, in der Reihenfolge des Markierens. Stücke, die es für dieses
+// Instrument nicht (mehr) gibt (gelöschtes eigenes Stück, Lied ohne Cello-Fassung …), fallen hier weg, bleiben aber gespeichert.
+const todoKey = (id) => id.replace(/^(zw-.+)-[abc]$/, '$1');   // Duett: beide Stimmen gehören zur selben Karte
+function todoHome(p, d) {
+  if (!p) return '';
+  const list = todoList(p).filter((id) => { try { const s = songFor(id); return !!s && !s.empty; } catch (e) { return false; } });
+  if (!list.length) return '';
+  const cards = list.map((id) => {
+    const stars = songResult(d, p.id, id).stars || 0;
+    return `<a class="card todo" href="#/lied/${esc(id)}">
+        <span class="card-title">${esc(titleOf(id))}</span>
+        <span class="card-meta">${stars >= 3 ? '🎉 3 Sterne – geschafft!' : 'Zum Üben markiert'}</span>
+        ${starsHtml(stars)}
+      </a>`;
+  }).join('');
+  return `<section class="todo-home"><h2>📌 Zum Üben</h2>
+      <p class="muted">Diese Stücke sind zum Üben markiert. Die Markierung entfernst du auf der Übe-Seite mit „📌 Zum Üben ✓“.</p>
+      <div class="cards">${cards}</div></section>`;
+}
+// Rahmen um markierte Stücke in den Listen darunter
+function markTodoCards(p) {
+  const keys = new Set(todoList(p).map(todoKey));
+  if (!keys.size) return;
+  app.querySelectorAll('main.home a.card[href^="#/lied/"]').forEach((a) => {
+    const id = a.getAttribute('href').slice(7).split('?')[0];
+    if (keys.has(todoKey(id))) a.classList.add('todo');
+  });
+}
+
 function viewHome(earn = true) {
   const p = currentProfile();
   const d = getState();
@@ -434,9 +474,10 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
+    <main class="home">${todoHome(p, d)}${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${cello || instShift() ? bassPiecesNote() : piecesHome(p, d)}${groups}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
+  if (p) markTodoCards(p);
   if (p && earn && !storageProblem()) earnOnHome(p);
   showNewsOnce();
 }
@@ -952,6 +993,7 @@ function viewSong(id) {
     <div class="controls">
       <button class="play" id="play" type="button">${playLabel()}</button>
       <button class="demo" id="demo" type="button">${demoLabel()}</button>
+      ${profile && !loop ? todoChip(isTodo(profile, id)) : ''}
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
       <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton"${both ? ' hidden' : ''}>🐢 Warte-Modus</button>
@@ -1226,6 +1268,13 @@ function viewSong(id) {
     transpose: instrument.transpose, canTap: () => !mixed && !pick && !ladderTimer && player.state !== 'play' && player.state !== 'loading' });
   cleanup.push(() => help.close());
   showRecs();   // Aufnahmen dieser Übung (seit 0.25.0)
+  // Zum Üben markieren (seit 0.59.0): je Profil, nur hier an- und ausschaltbar; ändert nichts am Spielen
+  if ($('#todo')) $('#todo').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    let on = false;
+    try { await mutate((d) => { on = toggleTodo(d, pid, id); }); } catch (err) { return; }
+    setTodoChip(btn, on);
+  });
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;

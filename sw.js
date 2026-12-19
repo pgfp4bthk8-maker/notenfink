@@ -2,7 +2,7 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.58.1';
+const CACHE = 'notenfink-v0.59.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',

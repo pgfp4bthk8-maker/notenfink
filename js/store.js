@@ -205,6 +205,26 @@ export function checkUnlock(d, profileId, maxStage) {
   return u + 1;
 }
 
+// ---------- Zum Üben markiert (seit 0.59.0) ----------
+// Je Profil: todo = [Lied-Ids] in der Reihenfolge des Markierens (Wunsch des Nutzers 19.12.2026: Lieder markieren,
+// die geübt werden sollen – Knopf auf der Übe-Seite, Rahmen und Bereich „Zum Üben“ auf der Startseite, entfernen
+// nur von Hand). Darf fehlen (ältere Stände, Sicherungen) – dann leer.
+export const TODO_MAX = 60;
+export function todoList(p) {
+  const list = p && Array.isArray(p.todo) ? p.todo : [];
+  return list.filter((x, i) => typeof x === 'string' && x && list.indexOf(x) === i).slice(0, TODO_MAX);
+}
+export const isTodo = (p, id) => todoList(p).includes(id);
+// An/aus; gibt den neuen Zustand zurück
+export function toggleTodo(d, profileId, id) {
+  const p = d.profiles.find((x) => x.id === profileId);
+  if (!p || typeof id !== 'string' || !id) return false;
+  const list = todoList(p);
+  const on = !list.includes(id);
+  p.todo = on ? list.concat(id).slice(-TODO_MAX) : list.filter((x) => x !== id);
+  return on;
+}
+
 // ---------- Gehör mit dem Fink (seit 0.13.0) ----------
 // Je Profil: ear = { nach: { level, top }, quiz: {…}, rhythmus: {…} } – level = woran geübt wird, top = höchste
 // freigeschaltete Stufe. Darf fehlen (ältere Stände, Sicherungen) – dann Stufe 1. Ergebnisse laufen über
