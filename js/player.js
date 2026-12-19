@@ -187,7 +187,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       millisecondsPerMeasure: beatMs * beats.count,
       // Klingend angezeigte Noten (Euphonium) brauchen keine Verschiebung mehr: transpose -14, shift -14 → 0
       options: { ...SYNTH_OPTIONS, program: inst().program, midiTranspose: opts.mixed ? 0 : (opts.transpose || 0) - shift,   // Posaune: 57 (seit 0.38.0)
-        ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}) },
+        ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}),
+        // Gitarre begleiten (seit 0.55.0): beim Vorspielen die Akkorde mitspielen (Klang aus %%MIDI chordprog im ABC)
+        ...(extra.chords ? { chordsOff: false } : {}) },
     });
     await synth.prime();
     return synth;

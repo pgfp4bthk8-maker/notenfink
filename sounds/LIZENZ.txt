@@ -79,5 +79,6 @@ Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
            https://creativecommons.org/licenses/by/3.0/
            Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
 
-Umfang:    35 Töne, klingend E2 bis D5 (MIDI 40–74). Unverändert übernommen.
-           Die Gitarre klingt eine Oktave tiefer als notiert: das entspricht notiert e bis d'''.
+Umfang:    40 Töne, klingend E2 bis G5 (MIDI 40–79). Unverändert übernommen.
+           (Eb5 bis G5 am 19.12.2026 nachgeladen: abcjs braucht sie für die Akkorde beim Vorspielen.)
+           Die Gitarre klingt eine Oktave tiefer als notiert: das entspricht notiert e bis g'''.

@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.55.0 – 19.12.2026
+- **🎸 Begleiten mit der Gitarre:** Im Gitarren-Profil gibt es jetzt zwei Lernpfade nebeneinander – „🎵 Melodie“ und „🎸 Begleiten“, jeder mit eigener Stufe.
+- **Akkord-Lernpfad mit 13 Stufen:** zuerst Mini-Akkorde mit einem Finger (Mini-C, Mini-G7, Mini-G) und e-Moll, Daumen-Abschlag auf jedem Schlag. Dann die vollen Griffe C, G und G7, das kleine F (ohne Barré), a-Moll, D und D7, d-Moll, danach Schlagmuster „Ab – Ab-Auf“ (auch im 3/4-Takt) und zuletzt A und E.
+- **Griffbilder:** Über den Noten stehen die Griffbilder aller Akkorde des Stücks – antippen spielt den Akkord vor. Auf der Seite „Griffe, Erklärung und alle Stufen“ ist jeder neue Akkord erklärt.
+- **Akkordwechsel üben:** 8 Takte mit den Akkorden deiner Stufe, jedes Mal neu gewürfelt. Unter dem Akkord zeigen Schräg-Striche, wann du anschlägst. Die App hört zu: grün = im Takt und richtiger Akkord, rot = zu früh, zu spät, nicht gehört oder ein anderer Akkord. 3× mit 2 Sternen schaltet die nächste Stufe frei.
+- **Lieder begleiten:** Alle Lieder lassen sich begleiten – oben die Melodie zum Mitsingen, unten die Schlag-Zeile mit den Akkorden.
+  - **🎯 Allein:** Die App ist still und hört zu – mit Sternen.
+  - **🎶 Mitspielen:** Die App spielt die Melodie, du begleitest (ohne Bewertung, die Übe-Zeit zählt).
+  - **👫 Zusammen:** Jemand spielt oder singt die Melodie, du begleitest – die App bleibt still.
+- **🔊 Vorspielen** spielt die Melodie und die Akkorde mit Gitarrenklang, damit du hörst, wie es klingen soll.
+- Bei Schlagmustern zählt die App die Aufschläge noch nicht mit – nur die Abschläge. G und G7 (genauso D/D7, A/A7, E/E7) gelten beide als richtig.
+
 ## 0.54.0 – 19.12.2026
 - **🧪 Akkord-Test für die Gitarre** (auf der Startseite des Gitarren-Profils): Akkord greifen und anschlagen – die App zeigt groß, welchen Akkord sie hört, und mit einem Balken, wie sicher sie ist.
 - Mit **▶ Los** zählt der Ball einen Takt ein, dann auf jeden Schlag einmal anschlagen. Die Liste zeigt jeden Anschlag: im Takt, zu früh oder zu spät – und welcher Akkord es war.

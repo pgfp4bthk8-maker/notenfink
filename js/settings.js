@@ -104,7 +104,7 @@ export const INSTRUMENTS = {
   // Oktave tiefer als notiert (transpose -12), grip 'gitarre' = Saite + Bund in der 1. Lage (guitarGrip in exercises.js),
   // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
   // Tiefster Ton E (82 Hz) → minHz 70. Pfiff zwei Oktaven über dem klingenden Ton (= eine Oktave über dem notierten).
-  gitarre: { id: 'gitarre', name: 'Gitarre', short: 'Gitarre', transpose: -12, program: 24, sounds: 'acoustic_guitar_nylon-mp3', soundRange: [40, 74], grip: 'gitarre', whistle: 24, minHz: 70, test: true },
+  gitarre: { id: 'gitarre', name: 'Gitarre', short: 'Gitarre', transpose: -12, program: 24, sounds: 'acoustic_guitar_nylon-mp3', soundRange: [40, 79], grip: 'gitarre', whistle: 24, minHz: 70, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.
