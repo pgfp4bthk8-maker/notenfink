@@ -1,12 +1,14 @@
 // Eingabe eigener Stücke (seit 0.9.0): Noten am iPad abtippen – Notenlänge wählen, Ton auf der Klaviatur antippen.
 // Taktstriche, Haltebögen über den Taktstrich und Vorzeichen setzt die App selbst (js/pieces.js).
 // Seit 0.12.0 kann man Taktstriche auch selbst tippen („|“) – dann prüft die App jeden Takt und markiert falsche rot.
+// Seit 0.64.0: Ein angetippter Taktstrich bekommt eine Leiste für Wiederholungen, Klammern und Sprünge (wie im Heft).
 // Gespeichert wird automatisch (kurz nach jeder Änderung und beim Verlassen), nur auf diesem Gerät.
 
 import { getState, mutate, updatePiece, deletePiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, KEY_RANGE, pickupChoices, normalizePiece, pieceAbc, durName, isBar,
+  PIECE_KEYS, METERS, DURATIONS, KEY_RANGE, pickupChoices, normalizePiece, pieceAbc, durName, isBar, BAR_KINDS, jumpProblems,
 } from './pieces.js';
+import { JUMPS } from './jumps.js';
 import { noteName } from './pitch.js';
 import { formatChord, chordFromInput } from './chords.js';
 import { loadSettings, inst } from './settings.js';
@@ -14,6 +16,26 @@ import { loadSettings, inst } from './settings.js';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BLACK = new Set([1, 3, 6, 8, 10]);
 const NATURAL_MIDI = new Set([60, 67, 72, 76, 79]);   // Naturtöne des Jagdhorns (notiert)
+
+// Leiste am Taktstrich (seit 0.64.0): Beschriftung der Knöpfe
+const KIND_LABEL = { '|': '|', '|:': '‖:', ':|': ':‖', ':|:': ':‖:', '||': '‖', '|]': 'Schluss' };
+const FLAGS = [
+  { k: 'segno', label: 'Segno', title: 'Segno-Zeichen am Anfang des nächsten Takts – dorthin springt D.S.' },
+  { k: 'coda', label: 'Coda ⊕', title: 'Coda (Schlussteil) beginnt im nächsten Takt' },
+  { k: 'toCoda', label: 'zur Coda', title: 'Nach dem Sprung hier zur Coda springen' },
+  { k: 'fine', label: 'Fine', title: 'Nach dem Sprung endet das Stück hier' },
+];
+
+function barOpsHtml(b) {
+  const btn = (attr, on, label, title) => `<button type="button" ${attr}${on ? ' class="on"' : ''}${title ? ` title="${esc(title)}"` : ''}>${esc(label)}</button>`;
+  return `
+    <div class="ed-row"><span class="ed-lbl">Strich</span><div class="seg">${BAR_KINDS.map((k) => btn(`data-kind="${esc(k.kind)}"`, (b.kind || '|') === k.kind, KIND_LABEL[k.kind], k.name)).join('')}</div></div>
+    <div class="ed-row"><span class="ed-lbl">Klammer danach</span><div class="seg">${[0, 1, 2].map((v) => btn(`data-volta="${v}"`, (b.volta || 0) === v, v ? `${v}.` : 'keine', v ? `Klammer ${v}. beginnt hinter diesem Strich` : '')).join('')}</div></div>
+    <div class="ed-row"><span class="ed-lbl">Zeichen</span><div class="seg">${FLAGS.map((f) => btn(`data-flag="${f.k}"`, !!b[f.k], f.label, f.title)).join('')}</div></div>
+    <div class="ed-row"><span class="ed-lbl">Sprung</span><div class="seg">${btn('data-jump=""', !b.jump, 'keiner')}${Object.keys(JUMPS).map((j) => btn(`data-jump="${j}"`, b.jump === j, JUMPS[j].text)).join('')}</div>
+      ${b.jump ? `<button type="button" class="tool${b.withRep ? ' on' : ''}" id="ed-withrep" title="Nach dem Sprung die Wiederholungen nochmal spielen (sonst gleich die letzte Klammer)">mit Wiederholung</button>` : ''}</div>
+    <p class="muted small">Die 2. Klammer reicht bis zum nächsten ‖, :‖ oder Schluss. Ein :‖ ohne ‖: davor wiederholt von vorn.</p>`;
+}
 
 const RENDER = {
   add_classes: true, responsive: 'resize', staffwidth: 560,
@@ -71,6 +93,7 @@ export function viewEditor(root, id) {
       </section>
       <div class="sheet ed-sheet"><div id="ed-notes"></div></div>
       <p class="ed-status" id="ed-status"></p>
+      <div class="ed-barops" id="ed-barops" hidden></div>
       <div class="ed-pad">
         <div class="ed-tools">
           <div class="seg" id="ed-dur">${DURATIONS.map((x) => `<button type="button" data-d="${x.d}">${x.name}</button>`).join('')}</div>
@@ -94,7 +117,8 @@ export function viewEditor(root, id) {
       <p class="muted small ed-note">Wird automatisch gespeichert – nur auf diesem Gerät und in der Sicherung, nirgends sonst.
         Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
         Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.
-        Wer am Ende jedes Takts „Taktstrich |“ tippt, bekommt jeden Takt geprüft: Falsche Takte werden rot.</p>
+        Wer am Ende jedes Takts „Taktstrich |“ tippt, bekommt jeden Takt geprüft: Falsche Takte werden rot.
+        Wiederholungen, Klammern und Sprünge (D.C., D.S., Fine, Coda): Taktstrich setzen und antippen.</p>
     </main>`;
 
   const $ = (s) => root.querySelector(s);
@@ -176,7 +200,7 @@ export function viewEditor(root, id) {
     const n = piece.notes.filter((x) => !isBar(x)).length;
     let txt;
     if (selBar()) {
-      txt = `<b>Taktstrich ausgewählt.</b> ⌫ Löschen entfernt ihn, Tasten fügen davor Noten ein.
+      txt = `<b>Taktstrich ausgewählt.</b> Unten Wiederholung, Klammer oder Sprung wählen. ⌫ Löschen entfernt ihn.
         <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
     } else if (sel !== null) {
       const x = piece.notes[sel];
@@ -193,14 +217,19 @@ export function viewEditor(root, id) {
       const shown = out.bad.slice(0, 3).map((b) => `<br><span class="ed-err">${esc(b.text)}</span>`).join('');
       txt += shown + (out.bad.length > 3 ? `<br><span class="ed-err">… und ${out.bad.length - 3} weitere rote Takte.</span>` : '');
     }
+    jumpProblems(piece).forEach((t) => { txt += `<br><span class="ed-err">${esc(t)}</span>`; });
     if (out.long.length) txt += `<br><b>Achtung:</b> ${esc(out.long.join(', '))} ${out.long.length === 1 ? 'ist' : 'sind'} zu lang – eine Triole geht über den Taktstrich.`;
     if (out.loose) txt += '<br><b>Achtung:</b> Eine Triole ist noch nicht vollständig (meist fehlen Noten, z. B. drei Achtel).';
     status.innerHTML = txt;
+    const ops = $('#ed-barops');
+    ops.hidden = !selBar();
+    $('#ed-keys').hidden = selBar();   // Platz für die Leiste: Klaviatur aus, solange ein Taktstrich ausgewählt ist
+    ops.innerHTML = selBar() ? barOpsHtml(piece.notes[sel]) : '';
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
     $('#ed-play').classList.toggle('disabled', !piece.notes.some((x) => !isBar(x) && x.m !== null));
   }
-  // Taktstrich geht nur hinter einer Note (nicht am Anfang, nicht doppelt)
+  // Taktstrich geht hinter einer Note, nie doppelt. Seit 0.64.0 auch ganz am Anfang (vor der ersten Note, für ‖:).
   function barPos() {
     if (sel !== null && insert) return sel;                 // vor der ausgewählten Note
     if (sel !== null) return selBar() ? -1 : sel + 1;       // hinter der ausgewählten Note
@@ -208,6 +237,7 @@ export function viewEditor(root, id) {
   }
   function canBar() {
     const at = barPos();
+    if (at === 0) return piece.notes.length > 0 && !isBar(piece.notes[0]);
     return at > 0 && !isBar(piece.notes[at - 1]) && !isBar(piece.notes[at]);
   }
   const fmtLen = (d) => (d % 4 === 0 ? `${d / 4} Viertel` : d % 2 === 0 ? `${d / 2} Achtel` : `${d} Sechzehntel`);
@@ -294,9 +324,26 @@ export function viewEditor(root, id) {
     if (!canBar()) return;
     snapshot();
     const at = barPos();
-    piece.notes.splice(at, 0, { bar: true });
+    piece.notes.splice(at, 0, at === 0 ? { bar: true, kind: '|:' } : { bar: true });   // am Anfang: Wiederholung ab hier
     if (sel !== null && insert) sel += 1;
     else if (sel !== null) sel = at + 1 < piece.notes.length ? at + 1 : null;   // weiter mit der Note danach
+    changed();
+  });
+  // Leiste am Taktstrich (seit 0.64.0)
+  $('#ed-barops').addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t || !selBar()) return;
+    const b = piece.notes[sel];
+    snapshot();
+    if (t.dataset.kind !== undefined) { if (t.dataset.kind === '|') delete b.kind; else b.kind = t.dataset.kind; }
+    else if (t.dataset.volta !== undefined) { const v = Number(t.dataset.volta); if (v) b.volta = v; else delete b.volta; }
+    else if (t.dataset.flag) { const k = t.dataset.flag; if (b[k]) delete b[k]; else b[k] = true; }
+    else if (t.dataset.jump !== undefined) {
+      if (t.dataset.jump) b.jump = t.dataset.jump; else { delete b.jump; delete b.withRep; }
+      // Sprung steht meist am Ende eines Teils: Doppelstrich, wenn bisher ein einfacher Strich
+      if (b.jump && !b.kind && sel < piece.notes.length - 1) b.kind = '||';
+    } else if (t.id === 'ed-withrep') { if (b.withRep) delete b.withRep; else b.withRep = true; }
+    else { history.pop(); return; }
     changed();
   });
   $('#ed-insert').addEventListener('click', () => { if (sel !== null) { insert = !insert; render(); } });

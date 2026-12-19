@@ -28,6 +28,7 @@ import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 import { createClicker, countInClicks, allClicks } from './click.js';
 import { pianoAbc } from './piano-accomp.js';
+import { unrollAbc } from './jumps.js';
 import { attachNoteHelp } from './notehelp.js';
 import { chordsForDisplay } from './chords.js';
 import { pieceSong, newPiece, keyById } from './pieces.js';
@@ -65,7 +66,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.63.0';
+export const APP_VERSION = '0.64.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1538,7 +1539,7 @@ function viewSong(id) {
   }
   function mixPlan(sel) {
     const s = loadSettings();
-    if (!duet) return sel.piano ? { abc: pianoAbc(song.abc, instrument.transpose), voicesOff: [0], midiTranspose: instrument.transpose } : null;
+    if (!duet) return sel.piano ? { abc: pianoAbc(unrollAbc(song.abc), instrument.transpose), voicesOff: [0], midiTranspose: instrument.transpose } : null;
     const plain = (abc) => chordsForDisplay(abc, { show: false, steps: 0, notation: s.notation });
     if (celloVoice) {
       return sel.voice ? { abc: pairAbc(plain(duet.raw), { A: choiceInst('trompete'), B: choiceInst('klarinette') }, { programs: duet.programs, bass: duet.bass }),
@@ -1569,7 +1570,7 @@ function viewSong(id) {
       if (mixedAcc) midiTranspose = 0;
     } else if (pianoOk) {
       // Klavier: das Lied selbst als stumme Stimme 1, die Akkorde als Stimme 2
-      abc = pianoAbc(song.abc, instrument.transpose);
+      abc = pianoAbc(unrollAbc(song.abc), instrument.transpose);
       voicesOff = [0];
     }
     const own = s.phonesOwn ? vol * PHONES_OWN : 0;

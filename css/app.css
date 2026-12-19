@@ -347,6 +347,13 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 /* Takt stimmt nicht (seit 0.12.0) – im Notenblatt immer dasselbe Rot, unabhängig vom Aussehen */
 #ed-notes .nf-barerr, #ed-notes .nf-barerr path { fill: #d43c3c; stroke: #d43c3c; }
 .ed-err { color: var(--red); font-weight: 700; }
+/* Leiste am Taktstrich (seit 0.64.0) */
+.ed-barops { margin: 0 0 10px; padding: 10px 12px; border: 2px solid var(--blue); border-radius: 14px; background: var(--card); }
+.ed-barops .ed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.ed-barops .ed-lbl { min-width: 7.5em; font-weight: 800; }
+.ed-barops .seg button { padding: 10px 12px; font-size: 16px; }
+.ed-barops p { margin: 2px 0 0; }
+.keys[hidden] { display: none; }
 
 
 /* ---------- Gehör mit dem Fink (seit 0.13.0) ---------- */

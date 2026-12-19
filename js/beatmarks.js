@@ -40,10 +40,11 @@ export function beatSpaceMissing(svg) {
  * Zeichnet die Zahlen in das SVG der Noten. beats = meterBeats() ({ count, len }).
  * Rückgabe { show(p), clear() } oder null – p = Schläge seit dem ersten Ton (negativ im Einzählen).
  */
-export function createBeatMarks(svg, visual, beats) {
+export function createBeatMarks(svg, visual, beats, timing = (tc) => tc) {
   const ABCJS = window.ABCJS;
   let timings;
-  try { timings = new ABCJS.TimingCallbacks(visual, { qpm: 60 }).noteTimings; } catch (e) { return null; }
+  // timing: Sprungmarken (seit 0.64.0) – Zeitplan in Spielreihenfolge (js/jumps.js)
+  try { timings = timing(new ABCJS.TimingCallbacks(visual, { qpm: 60 })).noteTimings; } catch (e) { return null; }
   const notes = timings.filter((e) => e.type === 'event');
   const endEv = timings.find((e) => e.type === 'end');
   if (!notes.length || !endEv) return null;

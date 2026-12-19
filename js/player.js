@@ -9,6 +9,7 @@ import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks } from './notemarks.js';
 import { createCatcher } from './blitz.js';
+import { jumpPlan, patchTimer, unrollAbc } from './jumps.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -78,13 +79,25 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const base = voiceCount(abc) >= 2 ? { ...RENDER, staffwidth: COMPACT_STAFFWIDTH } : RENDER;
   const { wrap, ...noWrap } = base;
   const render = opts.tab ? { ...noWrap, tablature: [TAB] } : base;
-  const draw = (extra) => ABCJS.renderAbc(el, withBeatSpace(abc, extra), { ...render, paddingbottom: BEAT_PADDING })[0];
+  let drawnAbc = abc;   // genau der gezeichnete Text (Zeichen-Stellen für die Sprünge)
+  const draw = (extra) => { drawnAbc = withBeatSpace(abc, extra); return ABCJS.renderAbc(el, drawnAbc, { ...render, paddingbottom: BEAT_PADDING })[0]; };
   let visual;
   if (opts.beatMarks) {
     visual = draw(0);
     const miss = beatSpaceMissing(el.querySelector('svg'));
     if (miss > 0) visual = draw(miss);
   } else visual = ABCJS.renderAbc(el, abc, render)[0];
+  // Sprungmarken (seit 0.64.0, js/jumps.js): abcjs springt bei D.C./D.S. nicht. Cursor, Bewertung und Zählzeiten
+  // laufen deshalb nach einem umsortierten Zeitplan (timing()), Vorspielen nach einer ausgeschriebenen Fassung.
+  let jplan = null;
+  try { jplan = jumpPlan(drawnAbc); } catch (e) { jplan = null; }
+  const timing = (tc) => (jplan ? patchTimer(tc, jplan) : tc);
+  let unrolled = null;
+  const playVisual = () => {
+    if (!jplan) return visual;
+    if (!unrolled) unrolled = ABCJS.renderAbc('*', unrollAbc(drawnAbc))[0];
+    return unrolled;
+  };
   // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab.
   // chordsOff: Akkorde dürfen nicht als Töne in die Bewertung rutschen.
   // shift: angezeigte (klingende) Tonhöhen zurück in B-Notation, wie sie das Mikrofon liefert (transpose -14)
@@ -155,7 +168,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   svg.insertBefore(cursor, svg.firstChild);
 
   // Zählzeiten unter den Takten; leuchten beim Spielen und Vorspielen im Takt (Position aus der Uhr, wie das Metronom)
-  const beatMarks = opts.beatMarks ? createBeatMarks(svg, visual, beats) : null;
+  const beatMarks = opts.beatMarks ? createBeatMarks(svg, visual, beats, timing) : null;
   let beatRaf = 0;
   const stopBeats = () => { cancelAnimationFrame(beatRaf); beatRaf = 0; if (beatMarks) beatMarks.clear(); };
   const runBeats = (musicAt, beatMs) => {
@@ -194,7 +207,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const beatMs = 60000 / (song.qpm * percent / 100 / beats.len);
     const synth = new ABCJS.synth.CreateSynth();
     await synth.init({
-      visualObj: extra.visualObj || visual, audioContext: audioCtx,
+      visualObj: extra.visualObj || playVisual(), audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
       // Klingend angezeigte Noten (Euphonium) brauchen keine Verschiebung mehr: transpose -14, shift -14 → 0
       options: { ...SYNTH_OPTIONS, program: inst().program,   // Posaune: 57 (seit 0.38.0)
@@ -379,7 +392,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).
     if (!synth || phones) audioSetup();
     // abcjs zählt das Tempo in seinem eigenen Schlag (beats.tick) – bei 3/8 eine punktierte Viertel statt einer Achtel
-    timer = new ABCJS.TimingCallbacks(visual, { qpm: song.qpm * percent / 100 / (beats.tick || beats.len), eventCallback: onEvent });
+    timer = timing(new ABCJS.TimingCallbacks(visual, { qpm: song.qpm * percent / 100 / (beats.tick || beats.len), eventCallback: onEvent }));
     setState('play');
 
     // Zeitplan am Startzeitpunkt ausrichten, damit sich kleine Verzögerungen nicht aufsummieren
@@ -486,7 +499,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     stopTimer();
     mode = 'wait';
     audioSetup();
-    const tc = new ABCJS.TimingCallbacks(visual, { qpm: 60 });
+    const tc = timing(new ABCJS.TimingCallbacks(visual, { qpm: 60 }));
     const evOf = new Map();
     tc.noteTimings.forEach((e) => { if (e.type === 'event') (e.elements || []).flat().forEach((g) => evOf.set(g, e)); });
     const targets = buildTargets(tc.noteTimings, targetOpts).filter((t) => t.midi != null && t.elements.length);
