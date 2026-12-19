@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.59.0 – 19.12.2026
+- **Neu: Stücke zum Üben markieren.** Auf der Übe-Seite gibt es den Knopf „📌 Zum Üben“. Markierte Stücke stehen auf der Startseite ganz oben unter „📌 Zum Üben“ und haben in der Liste einen blauen Rahmen mit Pinnadel.
+- Das geht mit Liedern, einzelnen Stimmen von zweistimmigen Stücken, Übungen und eigenen Stücken.
+- Hat ein markiertes Stück 3 Sterne, steht dort „geschafft!“. Die Markierung bleibt, bis ihr sie auf der Übe-Seite wieder ausschaltet.
+- Jedes Profil hat seine eigenen Markierungen, sie sind auch in der Sicherung.
+
 ## 0.58.1 – 19.12.2026
 - **Leise Töne werden besser gehört.** Die App hat leise gespielte Töne manchmal gar nicht bemerkt und sie dann als „zu kurz“ oder „nicht gehört“ rot markiert – obwohl richtig gespielt wurde. Jetzt reicht ein leiserer Ton. In lauten Räumen stellt sich die App weiterhin selbst unempfindlicher ein.
 
