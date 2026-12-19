@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.65.1 – 19.12.2026
+- **Taktstriche im Editor leichter antippen.** Am iPad traf der Finger oft die Note neben dem Taktstrich – dann kam die Leiste für Wiederholungen, Klammern und Sprünge nicht.
+  - Ein Tipp nahe an einem Taktstrich wählt jetzt den Taktstrich.
+  - Neuer Knopf **„‖ Zeichen am Taktstrich“**: Note antippen, Knopf drücken – die Leiste für den Taktstrich nach dieser Note geht auf.
+  - Das klappt auch an Taktstrichen, die die App selbst gezeichnet hat.
+
 ## 0.65.0 – 19.12.2026
 - **Jedes Lied nur noch einmal.** Bisher standen die Lieder einstimmig in ihrer Gruppe und noch einmal unten bei „Zweistimmig“. Jetzt gibt es nur noch die zweistimmige Fassung – mit Stimme A (Melodie) und Stimme B. Allein üben, mit der App oder zu zweit geht wie gewohnt.
 - Die Lieder stehen in ihren Gruppen (Weihnachtslieder, Klassiker, Volks- und Kinderlieder), auf jeder Karte die Sterne für A und B.

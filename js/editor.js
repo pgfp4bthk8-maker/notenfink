@@ -102,6 +102,7 @@ export function viewEditor(root, id) {
           <button class="tool" id="ed-rest" type="button">Pause</button>
           <button class="tool" id="ed-tie" type="button" title="Haltebogen zur nächsten Note">Bogen</button>
           <button class="tool" id="ed-bar" type="button" title="Taktstrich wie im Heft – die App prüft dann, ob jeder Takt stimmt">Taktstrich |</button>
+          <button class="tool" id="ed-barsel" type="button" title="Wiederholung, Klammer oder Sprung am Taktstrich nach der ausgewählten Note">‖ Zeichen am Taktstrich</button>
           <button class="tool" id="ed-enh" type="button" title="Schwarze Taste als ♯ oder ♭ schreiben">♯/♭</button>
           <button class="tool" id="ed-chord" type="button" title="Akkord für die Klavierbegleitung">Akkord</button>
           <button class="tool" id="ed-insert" type="button" title="Neue Noten vor der ausgewählten einfügen">Einfügen</button>
@@ -118,12 +119,15 @@ export function viewEditor(root, id) {
         Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
         Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.
         Wer am Ende jedes Takts „Taktstrich |“ tippt, bekommt jeden Takt geprüft: Falsche Takte werden rot.
-        Wiederholungen, Klammern und Sprünge (D.C., D.S., Fine, Coda): Taktstrich setzen und antippen.</p>
+        Wiederholungen, Klammern und Sprünge (D.C., D.S., Fine, Coda): Taktstrich antippen – oder die Note davor antippen und „‖ Zeichen am Taktstrich“.</p>
     </main>`;
 
   const $ = (s) => root.querySelector(s);
   const notesEl = $('#ed-notes'), status = $('#ed-status');
   let map = [];
+  let lastVisual = null;     // zuletzt gezeichnetes Notenbild (für die Taktstrich-Trefferfläche)
+  let ignoreClickUntil = 0;  // nach einem selbst erkannten Tipp auf einen Taktstrich den Klick von abcjs überspringen
+  let barMsg = '';           // Hinweis, wenn an einem Taktstrich nichts geht (eine Note reicht darüber)
 
   const curDur = () => (dotted && dur > 1 && !tri ? dur * 1.5 : dur);
   // Länge und Triole auf eine Note übertragen
@@ -167,8 +171,10 @@ export function viewEditor(root, id) {
     const visual = window.ABCJS.renderAbc(notesEl, out.abc, {
       ...RENDER,
       clickListener(abcElem) {
+        if (performance.now() < ignoreClickUntil) return;
         const c = abcElem && abcElem.startChar;
         if (c === undefined) return;
+        if (abcElem.el_type === 'bar') { openBar(c); return; }   // auch automatisch gezeichnete Taktstriche (seit 0.65.1)
         // abcjs zählt den Leerraum vor einer Note mit – also die erste Note, die bei oder nach c beginnt
         const i = map.findIndex((r) => r && r[0] >= c);
         if (i < 0) return;
@@ -177,6 +183,7 @@ export function viewEditor(root, id) {
         render();
       },
     })[0];
+    lastVisual = visual;
     const mark = (i, cls) => {
       if (!map[i] || !visual) return;
       const el = visual.getElementFromChar(map[i][0]);
@@ -195,6 +202,7 @@ export function viewEditor(root, id) {
     const t = target();
     $('#ed-tie').classList.toggle('on', t !== null && !!piece.notes[t].tie);
     $('#ed-bar').disabled = !canBar();
+    $('#ed-barsel').disabled = selBar() || !piece.notes.some((x) => !isBar(x));
     $('#ed-undo').disabled = !history.length;
     // Zeile unter den Noten
     const n = piece.notes.filter((x) => !isBar(x)).length;
@@ -218,6 +226,7 @@ export function viewEditor(root, id) {
       txt += shown + (out.bad.length > 3 ? `<br><span class="ed-err">… und ${out.bad.length - 3} weitere rote Takte.</span>` : '');
     }
     jumpProblems(piece).forEach((t) => { txt += `<br><span class="ed-err">${esc(t)}</span>`; });
+    if (barMsg) { txt += `<br><span class="ed-err">${esc(barMsg)}</span>`; barMsg = ''; }
     if (out.long.length) txt += `<br><b>Achtung:</b> ${esc(out.long.join(', '))} ${out.long.length === 1 ? 'ist' : 'sind'} zu lang – eine Triole geht über den Taktstrich.`;
     if (out.loose) txt += '<br><b>Achtung:</b> Eine Triole ist noch nicht vollständig (meist fehlen Noten, z. B. drei Achtel).';
     status.innerHTML = txt;
@@ -241,6 +250,79 @@ export function viewEditor(root, id) {
     return at > 0 && !isBar(piece.notes[at - 1]) && !isBar(piece.notes[at]);
   }
   const fmtLen = (d) => (d % 4 === 0 ? `${d / 4} Viertel` : d % 2 === 0 ? `${d / 2} Achtel` : `${d} Sechzehntel`);
+
+  // ---------- Taktstriche erreichen (seit 0.65.1, docs/plan-taktstrich-tippen.md) ----------
+  // Am iPad traf der Finger fast immer die Note neben dem dünnen Strich. Deshalb: eigene Trefferfläche, Knopf
+  // „‖ Zeichen am Taktstrich“, und automatisch gezeichnete Taktstriche werden beim Antippen zu eigenen.
+  const BAR_TOUCH = 24;   // so weit (Bildschirm-Pixel) neben dem Strich zählt ein Tipp noch als Taktstrich
+  function drawnElements() {
+    const out = [];
+    ((lastVisual && lastVisual.lines) || []).forEach((line, li) => {
+      if (!line.staff || !line.staff[0]) return;
+      (line.staff[0].voices[0] || []).forEach((el) => {
+        const g = el.abselem && el.abselem.elemset && el.abselem.elemset[0];
+        if (!g || (el.el_type !== 'bar' && el.el_type !== 'note')) return;
+        const r = g.getBoundingClientRect();
+        out.push({ el, li, x: (r.left + r.right) / 2, top: r.top, bottom: r.bottom });
+      });
+    });
+    return out;
+  }
+  // Taktstrich unter dem Finger: nächstes Zeichen derselben Zeile (waagerecht gemessen) ist ein Strich, höchstens BAR_TOUCH weg
+  function barAt(x, y) {
+    const all = drawnElements();
+    const bars = all.filter((d) => d.el.el_type === 'bar' && y >= d.top - 40 && y <= d.bottom + 40);
+    if (!bars.length) return null;
+    const li = bars.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)).li;
+    const near = all.filter((d) => d.li === li).reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+    return near.el.el_type === 'bar' && Math.abs(near.x - x) <= BAR_TOUCH ? near.el : null;
+  }
+  // Taktstrich an Textstelle c auswählen. Ist es ein automatisch gezeichneter, wird daraus ein eigener (wie „Taktstrich |“).
+  function openBar(c) {
+    const own = piece.notes.findIndex((x, i) => isBar(x) && map[i] && c >= map[i][0] && c <= map[i][1]);
+    if (own >= 0) { sel = sel === own ? null : own; insert = false; render(); return; }
+    let j = -1;
+    piece.notes.forEach((x, i) => { if (!isBar(x) && map[i] && map[i][0] < c) j = i; });
+    if (j < 0) return;
+    if (map[j][1] > c) {   // die Note geht über diesen Taktstrich (mit Haltebogen geteilt)
+      barMsg = 'An diesem Taktstrich geht eine Note in den nächsten Takt – dort kann kein Zeichen stehen.';
+      sel = j; insert = false; render(); return;
+    }
+    if (isBar(piece.notes[j + 1])) { sel = j + 1; insert = false; render(); return; }
+    const badBefore = pieceAbc(piece).bad.length;
+    snapshot();
+    piece.notes.splice(j + 1, 0, { bar: true });
+    sel = j + 1; insert = false;
+    // Mit eigenen Taktstrichen prüft der Editor die Takte abschnittsweise. Ein kurzer Schlusstakt zusammen mit den
+    // Takten davor gälte dann als falsch – deshalb auch den automatischen Strich davor zu einem eigenen machen.
+    if (pieceAbc(piece).bad.length > badBefore) {
+      const prev = drawnElements().map((d) => d.el).filter((el) => el.el_type === 'bar' && el.startChar < c)
+        .sort((a, b) => b.startChar - a.startChar)[0];
+      let k = -1;
+      if (prev) piece.notes.forEach((x, i) => { if (i <= j && !isBar(x) && map[i] && map[i][0] < prev.startChar) k = i; });
+      if (k >= 0 && map[k][1] <= prev.startChar && !isBar(piece.notes[k + 1])) { piece.notes.splice(k + 1, 0, { bar: true }); sel += 1; }
+      if (pieceAbc(piece).bad.length > badBefore) {   // geht nicht ohne falschen Takt: nichts ändern, erklären
+        piece.notes = JSON.parse(history.pop()).notes;
+        sel = null;
+        barMsg = j === piece.notes.map((x, i) => (isBar(x) ? -1 : i)).reduce((a, b) => Math.max(a, b), -1)
+          ? 'Der letzte Takt ist noch nicht voll – schreib ihn erst fertig, dann geht der Strich am Schluss.'
+          : 'Diesen Taktstrich kann die App nicht festsetzen, ohne dass ein Takt falsch wird. Setz die Taktstriche davor mit „Taktstrich |“.';
+        render();
+        return;
+      }
+    }
+    changed();
+  }
+  let down = null;   // nur ein Tipp zählt, kein Wischen zum Blättern
+  notesEl.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; }, true);
+  notesEl.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    down = null;
+    const bar = barAt(e.clientX, e.clientY);
+    if (!bar) return;
+    ignoreClickUntil = performance.now() + 700;
+    openBar(bar.startChar);
+  }, true);
 
   // Ton oder Pause eingeben: m = MIDI oder null
   function enter(m) {
@@ -328,6 +410,14 @@ export function viewEditor(root, id) {
     if (sel !== null && insert) sel += 1;
     else if (sel !== null) sel = at + 1 < piece.notes.length ? at + 1 : null;   // weiter mit der Note danach
     changed();
+  });
+  // Knopf „‖ Zeichen am Taktstrich“ (seit 0.65.1): Taktstrich nach der ausgewählten Note (ohne Auswahl: nach der letzten)
+  $('#ed-barsel').addEventListener('click', () => {
+    const t = target();
+    if (t === null || selBar() || !map[t]) return;
+    const after = drawnElements().map((d) => d.el).filter((el) => el.el_type === 'bar' && el.startChar >= map[t][1])
+      .sort((a, b) => a.startChar - b.startChar)[0];
+    if (after) openBar(after.startChar);
   });
   // Leiste am Taktstrich (seit 0.64.0)
   $('#ed-barops').addEventListener('click', (e) => {
