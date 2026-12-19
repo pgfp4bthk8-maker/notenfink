@@ -64,7 +64,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.58.0';
+export const APP_VERSION = '0.58.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -211,11 +211,14 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Mikrofon ----------
+const SIM_QUIET = 0.1;   // Lautstärke-Faktor für ?sim=leise (ergibt Effektivwert ≈ 0,0043 wie in den Messdaten)
 const simMode = () => { const q = (location.hash.split('?')[1] || ''); const m = /(?:^|&)sim(?:=([^&]*))?/.exec(q); return m ? (m[1] || 'ok') : null; };
 
 async function getListener() {
   if (listener) return listener;
-  listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', a4: prefs().a4, transpose: instrument.transpose,
+  // ?sim=leise (seit 0.58.1): spielt so leise wie in den Messdaten vom 19.12.2026 (Effektivwert ≈ 0,0045)
+  listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET : 1,
+    a4: prefs().a4, transpose: instrument.transpose,
     minHz: instrument.minHz, timbre: instrument.id, chroma: isGuitar() });   // Gitarre: Akkord-Erkennung (seit 0.54.0)
   return listener;
 }
