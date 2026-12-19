@@ -16,7 +16,8 @@ import { viewReport } from './report.js';
 import { viewAlbum, earnItems, finchState, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
-  instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES } from './settings.js';
+  instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES,
+  TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
 import { shownInfo } from './concert.js';
 import { hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
 import { hasGuitarVersion, guitarSong, guitarStage, guitarKey } from './guitar-songs.js';
@@ -63,7 +64,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.56.0';
+export const APP_VERSION = '0.57.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -164,10 +165,10 @@ function downloadText(name, text) {
 }
 const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] })); } catch (e) { return false; } };
 
-// Tempo je Lied in Prozent, nur für diese Sitzung (dauerhaftes Speichern kommt mit den Profilen)
 const PHONES_OWN = 0.45;   // Kopfhörer: eigene Stimme so leise im Verhältnis zur Begleitung (seit 0.56.0)
-const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
-const tempoOf = new Map();
+// Tempo je Lied in Prozent (TEMPO_MIN/MAX/STEP aus settings.js). Seit 0.57.0 je Profil auf dem Gerät gemerkt
+// (songTempo/saveSongTempo, Issue #3) – vorher nur in der Sitzung, nach dem Beenden der Web-App wieder 85 %.
+const TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
 // Zweistimmige Stücke (seit 0.39.0): 'allein' | 'mit' (App spielt die andere Stimme) | 'zusammen' (zwei Spieler), je Stück
 const duetModeOf = new Map();
@@ -919,10 +920,13 @@ function viewSong(id) {
         : '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.')
       : `🎯 <b>Allein:</b> Nur Stimme ${duet.voice} (${esc(duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
   const hasChords = !ex && /"[A-H]/.test(both ? duet.abc : song.abc);
-  if (!tempoOf.has(id)) tempoOf.set(id, TEMPO_START);
   const settings = loadSettings();
   const pr = prefs();
   const profile = currentProfile();
+  // Stelle üben startet mit dem Tempo des Lieds, die Tempo-Treppe schreibt es aber nicht zurück
+  // (eine geschaffte Stelle bei 100 % heißt nicht, dass das ganze Lied so schnell geht)
+  const pid = profile ? profile.id : '';
+  const startTempo = songTempo(pid, id, TEMPO_START);
   // Klarinette kennt nur Namen (seit 0.39.0): eine Griff-Einstellung vom Trompeten-Profil zeigt dort die Namen
   const shownMarks = settings.noteMarks && !hasGrips() ? 'name' : settings.noteMarks;
   // Was im Kopfhörer klingt (seit 0.56.0); bei „Zusammen“ (mehrere Spieler) gibt es keinen Kopfhörer-Modus
@@ -956,7 +960,7 @@ function viewSong(id) {
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
-          <input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${tempoOf.get(id)}" aria-label="Tempo">
+          <input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${startTempo}" aria-label="Tempo">
           <button class="step" id="faster" type="button" aria-label="Schneller">+</button>
         </div>
         <div class="tempo-label" id="tempo-label"></div>
@@ -1061,9 +1065,9 @@ function viewSong(id) {
     } catch (e) { earned = null; unlockedNow = null; albumNew = null; }
   }
 
-  const showTempo = () => {
+  const showTempo = (save = true) => {   // save = false beim Aufbau: nur Verstellen merkt sich das Tempo
     const p = Number(tempo.value);
-    tempoOf.set(id, p);
+    if (save && !loop) saveSongTempo(pid, id, p);
     const len = player ? player.beats.len : 1;
     const bpm = Math.round(song.qpm * p / 100 / len);
     label.innerHTML = `Tempo <b>${p} %</b> <span class="muted">· ${beatLabel(len)} = ${bpm}${p === TEMPO_MAX ? ' · Zieltempo' : ''}</span>`;
@@ -1442,8 +1446,8 @@ function viewSong(id) {
   phToggle('#ph-own', 'phonesOwn');
   if ($('#ph-vol')) $('#ph-vol').addEventListener('change', () => saveSettings({ phonesVol: Number($('#ph-vol').value) }));
 
-  showTempo();
-  tempo.addEventListener('input', showTempo);
+  showTempo(false);
+  tempo.addEventListener('input', () => showTempo());
   $('#slower').addEventListener('click', () => setTempo(Number(tempo.value) - TEMPO_STEP));
   $('#faster').addEventListener('click', () => setTempo(Number(tempo.value) + TEMPO_STEP));
   playBtn.addEventListener('click', () => {
