@@ -67,7 +67,8 @@ export const shownRange = (txt) => (!instShift() || !txt ? txt
 
 /** Tonart, Vorzeichen und Tonumfang eines Lieds so, wie sie angezeigt werden */
 export function shownInfo(song) {
-  if (!instShift()) return { key: song.key, signs: song.signs, range: song.range };
+  // Bass-Stimme der Duette (seit 0.66.0): steht schon klingend im Bassschlüssel (clef=) – nichts verschieben, wie showAbc
+  if (!instShift() || /clef=/.test(song.abc || '')) return { key: song.key, signs: song.signs, range: song.range };
   const m = /^([A-Ha-h](?:is|es|s)?-(?:Dur|Moll))(.*)$/.exec(song.key || '');
   const key = m && KEY_DOWN[m[1]] ? KEY_DOWN[m[1]] : song.key;
   return { key, signs: SIGNS[key] || song.signs, range: shownRange(song.range) };

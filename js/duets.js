@@ -898,16 +898,24 @@ const SUFFIX = { A: '-a', B: '-b', C: '-c' };
 // Dritte Stimme „C“ fürs Cello (seit 0.49.0): einfacher Bass aus den Akkorden (cello-bass.js), nur Lied-Duette
 export const TRIO = ['A', 'B', 'C'];
 const bassCache = new Map();
-/** Cello-Bass eines Duetts (einmal erzeugt) – null bei Jagdsignalen oder ohne Akkorde */
-export function duetBass(duet) {
+// Seit 0.66.0 heißt Stimme C „Bass“ (docs/plan-bass-stimme.md). Spielen können sie Cello, Euphonium und Posaune im
+// Bassschlüssel (alle lesen klingend im Bassschlüssel); die anderen sehen und hören sie nur.
+export const playsBass = () => inst().id === 'cello' || !!instShift();
+// Lage: 'brass' = Euphonium/Posaune im Bassschlüssel (ab dem tiefen E), sonst die Cello-Lage (ab dem tiefen C)
+export const bassKind = () => (instShift() ? 'brass' : 'cello');
+/** Bass eines Duetts (einmal erzeugt je Lage) – null bei Jagdsignalen oder ohne Akkorde */
+export function duetBass(duet, kind = bassKind()) {
   if (duet.natural) return null;
-  if (!bassCache.has(duet.id)) {
+  const ck = `${duet.id}|${kind}`;
+  if (!bassCache.has(ck)) {
     let b = null;
-    try { b = celloBass(duet.abc); } catch (e) { b = null; }
-    bassCache.set(duet.id, b);
+    try { b = celloBass(duet.abc, kind); } catch (e) { b = null; }
+    bassCache.set(ck, b);
   }
-  return bassCache.get(duet.id);
+  return bassCache.get(ck);
 }
+/** Name der Bass-Stimme: in Klammern, wer ihn spielt – das eigene Instrument, wenn es ihn spielen kann, sonst das Cello */
+export const bassName = (player) => `Bass (${player || (playsBass() ? inst().short : 'Cello')})`;
 
 /** Stück und Stimme aus einer Lied-Kennung wie 'zw-o-tannenbaum-b' → { duet, voice } oder null */
 export function duetOf(id) {
@@ -1017,12 +1025,13 @@ export function duetSong(id) {
   if (voice === 'C' && !bass) return null;
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): beide Stimmen werden eine None tiefer angezeigt und gespielt –
   // dort reichen die Trompeten- und Klarinettenklänge nicht hinunter, deshalb klingen beide wie eine Posaune.
-  const low = !!instShift();
+  // Wer den Bass spielt (Stimme C), hört A und B wie im Stück (Trompete und Klarinette) – auch Euphonium/Posaune (seit 0.66.0)
+  const low = !!instShift() && voice !== 'C';
   // Partner „wie ich“ (seit 0.57.1, Rückmeldung des Nutzers: „Trompete (wie ich)“ klang trotzdem nach Klarinette):
   // beide Stimmen im Klang des eigenen Instruments. Nicht bei Jagdsignalen (eigene Klänge) und beim Cello
   // (spielt Stimme C, A und B klingen wie im Stück: Trompete und Klarinette).
   const me = inst();
-  const own = !low && !duet.natural && me.id !== 'cello' && me.program != null;
+  const own = !low && !duet.natural && me.id !== 'cello' && voice !== 'C' && me.program != null;
   const programs = low ? { A: 57, B: 57 } : own ? { A: me.program, B: me.program } : duet.programs;
   const sounds = low ? { A: 'Posaune', B: 'Posaune' } : own ? { A: me.short, B: me.short } : duet.sounds || VOICE_SOUND;
   // Stimme C (Cello, seit 0.49.0): klingend im Bassschlüssel, Tonart der Bläser (einen Ganzton unter den B-Noten)
@@ -1031,12 +1040,12 @@ export function duetSong(id) {
   const k = head.findIndex((l) => /^K:/.test(l));
   const bk = bass ? BASS_KEY[bass.key] || [bass.key, ''] : null;
   return {
-    id, title: `${duet.title} · Stimme ${voice}${cello ? ' (Cello)' : ''}`, group: 'zweistimmig', qpm: duet.qpm,
+    id, title: `${duet.title} · ${cello ? bassName() : `Stimme ${voice}`}`, group: 'zweistimmig', qpm: duet.qpm,
     key: cello ? bk[0] : duet.key, signs: cello ? bk[1] : duet.signs,
-    range: cello ? bass.range : duet.voices[voice].range, source: duet.source + (cello ? '. Cello-Bass aus den Akkorden, von Notenfink erzeugt' : ''), check: duet.check,
+    range: cello ? bass.range : duet.voices[voice].range, source: duet.source + (cello ? '. Bass aus den Akkorden, von Notenfink erzeugt' : ''), check: duet.check,
     abc: cello ? [...head.slice(0, k), `K:${bass.key} clef=bass`, ...bass.lines].join('\n') : voiceAbc(duet.abc, voice),
     duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), raw: duet.abc, index: TRIO.indexOf(voice),
-      voiceText: cello ? 'Bass fürs Cello – der Grundton jedes Akkords' : duet.voices[voice].text,
+      voiceText: cello ? 'der Bass – der Grundton jedes Akkords, lange Töne' : duet.voices[voice].text,
       sounds, programs: programs || VOICE_PROGRAM, natural: !!duet.natural, bass },
   };
 }
@@ -1044,5 +1053,5 @@ export function duetSong(id) {
 /** Titel für Berichte und Listen */
 export function duetTitle(id) {
   const x = duetOf(id);
-  return x ? `${x.duet.title} · Stimme ${x.voice}` : '';
+  return x ? `${x.duet.title} · ${x.voice === 'C' ? 'Bass' : `Stimme ${x.voice}`}` : '';
 }

@@ -53,12 +53,15 @@ function down(b) {
 }
 
 /** Lage des Basstons: früh im Lernpfad greifbar (stagePitch), kleine Sprünge, eher tief (C bis a) */
-function bassPitch(pc, prev) {
+// kind 'brass' (seit 0.66.0, Euphonium und Posaune im Bassschlüssel): klingend E bis d' (mit drei Ventilen bzw. im
+// Zug ab dem tiefen E), am liebsten F bis f (= notiert g bis g' in B-Notation), kleine Sprünge
+function bassPitch(pc, prev, kind) {
   let best = null, score = Infinity;
-  for (let m = 36; m <= 57; m++) {
+  const brass = kind === 'brass';
+  for (let m = brass ? 40 : 36; m <= (brass ? 62 : 57); m++) {
     if (((m % 12) + 12) % 12 !== pc) continue;
-    const st = celloPitchStage(m) || 16;
-    const s = st * 2 + Math.abs(m - prev) + (m > 52 ? 4 : 0);
+    const s = brass ? Math.abs(m - prev) + (m < 41 ? 5 : 0) + (m > 53 ? (m - 53) * 2 : 0)
+      : (celloPitchStage(m) || 16) * 2 + Math.abs(m - prev) + (m > 52 ? 4 : 0);
     if (s < score) { score = s; best = m; }
   }
   return best;
@@ -87,7 +90,7 @@ function lenText(n16, unit16) {   // unit16 = Sechzehntel je L:-Einheit (L:1/8 �
  * Basslinie aus dem Duett-ABC (V:A mit Akkorden).
  * → { key (klingend, ABC), lines: [ABC-Zeile je A-Zeile], pitches: [MIDI], range } oder null
  */
-export function celloBass(duetAbc) {
+export function celloBass(duetAbc, kind = 'cello') {
   const ABCJS = window.ABCJS;
   const head = [], aLines = [];
   let cur = null;
@@ -124,7 +127,7 @@ export function celloBass(duetAbc) {
     lines.push(measures);
   });
 
-  let root = null, prev = 45;
+  let root = null, prev = kind === 'brass' ? 46 : 45;
   const pitches = [], names = {};
   const total = lines.length;
   const out = lines.map((measures, li) => measures.map((mm, mi) => {
@@ -142,7 +145,7 @@ export function celloBass(duetAbc) {
       const pieces = split16(Math.round(n16));
       if (!c.bass) return pieces.map((p) => `z${lenText(p, unit16)}`).join(' ');
       const d = down(c.bass);
-      const midi = bassPitch(d.pc, prev);
+      const midi = bassPitch(d.pc, prev, kind);
       prev = midi;
       pitches.push(midi);
       names[midi] = names[midi] || helmName(d.L, d.acc, midi);
