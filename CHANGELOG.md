@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.57.0 – 19.12.2026
+- **Die App merkt sich das Tempo je Lied.** Stellst du ein Lied zum Beispiel auf 70 %, steht es beim nächsten Mal wieder auf 70 % – auch nachdem das iPad die App geschlossen hat. Jedes Kind (Profil) hat sein eigenes Tempo. Lieder, die du noch nicht verstellt hast, starten wie bisher mit 85 %.
+- Das gilt auch für Übungen und fürs Begleiten mit der Gitarre.
+- Beim „Stelle üben“ beginnt die Tempo-Treppe mit dem Tempo des Lieds, ändert es aber nicht – eine geschaffte Stelle heißt noch nicht, dass das ganze Lied so schnell klappt.
+
 ## 0.56.0 – 19.12.2026
 - **Neu: 🎧 Kopfhörer-Modus.** Mit Kopfhörern (mit Kabel) spielt die App dir Begleitung ins Ohr, während du spielst – und hört trotzdem zu. Grün und Rot, Sterne und Aufnahme gibt es wie bei „▶ Los“. Einschalten mit dem Knopf „🎧 Kopfhörer“ auf der Übe-Seite.
 - **Zweistimmige Stücke:** Bei „🎶 Mitspielen“ mit Kopfhörer hörst du die andere Stimme (und mit „🎻 + Cello“ auch den Cello-Bass) im Ohr. Du siehst nur deine eigene Stimme, und die App gibt Sterne.

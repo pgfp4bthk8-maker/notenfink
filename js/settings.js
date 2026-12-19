@@ -33,8 +33,14 @@ export const DEFAULTS = {
   phonesOwn: false,    // eigene Stimme leise im Kopfhörer (Hilfe → keine Sterne)
   phonesVol: 60,       // Lautstärke der Begleitung, 10–100 %
   phonesAsked: false,  // Rückfrage „Kopfhörer eingesteckt?“ schon einmal gezeigt
+  // Tempo je Profil und Lied (seit 0.57.0, Issue #3): { <Profil-Id>: { <Lied-Id>: Prozent } }; fehlt = Starttempo.
+  // Bewusst nur auf dem Gerät (wie waitSongs), nicht in der Sicherung – ein verlorenes Tempo ist schnell neu eingestellt.
+  songTempo: {},
 };
 const WAIT_MAX = 300;   // so viele Ids werden höchstens gemerkt
+const TEMPO_KEEP = 300;  // so viele Lieder je Profil merkt sich das Tempo (die ältesten fallen heraus)
+export const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5;
+const tempoOk = (v) => Number.isFinite(v) && v >= TEMPO_MIN && v <= TEMPO_MAX;
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
 
 export function loadSettings() {
@@ -62,6 +68,17 @@ export function loadSettings() {
     ['phones', 'phonesClick', 'phonesOwn', 'phonesAsked'].forEach((k) => { if (typeof raw[k] === 'boolean') s[k] = raw[k]; });
     if (Number.isFinite(raw.phonesVol) && raw.phonesVol >= 10 && raw.phonesVol <= 100) s.phonesVol = Math.round(raw.phonesVol);
     if (typeof raw.seenVersion === 'string' && raw.seenVersion.length < 20) s.seenVersion = raw.seenVersion;
+    if (raw.songTempo && typeof raw.songTempo === 'object') {
+      s.songTempo = {};
+      Object.keys(raw.songTempo).slice(-50).forEach((pid) => {
+        const m = raw.songTempo[pid];
+        if (!m || typeof m !== 'object' || pid.length > 100) return;
+        const keep = {};
+        Object.keys(m).filter((id) => id.length < 200 && tempoOk(m[id])).slice(-TEMPO_KEEP)
+          .forEach((id) => { keep[id] = Math.round(m[id] / TEMPO_STEP) * TEMPO_STEP; });
+        s.songTempo[pid] = keep;
+      });
+    }
     if (raw.duetPartner && typeof raw.duetPartner === 'object') {
       s.duetPartner = {};
       Object.keys(raw.duetPartner).forEach((k) => {
@@ -70,6 +87,21 @@ export function loadSettings() {
     }
   }
   return s;
+}
+
+// Gemerktes Tempo eines Lieds (Prozent) oder fallback, wenn es keins gibt (seit 0.57.0)
+export function songTempo(profileId, songId, fallback) {
+  const m = loadSettings().songTempo[profileId || ''];
+  return m && tempoOk(m[songId]) ? m[songId] : fallback;
+}
+export function saveSongTempo(profileId, songId, percent) {
+  if (!tempoOk(percent) || !songId) return;
+  const all = loadSettings().songTempo;
+  const m = { ...(all[profileId || ''] || {}) };
+  if (m[songId] === percent) return;
+  delete m[songId];           // neu hinten anhängen = zuletzt benutzt
+  m[songId] = percent;
+  saveSettings({ songTempo: { ...all, [profileId || '']: m } });
 }
 
 export function saveSettings(patch) {

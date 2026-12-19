@@ -12,7 +12,7 @@ import { finchSvg } from './finch.js';
 import { LEVELS } from './judge.js';
 import { SONGS } from './songs.js';
 import { hasGuitarVersion, guitarSong } from './guitar-songs.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { loadSettings, saveSettings, TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
 import { SHAPES, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
 import { ACC_STAGES, ACC_MAX, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, setAccStage,
   makeAccExercise, songAccompaniment, accStageOf, chordFamily, ACC_UNLOCK_RUNS } from './accompany.js';
@@ -20,8 +20,7 @@ import { ACC_STAGES, ACC_MAX, accConfig, accState, accExerciseId, parseAccExerci
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHORD_FROM = 60, CHORD_TO = 320;   // Akkord nach dem Anschlag messen (ms)
 const NEAR = 0.03;                       // erwarteter Akkord zählt, wenn er höchstens so viel schlechter passt als der beste
-const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;
-const tempoOf = new Map();               // Tempo je Stück, nur in der Sitzung
+const TEMPO_START = 85;                  // Tempo je Stück: seit 0.57.0 je Profil auf dem Gerät gemerkt (settings.js)
 const seedOf = new Map();
 const modeOf = new Map();                // Lied: 'allein' | 'mit' | 'zusammen'
 const MODES = [{ id: 'allein', label: '🎯 Allein' }, { id: 'mit', label: '🎶 Mitspielen' }, { id: 'zusammen', label: '👫 Zusammen' }];
@@ -115,7 +114,6 @@ export function viewAccompany(root, env) {
   // Kopfhörer-Modus (seit 0.56.0): „Mitspielen“ mit 🎧 = die Melodie im Kopfhörer, die App hört trotzdem zu und bewertet
   const phonesMit = mode === 'mit' && env.settings.phones;
   const slashVoice = exN ? 0 : 1;
-  if (!tempoOf.has(key)) tempoOf.set(key, TEMPO_START);
   const level = (env.prefs && env.prefs.level) || 'locker';
   const tol = LEVELS[level].onsetMs;
 
@@ -131,7 +129,7 @@ export function viewAccompany(root, env) {
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
-          <input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${tempoOf.get(key)}" aria-label="Tempo">
+          <input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${songTempo(p.id, key, TEMPO_START)}" aria-label="Tempo">
           <button class="step" id="faster" type="button" aria-label="Schneller">+</button>
         </div>
         <div class="tempo-label" id="tempo-label"></div>
@@ -176,13 +174,13 @@ export function viewAccompany(root, env) {
   let slashEls = [];
 
   const tempo = $('#tempo');
-  const showTempo = () => {
+  const showTempo = (save = true) => {   // save = false beim Aufbau: nur Verstellen merkt sich das Tempo
     const v = Number(tempo.value);
-    tempoOf.set(key, v);
+    if (save) saveSongTempo(p.id, key, v);
     $('#tempo-label').innerHTML = `Tempo <b>${v} %</b>${v === TEMPO_MAX ? ' <span class="muted">· Zieltempo</span>' : ''}`;
   };
-  showTempo();
-  tempo.addEventListener('input', showTempo);
+  showTempo(false);
+  tempo.addEventListener('input', () => showTempo());
   $('#slower').addEventListener('click', () => { tempo.value = String(Math.max(TEMPO_MIN, Number(tempo.value) - TEMPO_STEP)); showTempo(); });
   $('#faster').addEventListener('click', () => { tempo.value = String(Math.min(TEMPO_MAX, Number(tempo.value) + TEMPO_STEP)); showTempo(); });
   root.querySelectorAll('[data-shape]').forEach((b) => b.addEventListener('click', () => {
