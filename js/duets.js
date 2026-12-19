@@ -12,7 +12,7 @@
 // check: B-Stimme noch nicht von einem Menschen gegengehört.
 
 import { songById } from './songs.js';
-import { instShift } from './settings.js';
+import { instShift, inst } from './settings.js';
 import { transposeAbc } from './concert.js';
 import { celloBass, BASS_KEY } from './cello-bass.js';
 
@@ -951,7 +951,7 @@ export const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };
  * Akkorde stehen in Stimme A und werden mit ihr umgeschrieben (vorher chordsForDisplay mit steps = shift von A).
  * Der Player bekommt dazu opts.mixed: keine weitere Verschiebung, Vorspielen ohne midiTranspose.
  */
-// opts.programs: Klang je Stimme statt dem des Instruments (Stück ohne gewählten Partner: wie bisher Trompete/Klarinette).
+// opts.programs: Klang je Stimme statt dem des Instruments (ohne gewählten Partner: seit 0.57.1 beide wie das eigene Instrument).
 // opts.bass (seit 0.49.0): Cello-Bass aus duetBass() als dritte Stimme C (klingend, Bassschlüssel, Cello-Klang).
 export function pairAbc(abc, insts, opts = {}) {
   const { head, body } = splitAbc(abc);
@@ -1018,8 +1018,13 @@ export function duetSong(id) {
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): beide Stimmen werden eine None tiefer angezeigt und gespielt –
   // dort reichen die Trompeten- und Klarinettenklänge nicht hinunter, deshalb klingen beide wie eine Posaune.
   const low = !!instShift();
-  const programs = low ? { A: 57, B: 57 } : duet.programs;
-  const sounds = low ? { A: 'Posaune', B: 'Posaune' } : duet.sounds || VOICE_SOUND;
+  // Partner „wie ich“ (seit 0.57.1, Rückmeldung des Nutzers: „Trompete (wie ich)“ klang trotzdem nach Klarinette):
+  // beide Stimmen im Klang des eigenen Instruments. Nicht bei Jagdsignalen (eigene Klänge) und beim Cello
+  // (spielt Stimme C, A und B klingen wie im Stück: Trompete und Klarinette).
+  const me = inst();
+  const own = !low && !duet.natural && me.id !== 'cello' && me.program != null;
+  const programs = low ? { A: 57, B: 57 } : own ? { A: me.program, B: me.program } : duet.programs;
+  const sounds = low ? { A: 'Posaune', B: 'Posaune' } : own ? { A: me.short, B: me.short } : duet.sounds || VOICE_SOUND;
   // Stimme C (Cello, seit 0.49.0): klingend im Bassschlüssel, Tonart der Bläser (einen Ganzton unter den B-Noten)
   const cello = voice === 'C';
   const head = voiceAbc(duet.abc, 'A').split('\n');
