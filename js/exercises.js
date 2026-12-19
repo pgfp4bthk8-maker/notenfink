@@ -1010,6 +1010,62 @@ export function makeExercise(id, seed) {
 }
 
 // Beispiel einer Stufe als „Lied“ (nur zum Anhören auf der Erklär-Seite)
+// Schwierigkeit eines Lieds (seit 0.65.0, docs/plan-lieder-einmal.md): erste Stufe des Lernpfads (des jetzigen
+// Instruments), ab der alle Töne, die Tonart, die Taktart und alle Notenlängen bekannt sind. null = noch nicht im
+// Lernpfad. abc = notiertes ABC; gezählt wird die erste Stimme. Ergebnis je ABC und Lernpfad gemerkt.
+const METER_STAGE = { '2/4': '4/4', '2/2': '4/4', '4/4': '4/4', '3/4': '3/4', '6/8': '6/8', '3/8': '6/8', '9/8': '6/8', '12/8': '6/8' };
+const KEY_ID = { C: 'C', F: 'F', G: 'G', Bb: 'Bb', D: 'D', Am: 'Am' };
+const stageCache = new Map();
+export function songStage(abc) {
+  const ck = `${STAGES[0].title}|${STAGES.length}|${abc}`;
+  if (stageCache.has(ck)) return stageCache.get(ck);
+  let res = null;
+  try {
+    const tune = window.ABCJS.parseOnly(abc)[0];
+    const m = tune.getMeterFraction();
+    const meter = METER_STAGE[`${m.num}/${m.den}`] || null;
+    const km = /^K:\s*([A-G][b#]?)(m(?:in)?)?\b/m.exec(abc);
+    const key = km ? KEY_ID[km[1] + (km[2] ? 'm' : '')] : null;
+    tune.setUpAudio({ chordsOff: true });
+    const notes = [];
+    let trip = false;
+    tune.lines.forEach((line) => {
+      if (!line.staff || !line.staff[0]) return;
+      line.staff[0].voices[0].forEach((el) => {
+        if (el.el_type !== 'note') return;
+        if (el.startTriplet) trip = true;
+        const len = Math.round((el.duration || 0) * 16 * 100) / 100;
+        notes.push({ rest: !!el.rest || !el.pitches, len, trip,
+          i: el.pitches && el.pitches[0] ? el.pitches[0].pitch : null,
+          midi: el.midiPitches && el.midiPitches[0] ? el.midiPitches[0].pitch : null });
+        if (el.endTriplet) trip = false;
+      });
+    });
+    if (meter && key && notes.length && !notes.some((n) => n.trip)) {
+      for (let n = 1; n <= MAX_STAGE && res === null; n++) {
+        const cfg = stageConfig(n);
+        if (!cfg.keys.includes(key)) continue;
+        if (!cfg.meters.includes(meter)) continue;
+        const pcs = new Set();
+        cfg.keys.forEach((k) => { for (let i = 0; i < 7; i++) pcs.add(midiOf(i, k) % 12); });
+        const lens = new Set(), rests = cfg.cells.some((c) => c.d.some((x) => x < 0));
+        cfg.cells.forEach((c) => c.d.forEach((x) => lens.add(Math.abs(x))));
+        if (lens.has(1) && lens.has(6)) lens.add(3);   // punktierte Achtel = Sechzehntel + Punkt
+        const fits = notes.every((x) => {
+          if (!lens.has(x.len)) return false;
+          if (x.rest) return rests;
+          if (x.i === null || x.i < cfg.range[0] || x.i > cfg.range[1]) return false;
+          if (cfg.allowed && !cfg.allowed.includes(x.i)) return false;
+          return x.midi === null || pcs.has(((x.midi % 12) + 12) % 12);
+        });
+        if (fits) res = n;
+      }
+    }
+  } catch (err) { res = null; }
+  stageCache.set(ck, res);
+  return res;
+}
+
 export function stageExample(n) {
   const ex = STAGES[n - 1].example;
   return {

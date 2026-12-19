@@ -8,7 +8,7 @@
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
-import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass } from './duets.js';
+import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass, voiceAbc } from './duets.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear, finchWear } from './finch.js';
 import { instIcon } from './inst-icons.js';
@@ -39,13 +39,13 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample, songStage } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, setStageCap, stageProgress, checkUnlock,
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
-  todoList, isTodo, toggleTodo,
+  todoList, isTodo, toggleTodo, setResultAlias,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
 import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp.js';
@@ -66,7 +66,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.64.0';
+export const APP_VERSION = '0.65.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -97,6 +97,19 @@ const LOOK_INFO = {
   jugendlich: { name: 'Jugendlich', text: 'dunkel, mit Türkis', colors: ['#151a22', '#16b8a6', '#7d8bff'], bar: '#151a22' },
   schlicht: { name: 'Schlicht', text: 'hell und ruhig', colors: ['#f4f5f7', '#2f6fb3', '#4b5563'], bar: '#f4f5f7' },
 };
+// Jedes Lied nur einmal (seit 0.65.0, docs/plan-lieder-einmal.md): Gibt es ein Lied auch zweistimmig, zeigt die
+// Startseite nur die zweistimmige Fassung (Karte öffnet Stimme A). Nicht beim Cello und bei der Gitarre – die haben
+// eigene Fassungen der Lieder. Ergebnisse, „Zum Üben“, Tempo und Aufnahmen der alten Id zählen für Stimme A.
+const OLD_OF = {}, NEW_OF = {};   // 'zw-muss-i-denn-a' ↔ 'muss-i-denn'
+DUETS.forEach((x) => {
+  const s = x.id.slice(3);
+  if (songById(s)) { OLD_OF[voiceId(x, 'A')] = s; NEW_OF[s] = voiceId(x, 'A'); }
+});
+const OTHER_NOTES = ['bruder-jakob'];   // zweistimmig ein Kanon in anderer Tonart: alte Aufnahmen passen nicht dazu
+const duetsOnly = () => !isCello() && !isGuitar();
+const canonId = (id) => (duetsOnly() && NEW_OF[id]) || id;
+const oldIdOf = (id) => (duetsOnly() && OLD_OF[id]) || null;
+
 function applyLook() {
   const p = currentProfile();
   const look = p && LOOKS.includes(p.look) ? p.look : 'verspielt';
@@ -106,6 +119,7 @@ function applyLook() {
   setFinchWear(p ? finchLook(p, Math.floor(totalStars(getState(), p.id))) : {});   // was der Fink trägt (Fink-Album, seit 0.28.0; Federfarbe seit 0.58.0)
   instrument = setInstrument(p && p.instrument, p && p.clef);   // clef: Posaune im Bassschlüssel (seit 0.46.0)
   setStageCap(syncStages());   // Lernpfad zum Instrument (Jagdhorn: nur Naturtöne, seit 0.43.0)
+  setResultAlias(duetsOnly() ? OLD_OF : {});   // alte einstimmige Ergebnisse zählen für Stimme A (seit 0.65.0)
 }
 
 // Strenge und Kammerton gehören zum Profil; ohne Profil gelten die Geräte-Werte
@@ -291,25 +305,7 @@ function goalHome(p, d) {
   </section>`;
 }
 
-// Zweistimmige Stücke (seit 0.39.0): eine Karte je Stück, Sterne je Stimme
-// Jagdhorn (seit 0.45.0): nur die zweistimmigen Jagdsignale, sonst nur die Lieder-Duette
-function duetsHome(p, d) {
-  if (isCello()) return trioHome(p, d);
-  if (isGuitar()) return '';   // Gitarre (seit 0.53.0): Duette später (Plan docs/plan-gitarre.md)
-  const nat = isNatural();
-  const list = DUETS.filter((x) => !!x.natural === nat);
-  if (!list.length) return '';
-  const cards = list.map((x) => `
-      <a class="card" href="#/lied/${esc(voiceId(x, 'A'))}">
-        <span class="card-title">${esc(x.title)}</span>
-        <span class="card-meta">${esc(shownInfo(x).key)} · ${esc(timeSig(x.abc))}</span>
-        ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x, v)).stars || 0)}`).join(' ')}</span>` : ''}
-      </a>`).join('');
-  return `<section><h2>${nat ? 'Jagdsignale zweistimmig' : 'Zweistimmig: A + B'}</h2>
-    <p class="muted">${nat ? 'Rosners 1. und 2. Stimme (Pless 1898): A ist die 1. Stimme, B die 2. Stimme. ' : ''}Jede Stimme allein üben, zur anderen Stimme aus der App mitspielen – oder mit einem Freund zusammen.</p>
-    <div class="cards">${cards}</div></section>`;
-}
-
+// Zweistimmige Stücke (seit 0.39.0) stehen seit 0.65.0 in ihren Gruppen (groupSongs); das Cello hat sie als Trio.
 // Cello (seit 0.49.0): die Lied-Duette als Trio – das Cello spielt Stimme C (Bass aus den Akkorden), klingend in der
 // Tonart der Bläser (meist B-, Es-, F-Dur). Wie bei den Liedern mit „ab Stufe …“, wenn Griffe noch fehlen.
 function trioHome(p, d) {
@@ -414,7 +410,8 @@ function guitarSongsHome(p, d) {
 const todoKey = (id) => id.replace(/^(zw-.+)-[abc]$/, '$1');   // Duett: beide Stimmen gehören zur selben Karte
 function todoHome(p, d) {
   if (!p) return '';
-  const list = todoList(p).filter((id) => { try { const s = songFor(id); return !!s && !s.empty; } catch (e) { return false; } });
+  const list = todoList(p).map(canonId).filter((id, i, all) => all.indexOf(id) === i)
+    .filter((id) => { try { const s = songFor(id); return !!s && !s.empty; } catch (e) { return false; } });
   if (!list.length) return '';
   const cards = list.map((id) => {
     const stars = songResult(d, p.id, id).stars || 0;
@@ -430,12 +427,24 @@ function todoHome(p, d) {
 }
 // Rahmen um markierte Stücke in den Listen darunter
 function markTodoCards(p) {
-  const keys = new Set(todoList(p).map(todoKey));
+  const keys = new Set(todoList(p).map((id) => todoKey(canonId(id))));
   if (!keys.size) return;
   app.querySelectorAll('main.home a.card[href^="#/lied/"]').forEach((a) => {
     const id = a.getAttribute('href').slice(7).split('?')[0];
     if (keys.has(todoKey(id))) a.classList.add('todo');
   });
+}
+
+// Lieder einer Gruppe für die Startseite (seit 0.65.0): zweistimmige Fassung statt der einstimmigen, sortiert nach
+// Schwierigkeit (erste Lernpfad-Stufe, ab der alles bekannt ist; Stimme A), bei gleicher Stufe nach dem Titel.
+const duetGroup = (x) => (x.id === 'zw-geburtstag' ? 'volkslieder' : (songById(x.id.slice(3)) || {}).group);
+function groupSongs(group) {
+  const list = SONGS.filter((s) => s.group === group && !NEW_OF[s.id])
+    .map((s) => ({ id: s.id, title: s.title, key: shownInfo(s).key, abc: s.abc }))
+    .concat(DUETS.filter((x) => duetGroup(x) === group)
+      .map((x) => ({ id: voiceId(x, 'A'), title: x.title, key: shownInfo(x).key, abc: x.abc, duet: x })));
+  list.forEach((x) => { x.stage = songStage(x.duet ? voiceAbc(x.abc, 'A') : x.abc); });
+  return list.sort((a, b) => (a.stage || 99) - (b.stage || 99) || a.title.localeCompare(b.title, 'de'));
 }
 
 function viewHome(earn = true) {
@@ -444,18 +453,21 @@ function viewHome(earn = true) {
   // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
   // Cello (seit 0.48.0): eigene Lieder-Liste nach Stufe (celloSongsHome), keine Duette
   const nat = isNatural(), cello = isCello();
-  const groups = isGuitar() ? guitarSongsHome(p, d) : cello ? celloSongsHome(p, d) + duetsHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g) => {
-    const cards = SONGS.filter((s) => s.group === g.id).map((s) => `
-      <a class="card" href="#/lied/${esc(s.id)}">
-        <span class="card-title">${esc(s.title)}</span>
-        <span class="card-meta">${esc(shownInfo(s).key)} · ${esc(timeSig(s.abc))}</span>
-        ${p ? starsHtml(songResult(d, p.id, s.id).stars || 0) : ''}
+  const groups = isGuitar() ? guitarSongsHome(p, d) : cello ? celloSongsHome(p, d) + trioHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g, gi) => {
+    const cards = groupSongs(g.id).map((x) => `
+      <a class="card" href="#/lied/${esc(x.id)}">
+        <span class="card-title">${esc(x.title)}</span>
+        <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))} · ${x.stage ? `ab Stufe ${x.stage}` : 'noch nicht im Lernpfad'}</span>
+        ${!p ? '' : x.duet ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x.duet, v)).stars || 0)}`).join(' ')}</span>`
+    : starsHtml(songResult(d, p.id, x.id).stars || 0)}
       </a>`).join('');
-    return `<section><h2>${esc(g.title)}</h2>${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), hier die 1. Stimme – zweistimmig weiter unten.
-      Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.</p>` : ''}${g.id === 'jagdhorn' ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
+    return `<section><h2>${esc(g.title)}</h2>${gi === 0 && !nat ? `<p class="muted">Jedes Lied gibt es zweistimmig: A ist die Melodie, B die zweite Stimme.
+      Allein üben, mit der App oder zu zweit. Sortiert nach Schwierigkeit – „ab Stufe …“ heißt: ab dieser Stufe im Lernpfad
+      kennst du alle Töne und Rhythmen. Probieren darfst du jedes Lied.</p>` : ''}${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), zweistimmig: A ist die 1. Stimme, B die 2. Stimme
+      (Aufbruch zur Jagd hat bei Rosner nur eine Stimme). Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.</p>` : ''}${g.id === 'jagdhorn' ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
       nur mit den Naturtönen c' g' c'' e'' g''. Weitere Jagdsignale aus deinen Noten kannst du oben unter
       „Meine Stücke“ → „＋ Stück abtippen“ eingeben – sie bleiben nur auf diesem Gerät.</p>` : ''}<div class="cards">${cards}</div></section>`;
-  }).join('') + duetsHome(p, d);
+  }).join('');
   const st = p ? streak(d, p.id) : null;
   const b = backupStatus();
   app.innerHTML = `
@@ -921,6 +933,9 @@ function lagTip(lagMs, percent) {
 
 // ---------- Üben ----------
 function viewSong(id) {
+  // Alte Links auf die einstimmige Fassung öffnen Stimme A (seit 0.65.0)
+  if (canonId(id) !== id) { const q = location.hash.split('?')[1]; location.replace(`#/lied/${encodeURIComponent(canonId(id))}${q != null ? `?${q}` : ''}`); return; }
+  const oldId = oldIdOf(id);
   const base = songFor(id);
   if (!base) { location.hash = '#/'; return; }
   if (base.empty) { location.replace(`#/stueck/${base.own}`); return; }
@@ -983,7 +998,7 @@ function viewSong(id) {
   // Stelle üben startet mit dem Tempo des Lieds, die Tempo-Treppe schreibt es aber nicht zurück
   // (eine geschaffte Stelle bei 100 % heißt nicht, dass das ganze Lied so schnell geht)
   const pid = profile ? profile.id : '';
-  const startTempo = songTempo(pid, id, TEMPO_START);
+  const startTempo = songTempo(pid, id, oldId ? songTempo(pid, oldId, TEMPO_START) : TEMPO_START);
   // Klarinette kennt nur Namen (seit 0.39.0): eine Griff-Einstellung vom Trompeten-Profil zeigt dort die Namen
   const shownMarks = settings.noteMarks && !hasGrips() ? 'name' : settings.noteMarks;
   // Was im Kopfhörer klingt (seit 0.56.0); bei „Zusammen“ (mehrere Spieler) gibt es keinen Kopfhörer-Modus
@@ -1004,7 +1019,7 @@ function viewSong(id) {
     <div class="controls">
       <button class="play" id="play" type="button">${playLabel()}</button>
       <button class="demo" id="demo" type="button">${demoLabel()}</button>
-      ${profile && !loop ? todoChip(isTodo(profile, id)) : ''}
+      ${profile && !loop ? todoChip(isTodo(profile, id) || (!!oldId && isTodo(profile, oldId))) : ''}
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
       <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton"${both ? ' hidden' : ''}>🐢 Warte-Modus</button>
@@ -1121,8 +1136,9 @@ function viewSong(id) {
       // Mit der App (ohne Kopfhörer) / Zu zweit (seit 0.63.0): eigene Aufnahme des Duetts, die Begleitung ist schon drin
       const [key, mf, title] = both ? [duetRecId(), plainMix, dmode === 'zusammen' ? `👫 ${trio ? 'Zu dritt' : 'Zu zweit'} – letzte Aufnahme` : '🎶 Mit der App – letzte Aufnahme']
         : [song.id, mixFor, ''];
-      recCleanup.push(await showRecordings($('#recs'), profile.id, key, mf, title));
-      recCleanup.push(await showRecordings($('#done-rec'), profile.id, key, mf, title));
+      const old = !both && oldId && !OTHER_NOTES.includes(oldId) ? oldId : undefined;   // Aufnahmen der einstimmigen Fassung (seit 0.65.0)
+      recCleanup.push(await showRecordings($('#recs'), profile.id, key, mf, title, old));
+      recCleanup.push(await showRecordings($('#done-rec'), profile.id, key, mf, title, old));
     } catch (e) { /* ohne Aufnahmen weiter */ }
   };
   cleanup.push(() => { recCleanup.forEach((f) => f()); if (rec) rec.cancel(); });
@@ -1322,7 +1338,7 @@ function viewSong(id) {
   if ($('#todo')) $('#todo').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     let on = false;
-    try { await mutate((d) => { on = toggleTodo(d, pid, id); }); } catch (err) { return; }
+    try { await mutate((d) => { on = toggleTodo(d, pid, id, oldId ? [oldId] : []); }); } catch (err) { return; }
     setTodoChip(btn, on);
   });
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen

@@ -216,12 +216,14 @@ export function todoList(p) {
 }
 export const isTodo = (p, id) => todoList(p).includes(id);
 // An/aus; gibt den neuen Zustand zurück
-export function toggleTodo(d, profileId, id) {
+// also = weitere Ids, die als dasselbe Stück gelten (alte einstimmige Fassung, seit 0.65.0) – beim Entfernen fallen sie mit weg
+export function toggleTodo(d, profileId, id, also = []) {
   const p = d.profiles.find((x) => x.id === profileId);
   if (!p || typeof id !== 'string' || !id) return false;
   const list = todoList(p);
-  const on = !list.includes(id);
-  p.todo = on ? list.concat(id).slice(-TODO_MAX) : list.filter((x) => x !== id);
+  const same = [id, ...also];
+  const on = !list.some((x) => same.includes(x));
+  p.todo = on ? list.concat(id).slice(-TODO_MAX) : list.filter((x) => !same.includes(x));
   return on;
 }
 
@@ -310,11 +312,14 @@ export function recordPlay(d, profileId, entry) {
   if (!entry.total) return { stars: 0, best: songResult(d, profileId, entry.song).stars || 0, record: false };
   const stars = starsFor(entry.ok, entry.total, entry.tempo, !!entry.help);
   const share = entry.ok / entry.total;
+  const byP0 = d.results[profileId] || {};
+  const prev = songResult(d, profileId, entry.song), existed = !!(byP0[entry.song] || (resultAlias[entry.song] && byP0[resultAlias[entry.song]]));   // mit dem Ergebnis der alten einstimmigen Fassung (seit 0.65.0)
   const byP = d.results[profileId] || (d.results[profileId] = {});
   const old = byP[entry.song];
   const better = !old || stars > old.stars || (stars === old.stars && share > old.share + 1e-9);
   if (better) byP[entry.song] = { stars, share: Math.round(share * 1000) / 1000, tempo: entry.tempo, level: entry.level, at, ...(entry.help ? { help: true } : {}) };
-  return { stars, best: Math.max(stars, old ? old.stars : 0), record: !!old && stars > old.stars };
+  const had = Number.isFinite(prev.stars) ? prev.stars : 0;
+  return { stars, best: Math.max(stars, had), record: existed && stars > had };
 }
 
 // ---------- Problem-Töne (seit 0.24.0) ----------
@@ -361,7 +366,17 @@ export function recordBlitz(d, profileId, { song, hits, total, ms, avgMs, level 
 }
 const entryFast = 3000;   // wie BLITZ_FAST_MS in blitz.js
 
-export const songResult = (d, profileId, songId) => ((d.results[profileId] || {})[songId]) || { stars: 0 };
+// Jedes Lied nur einmal (seit 0.65.0, docs/plan-lieder-einmal.md): Die zweistimmige Fassung ersetzt die einstimmige.
+// Ergebnisse unter der alten Id (z. B. 'muss-i-denn') zählen für Stimme A ('zw-muss-i-denn-a') – der bessere Wert
+// gewinnt. Gespeichert wird nichts umgeschrieben; app.js setzt die Zuordnung (neue Id → alte Id) je Instrument.
+let resultAlias = {};
+export function setResultAlias(map) { resultAlias = map || {}; }
+const betterResult = (a, b) => (!b ? a : !a ? b : b.stars > a.stars || (b.stars === a.stars && (b.share || 0) > (a.share || 0) + 1e-9) ? b : a);
+export const songResult = (d, profileId, songId) => {
+  const byP = d.results[profileId] || {};
+  const own = byP[songId], old = resultAlias[songId] ? byP[resultAlias[songId]] : null;
+  return betterResult(own, old) || { stars: 0 };
+};
 // Summe aller Sterne, seit 0.62.0 auch mit halben (z. B. 226,5). Fink-Album, Federfarben und Weihnachtsbaum zählen ganze: wholeStars.
 export const totalStars = (d, profileId) => Object.values(d.results[profileId] || {}).reduce((s, r) => s + (Number.isFinite(r.stars) ? r.stars : 0), 0);
 export const wholeStars = (d, profileId) => Math.floor(totalStars(d, profileId));
