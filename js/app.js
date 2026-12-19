@@ -8,7 +8,7 @@
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
-import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, pairAbc, duetBass } from './duets.js';
+import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass } from './duets.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear, finchWear } from './finch.js';
 import { instIcon } from './inst-icons.js';
@@ -65,7 +65,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.60.1';
+export const APP_VERSION = '0.61.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1083,6 +1083,15 @@ function viewSong(id) {
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
   let help = null;            // Note antippen → Name und Griff (js/notehelp.js, seit 0.19.0)
   let rec = null, recPending = null, newBest = false;   // Aufnahme des laufenden Durchgangs (seit 0.25.0)
+  let recStartAt = null, runGrid = null;   // Gleichlauf mit der Begleitung beim Anhören (seit 0.61.0, js/mixdown.js)
+  // Stelle des Musikbeginns in der Aufnahme (Uhren) und erster erkannter Ton laut Bewertung – siehe docs/plan-aufnahme-mix.md
+  const recSync = (r) => {
+    if (recStartAt == null || !runGrid || !r || !r.diag) return null;
+    const lat = Number(r.diag.latencyMs) || 0;
+    const f = (r.diag.frames || []).find((x) => x[1] != null && x[0] > -400);
+    return { clock: Math.round(runGrid.musicAt + lat - recStartAt), first: f ? f[0] : null, gate: r.diag.gate || null,
+      qpm: Math.round(song.qpm * Number(tempo.value)) / 100 };
+  };
   let tapL = null;            // Rhythmus tippen: „Mikrofon“ aus der Tipp-Fläche (seit 0.27.0)
   let tapRun = false;         // läuft/lief der Durchgang mit Tippen?
   let helpRun = false;        // Kopfhörer: eigene Stimme lief leise mit (Hilfe → höchstens 2 Sterne, seit 0.56.0)
@@ -1094,8 +1103,8 @@ function viewSong(id) {
     recCleanup.forEach((f) => f()); recCleanup = [];
     if (!profile || loop) return;
     try {
-      recCleanup.push(await showRecordings($('#recs'), profile.id, song.id));
-      recCleanup.push(await showRecordings($('#done-rec'), profile.id, song.id));
+      recCleanup.push(await showRecordings($('#recs'), profile.id, song.id, mixFor));
+      recCleanup.push(await showRecordings($('#done-rec'), profile.id, song.id, mixFor));
     } catch (e) { /* ohne Aufnahmen weiter */ }
   };
   cleanup.push(() => { recCleanup.forEach((f) => f()); if (rec) rec.cancel(); });
@@ -1186,6 +1195,7 @@ function viewSong(id) {
       if (stopMetro) { stopMetro(); stopMetro = null; }
       clicker.cancel();
       if (!grid) return;
+      if (player.mode === 'play') runGrid = grid;
       const st = loadSettings();
       stopMetro = startMetro(metroEl, grid, { keepRunning: st.metro });
       // Kopfhörer-Modus (seit 0.56.0): Klick auf jedem Schlag bis zum Ende – im Kopfhörer hört das Mikrofon ihn nicht
@@ -1240,7 +1250,7 @@ function viewSong(id) {
         const got = await recPending;
         recPending = null;
         if (got && profile) {
-          try { newBest = await keepRecording(profile.id, song.id, got, { ok: r.ok, total: r.total, tempo: Number(tempo.value), help: helpRun }); } catch (e) { /* Speicher voll o. ä. */ }
+          try { newBest = await keepRecording(profile.id, song.id, got, { ok: r.ok, total: r.total, tempo: Number(tempo.value), help: helpRun, sync: recSync(r) }); } catch (e) { /* Speicher voll o. ä. */ }
           await showRecs();
         }
       }
@@ -1451,12 +1461,47 @@ function viewSong(id) {
     // Aufnahme (seit 0.25.0): nur im Tempo, nicht beim Üben einer Stelle; Einstellung „Aufnehmen“
     if (rec) { rec.cancel(); rec = null; }
     if (listen && !loop && !waitOf.get(id) && profile && loadSettings().record) rec = listen.listener.startRecording();
+    recStartAt = rec ? performance.now() : null;
+    runGrid = null;
     if (waitOf.get(id)) {
       if (!listen) { msg.textContent = s.listen ? msg.textContent : 'Der Warte-Modus braucht das Mikrofon: unter Einstellungen „Zuhören“ einschalten.'; msg.hidden = false; return; }
       player.startWait({ listener: listen.listener, simErrors: listen.simErrors === 'fehler' || listen.simErrors === 'spaet' });
       return;
     }
     startRun(listen);
+  }
+
+  // Aufnahme mit Begleitung anhören (seit 0.61.0, js/mixdown.js, docs/plan-aufnahme-mix.md): Was beim Anhören
+  // dazukommen kann – bei Duetten die andere Stimme (Cello-Profil: A und B) und der Cello-Bass, sonst das Klavier.
+  // Nur Aufnahmen mit Gleichlauf-Angaben (sync); ältere spielen wie bisher im Abspieler des Browsers.
+  function mixFor(entry) {
+    if (!entry || !entry.sync || !(entry.sync.qpm > 0) || loop || !window.ABCJS || !ABCJS.synth) return null;
+    const s = loadSettings();
+    const choices = [];
+    if (duet) {
+      choices.push({ id: 'voice', label: celloVoice ? '🎶 + Stimme A und B' : `🎶 + Stimme ${other}`, on: true });
+      if (duet.bass && !celloVoice) choices.push({ id: 'cello', label: '🎻 + Cello', on: !!s.duetCello });
+    } else if (!ex && /"[A-H]/.test(song.abc)) choices.push({ id: 'piano', label: '🎹 Klavier', on: true });
+    if (!choices.length) return null;
+    return { entry, choices, planFor: mixPlan, title: song.title, minHz: instrument.minHz, program: instrument.program };
+  }
+  function mixPlan(sel) {
+    const s = loadSettings();
+    if (!duet) return sel.piano ? { abc: pianoAbc(song.abc, instrument.transpose), voicesOff: [0], midiTranspose: instrument.transpose } : null;
+    const plain = (abc) => chordsForDisplay(abc, { show: false, steps: 0, notation: s.notation });
+    if (celloVoice) {
+      return sel.voice ? { abc: pairAbc(plain(duet.raw), { A: choiceInst('trompete'), B: choiceInst('klarinette') }, { programs: duet.programs, bass: duet.bass }),
+        voicesOff: [duet.index], midiTranspose: 0 } : null;
+    }
+    if (!sel.voice && !sel.cello) return null;
+    const off = [duet.index].concat(sel.voice ? [] : [TRIO.indexOf(other)]);
+    const pt = canPair ? s.duetPartner[myChoice] || '' : '';
+    const pi = pt && pt !== myChoice ? choiceInst(pt) : null;
+    if (sel.cello || pi) {
+      return { abc: pairAbc(plain(duet.raw), { [duet.voice]: instrument, [other]: pi || instrument }, { programs: pi ? null : duet.programs, bass: sel.cello ? duet.bass : null }),
+        voicesOff: off, midiTranspose: 0 };
+    }
+    return { abc: plain(duet.abc), voicesOff: off, midiTranspose: instrument.transpose };
   }
 
   // Kopfhörer-Modus (seit 0.56.0): Was die App in den Kopfhörer spielt – null = nichts (nur Klick oder ganz still)
