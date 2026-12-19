@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.60.1 – 19.12.2026
+- **Lautstärke im Kopfhörer leichter einstellen.** Der Regler ist jetzt so groß wie der Tempo-Regler, mit Knöpfen „−“ und „+“ (je 10 %) und der Zahl daneben.
+
 ## 0.60.0 – 19.12.2026
 - **Das Notenblatt scrollt früher.** Einen Schlag bevor der Ball in die nächste Zeile springt, steht diese schon in der Mitte – so kannst du vorauslesen.
 - **Mehrstimmige Noten sind kleiner.** Stehen zwei oder drei Stimmen untereinander (Mitspielen, Zusammen, Trio), werden die Noten etwa ein Viertel kleiner gezeichnet. So passen mehr Zeilen auf den Bildschirm, gerade im Querformat. Einstimmige Noten bleiben groß.

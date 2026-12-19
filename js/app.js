@@ -65,7 +65,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.60.0';
+export const APP_VERSION = '0.60.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1032,7 +1032,13 @@ function viewSong(id) {
       <span class="phones-what">${esc(phonesWhat)}</span>
       <button class="chip${settings.phonesClick ? ' on' : ''}" id="ph-click" type="button" aria-pressed="${settings.phonesClick}">🥁 Klick</button>
       <button class="chip${settings.phonesOwn ? ' on' : ''}" id="ph-own" type="button" aria-pressed="${settings.phonesOwn}" title="Deine eigene Stimme leise als Hilfe – dann höchstens 2 Sterne">🎵 Meine Stimme leise</button>
-      <label class="phones-vol">Lautstärke <input id="ph-vol" type="range" min="10" max="100" step="10" value="${settings.phonesVol}" aria-label="Lautstärke im Kopfhörer"></label>
+      <div class="phones-vol">
+        <span class="phones-vol-label">Lautstärke</span>
+        <button class="step" id="ph-vol-down" type="button" aria-label="Leiser">−</button>
+        <input id="ph-vol" type="range" min="10" max="100" step="10" value="${settings.phonesVol}" aria-label="Lautstärke im Kopfhörer">
+        <button class="step" id="ph-vol-up" type="button" aria-label="Lauter">+</button>
+        <b class="phones-vol-val" id="ph-vol-val">${settings.phonesVol} %</b>
+      </div>
     </div>` : ''}
     <p class="note-msg" id="msg" hidden></p>
     ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
@@ -1206,7 +1212,7 @@ function viewSong(id) {
       if (s === 'loading' && playing) playBtn.textContent = '⏳ Lädt …';
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
-      [tempo, $('#slower'), $('#faster'), $('#phones'), $('#ph-click'), $('#ph-own'), $('#ph-vol')].forEach((b) => { if (b) b.disabled = busy; });
+      [tempo, $('#slower'), $('#faster'), $('#phones'), $('#ph-click'), $('#ph-own'), $('#ph-vol'), $('#ph-vol-down'), $('#ph-vol-up')].forEach((b) => { if (b) b.disabled = busy; });
       if (busy && help) help.hide();   // still beim Spielen (Regel 2): Kärtchen weg, Ton aus
       if (busy) { pauseAll(app); $('#recs').hidden = true; }
       else if ($('#recs').innerHTML) $('#recs').hidden = false;
@@ -1504,7 +1510,17 @@ function viewSong(id) {
   }); };
   phToggle('#ph-click', 'phonesClick');
   phToggle('#ph-own', 'phonesOwn');
-  if ($('#ph-vol')) $('#ph-vol').addEventListener('change', () => saveSettings({ phonesVol: Number($('#ph-vol').value) }));
+  // Lautstärke im Kopfhörer (seit 0.60.1 mit − / + und großem Regler wie beim Tempo – der kleine Regler ließ sich
+  // am iPad kaum treffen, Rückmeldung des Nutzers 19.12.2026)
+  if ($('#ph-vol')) {
+    const vol = $('#ph-vol');
+    const showVol = () => { $('#ph-vol-val').textContent = `${vol.value} %`; };
+    const setVol = (v) => { vol.value = String(Math.min(100, Math.max(10, v))); showVol(); saveSettings({ phonesVol: Number(vol.value) }); };
+    vol.addEventListener('input', showVol);
+    vol.addEventListener('change', () => setVol(Number(vol.value)));
+    $('#ph-vol-down').addEventListener('click', () => setVol(Number(vol.value) - 10));
+    $('#ph-vol-up').addEventListener('click', () => setVol(Number(vol.value) + 10));
+  }
 
   showTempo(false);
   tempo.addEventListener('input', () => showTempo());
