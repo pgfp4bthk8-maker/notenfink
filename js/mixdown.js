@@ -94,9 +94,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  * Abspieler mit Begleitung in el aufbauen.
  * opts = { entry (Aufnahme mit blob und sync), choices: [{ id, label, on }], planFor(sel) → plan | null,
  *          title (für den Dateinamen), minHz, program }
+ * Ohne choices (seit 0.63.0: Aufnahme „Zu zweit“/„Mit der App“, die Begleitung ist schon drin) gibt es keinen Regler,
+ * und „Als Datei speichern“ bietet die Aufnahme selbst zum Teilen an – ohne Mischen.
  * → { pause(), destroy() }
  */
 export function mountMixer(el, opts) {
+  const plain = !opts.choices.length;
   const sel = {};
   opts.choices.forEach((c) => { sel[c.id] = !!c.on; });
   el.innerHTML = `<div class="mix">
@@ -105,9 +108,9 @@ export function mountMixer(el, opts) {
         <input class="mix-seek" type="range" min="0" max="1000" value="0" aria-label="Stelle">
         <span class="mix-time">0:00</span>
       </div>
-      <div class="mix-row mix-chips">${opts.choices.map((c) => `<button class="chip${sel[c.id] ? ' on' : ''}" type="button" data-mix="${esc(c.id)}" aria-pressed="${sel[c.id]}">${esc(c.label)}</button>`).join('')}</div>
-      <label class="mix-bal"><span>Ich</span><input class="mix-balance" type="range" min="0" max="100" step="5" value="50" aria-label="Lautstärke: ich oder Begleitung"><span>Begleitung</span></label>
-      <div class="mix-row"><button class="chip mix-save" type="button">💾 Gemischt speichern</button><span class="mix-msg muted"></span></div>
+      <div class="mix-row mix-chips"${plain ? ' hidden' : ''}>${opts.choices.map((c) => `<button class="chip${sel[c.id] ? ' on' : ''}" type="button" data-mix="${esc(c.id)}" aria-pressed="${sel[c.id]}">${esc(c.label)}</button>`).join('')}</div>
+      <label class="mix-bal"${plain ? ' hidden' : ''}><span>Ich</span><input class="mix-balance" type="range" min="0" max="100" step="5" value="50" aria-label="Lautstärke: ich oder Begleitung"><span>Begleitung</span></label>
+      <div class="mix-row"><button class="chip mix-save" type="button">${plain ? '💾 Als Datei speichern' : '💾 Gemischt speichern'}</button><span class="mix-msg muted"></span></div>
       <div class="mix-row mix-out" hidden></div>
     </div>`;
   const $ = (s) => el.querySelector(s);
@@ -222,9 +225,28 @@ export function mountMixer(el, opts) {
     if (was) play();
   }));
 
+  // Fertige Datei zum Teilen oder Herunterladen anbieten
+  function offer(blob, type) {
+    const ext = /mp4|m4a|aac/.test(type) ? 'm4a' : /webm/.test(type) ? 'webm' : 'audio';
+    const d = new Date();
+    const name = `${slug(opts.title)}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.${ext}`;
+    const file = window.File ? new File([blob], name, { type }) : blob;
+    if (outUrl) URL.revokeObjectURL(outUrl);
+    outUrl = URL.createObjectURL(blob);
+    const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [file] }));
+    const out = $('.mix-out');
+    out.innerHTML = `${canShare ? '<button class="chip on mix-share" type="button">📤 Teilen</button>' : ''}<a class="chip" href="${outUrl}" download="${esc(name)}">⬇️ Herunterladen</a>`;
+    out.hidden = false;
+    msg.textContent = `Fertig: ${name} (${(blob.size / 1048576).toFixed(1)} MB)`;
+    if (canShare) out.querySelector('.mix-share').addEventListener('click', () => {
+      navigator.share({ files: [file], title: opts.title }).catch(() => { /* abgebrochen */ });
+    });
+  }
+
   // Gemischt speichern: einmal stumm in Echtzeit durchspielen und mit MediaRecorder aufnehmen (m4a, Chrome: webm)
   $('.mix-save').addEventListener('click', async () => {
     if (exporting) { exporting.cancel(); return; }
+    if (plain) { pause(); offer(opts.entry.blob, opts.entry.mime || opts.entry.blob.type || 'audio/mp4'); return; }
     if (busy || !window.MediaRecorder) { if (!window.MediaRecorder) msg.textContent = 'Dieser Browser kann keine Datei mischen.'; return; }
     pause();
     busy = true;
@@ -252,21 +274,7 @@ export function mountMixer(el, opts) {
       if (cancelled) return;
       finish();
       const type = recorder.mimeType || mime || 'audio/mp4';
-      const ext = /mp4|m4a|aac/.test(type) ? 'm4a' : /webm/.test(type) ? 'webm' : 'audio';
-      const d = new Date();
-      const name = `${slug(opts.title)}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.${ext}`;
-      const blob = new Blob(chunks, { type });
-      const file = window.File ? new File([blob], name, { type }) : blob;
-      if (outUrl) URL.revokeObjectURL(outUrl);
-      outUrl = URL.createObjectURL(blob);
-      const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [file] }));
-      const out = $('.mix-out');
-      out.innerHTML = `${canShare ? '<button class="chip on mix-share" type="button">📤 Teilen</button>' : ''}<a class="chip" href="${outUrl}" download="${esc(name)}">⬇️ Herunterladen</a>`;
-      out.hidden = false;
-      msg.textContent = `Fertig: ${name} (${(blob.size / 1048576).toFixed(1)} MB)`;
-      if (canShare) out.querySelector('.mix-share').addEventListener('click', () => {
-        navigator.share({ files: [file], title: opts.title }).catch(() => { /* abgebrochen */ });
-      });
+      offer(new Blob(chunks, { type }), type);
     };
     recorder.start();
     uiTimer = setInterval(() => { msg.textContent = `🎚️ Mische … ${fmtTime((ctx.currentTime - at) * 1000)} / ${fmtTime(total)}`; }, 250);

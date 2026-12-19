@@ -54,7 +54,7 @@ const markModes = () => (hasGrips() ? MARK_MODES : ['', 'name']);
 const markIcon = () => (!hasGrips() ? '🔤' : usesSlide() ? '🔢' : isCello() ? '🎻' : isGuitar() ? '🎸' : '🎺');
 const tapHint = () => `👆 Tippe eine Note an – dann siehst du ihren Namen${hasGrips() ? ` und den ${gripWord()}` : ''}.`;
 const markLabel = (mode) => (!mode ? markWord() : mode === 'griff' ? markWord() : mode === 'beide' ? `Namen + ${markWord()}` : MARK_LABEL[mode] || markWord());
-import { keepRecording, showRecordings, pauseAll } from './recordings.js';
+import { keepRecording, keepPlainRecording, showRecordings, pauseAll } from './recordings.js';
 import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { viewTuner, tuneOffset, tuneTip } from './tuner.js';
 import { viewChordTest } from './chord-view.js';
@@ -65,7 +65,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.62.0';
+export const APP_VERSION = '0.63.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -182,10 +182,12 @@ const TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 6
 const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
 // Zweistimmige Stücke (seit 0.39.0): 'allein' | 'mit' (App spielt die andere Stimme) | 'zusammen' (zwei Spieler), je Stück
 const duetModeOf = new Map();
+// Namen seit 0.63.0 (Rückmeldung des Nutzers 19.12.2026: „Mitspielen“ und „Zusammen“ wurden verwechselt) mit Unterzeile:
+// wer spielt? Die Ids bleiben.
 const DUET_MODES = [
-  { id: 'allein', label: '🎯 Allein' },
-  { id: 'mit', label: '🎶 Mitspielen' },
-  { id: 'zusammen', label: '👫 Zusammen' },
+  { id: 'allein', label: '🎯 Allein', sub: () => 'nur deine Stimme' },
+  { id: 'mit', label: '🎶 Mit der App', sub: (o) => `die App spielt ${o.length > 1 ? 'Stimmen' : 'Stimme'} ${o} dazu` },
+  { id: 'zusammen', label: (trio) => (trio ? '👫 Zu dritt' : '👫 Zu zweit'), sub: (o, trio) => (trio ? 'drei spielen live' : 'zwei Kinder spielen live') },
 ];
 // Warte-Modus je Lied an/aus (seit 0.22.0). Seit 0.30.1 auf dem Gerät gemerkt (Einstellung waitSongs):
 // Das iPad beendet Web-Apps oft im Hintergrund – danach war der Warte-Modus aus und „Los“ lief im Tempo durch.
@@ -961,16 +963,17 @@ function viewSong(id) {
   // nur bei Duetten (bis 0.52.0 auch ohne Duett ausgewertet → Absturz beim Öffnen jedes Lieds ohne zweite Stimme)
   const others = !duet ? '' : celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
     : `Stimme ${other} (klingt wie ${partnerInst ? esc(partnerInst.short) : esc(duet.sounds[other])})${trio ? ' und den Cello-Bass (Stimme C)' : ''}`;
-  const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
+  const trioSet = !!duet && !!duet.bass && (celloVoice || loadSettings().duetCello);   // Cello-Bass dabei, falls mehrere spielen
+  const playLabel = () => (dmode === 'mit' ? '▶ Los mit der App' : dmode === 'zusammen' ? (trio ? '▶ Los (zu dritt)' : '▶ Los (zu zweit)') : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');
   const duetTip = !duet ? '' : phonesMit
-    ? `🎧 <b>Mitspielen mit Kopfhörer:</b> Die App spielt ${others} in den Kopfhörer, du spielst Stimme ${duet.voice} – die App hört zu, mit Farben und Sternen wie bei „Allein“.`
+    ? `🎧 <b>Mit der App, mit Kopfhörer:</b> Die App spielt ${others} in den Kopfhörer, du spielst Stimme ${duet.voice} – die App hört zu, mit Farben und Sternen wie bei „Allein“.`
     : dmode === 'mit'
-    ? `🎶 <b>Mitspielen:</b> Die App spielt ${others}, du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben. Mit 🎧 Kopfhörer hört die App zu und gibt Sterne.`
+    ? `🎶 <b>Mit der App:</b> Die App spielt ${others} über den Lautsprecher, du spielst Stimme ${duet.voice} dazu. Die App nimmt auf, bewertet aber nicht.`
     : dmode === 'zusammen'
-      ? (trio ? `👫 <b>Zusammen:</b> Für drei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)}, Stimme C fürs Cello (unten), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
-        : mixed ? `👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
-        : '👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.')
+      ? (trio ? `👫 <b>Zu dritt:</b> Für drei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)}, Stimme C fürs Cello (unten), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.`
+        : mixed ? `👫 <b>Zu zweit:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.`
+        : '👫 <b>Zu zweit:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.')
       : `🎯 <b>Allein:</b> Nur Stimme ${duet.voice} (${esc(duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
   const hasChords = !ex && /"[A-H]/.test(both ? duet.abc : song.abc);
   const settings = loadSettings();
@@ -1026,7 +1029,7 @@ function viewSong(id) {
       ${celloVoice ? '<span class="chip on" aria-current="true">C · Cello</span>'
     : VOICES.map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v}</a>`).join('')}
       <span class="duet-label">So üben</span>
-      ${DUET_MODES.map((m) => `<button class="chip${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${m.label}</button>`).join('')}
+      ${DUET_MODES.map((m) => `<button class="chip dmode${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${typeof m.label === 'function' ? m.label(trioSet) : m.label}<small>${esc(m.sub(celloVoice ? 'A und B' : other, trioSet))}</small></button>`).join('')}
       ${canPair && withOthers && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme C: Bass fürs Cello">🎻 + Cello</button>` : ''}
       ${canPair && withOthers ? `<span class="duet-label" id="partner-lbl">Stimme ${other} für</span>
       <div class="inst-pick small duet-partner" id="partner" role="radiogroup" aria-labelledby="partner-lbl">
@@ -1046,6 +1049,10 @@ function viewSong(id) {
         <button class="step" id="ph-vol-up" type="button" aria-label="Lauter">+</button>
         <b class="phones-vol-val" id="ph-vol-val">${settings.phonesVol} %</b>
       </div>
+    </div>` : ''}
+    ${dmode === 'mit' && !settings.phones ? `<div class="phones-nudge">
+      <span>🎧 <b>Ohne Kopfhörer hört die App nicht zu</b> – keine Farben, keine Sterne. Mit Kabel-Kopfhörer spielt sie ${celloVoice ? 'Stimme A und B' : `Stimme ${other}`} in den Kopfhörer und gibt Sterne.</span>
+      <button class="chip on" id="phones-nudge" type="button">🎧 Kopfhörer einschalten</button>
     </div>` : ''}
     <p class="note-msg" id="msg" hidden></p>
     ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
@@ -1110,14 +1117,25 @@ function viewSong(id) {
     recCleanup.forEach((f) => f()); recCleanup = [];
     if (!profile || loop) return;
     try {
-      recCleanup.push(await showRecordings($('#recs'), profile.id, song.id, mixFor));
-      recCleanup.push(await showRecordings($('#done-rec'), profile.id, song.id, mixFor));
+      // Mit der App (ohne Kopfhörer) / Zu zweit (seit 0.63.0): eigene Aufnahme des Duetts, die Begleitung ist schon drin
+      const [key, mf, title] = both ? [duetRecId(), plainMix, dmode === 'zusammen' ? `👫 ${trio ? 'Zu dritt' : 'Zu zweit'} – letzte Aufnahme` : '🎶 Mit der App – letzte Aufnahme']
+        : [song.id, mixFor, ''];
+      recCleanup.push(await showRecordings($('#recs'), profile.id, key, mf, title));
+      recCleanup.push(await showRecordings($('#done-rec'), profile.id, key, mf, title));
     } catch (e) { /* ohne Aufnahmen weiter */ }
   };
   cleanup.push(() => { recCleanup.forEach((f) => f()); if (rec) rec.cancel(); });
   cleanup.push(() => { if (stopMetro) stopMetro(); });
   const clicker = createClicker();   // Klick beim Einzählen (Einstellung countClick)
   cleanup.push(() => clicker.close());
+
+  // Aufnahme „Mit der App“ / „Zu zweit“ speichern (seit 0.63.0, ohne Bewertung, nur die letzte)
+  async function keepDuetRec(pending, ms) {
+    const got = await pending;
+    if (!got || !profile) return;
+    try { await keepPlainRecording(profile.id, duetRecId(), got, { ms, tempo: Number(tempo.value), mode: dmode }); } catch (e) { /* Speicher voll o. ä. */ }
+    await showRecs();
+  }
 
   // Durchgang eintragen: Übe-Zeit, Serie und – wenn zugehört wurde – Sterne
   async function record(r) {
@@ -1175,7 +1193,13 @@ function viewSong(id) {
     }
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!';
-      if (both) { detail.innerHTML = '<span class="muted">Beim Mitspielen und Zusammenspielen gibt es keine Sterne – die Übe-Zeit zählt. Sterne gibt es bei „🎯 Allein“.</span>'; return; }
+      // Warum keine Sterne? (seit 0.63.0 je Art erklärt)
+      if (both) {
+        detail.innerHTML = dmode === 'zusammen'
+          ? `<span class="muted">${trio ? 'Zu dritt' : 'Zu zweit'} hört die App nicht zu – mehrere Instrumente gleichzeitig kann sie nicht bewerten. Die Übe-Zeit zählt, eure Aufnahme steht unten.</span>`
+          : '<span class="muted">Ohne Kopfhörer hört die App nicht zu – deshalb keine Farben und keine Sterne. Die Übe-Zeit zählt.<br>Sterne gibt es bei „🎯 Allein“ oder mit 🎧 Kopfhörer bei „🎶 Mit der App“.</span>';
+        return;
+      }
       // Ohne Zuhören keine Sterne (seit 0.31.0 erklärt)
       detail.innerHTML = loadSettings().listen ? '' : '<span class="muted">Sterne gibt es, wenn die App zuhört: Einstellungen → Zuhören.</span> <a href="#/sterne">Wie gibt es Sterne? ›</a>';
       return;
@@ -1234,6 +1258,7 @@ function viewSong(id) {
       if (busy) { pauseAll(app); $('#recs').hidden = true; }
       else if ($('#recs').innerHTML) $('#recs').hidden = false;
       if (s === 'stop' && rec) { rec.cancel(); rec = null; }
+      if (s === 'done' && rec && both) { keepDuetRec(rec.stop(), performance.now() - (playStart || performance.now())); rec = null; }
       if (s === 'done' && rec) { recPending = rec.stop(); rec = null; }
       if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; albumNew = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
@@ -1435,9 +1460,19 @@ function viewSong(id) {
     // Zweistimmig: ohne Mikrofon. Mitspielen = App spielt die andere Stimme (eigene stumm), Zusammen = nur Ball und Cursor
     if (both) {
       expectResult = false; tapRun = false; msg.hidden = true;
+      // Aufnahme ohne Bewertung (seit 0.63.0): Das Mikrofon hört beide Kinder bzw. Kind und Lautsprecher
+      if (rec) { rec.cancel(); rec = null; }
+      if (profile && s.record) {
+        try {
+          const first = !listener;
+          const l = await getListener();
+          if (first) mountMicBadge($('#mic'), l);
+          rec = l.startRecording();
+        } catch (e) { rec = null; /* ohne Mikrofon: spielen geht trotzdem, nur ohne Aufnahme */ }
+      }
       if (dmode === 'zusammen') { player.start(Number(tempo.value), null); return; }
       try { await player.startDemo(Number(tempo.value), { voicesOff: [duet.index], accomp: true }); } catch (e) {
-        msg.textContent = 'Mitspielen geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
+        msg.textContent = '„Mit der App“ geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
         msg.hidden = false;
       }
       return;
@@ -1482,6 +1517,14 @@ function viewSong(id) {
   // Aufnahme mit Begleitung anhören (seit 0.61.0, js/mixdown.js, docs/plan-aufnahme-mix.md): Was beim Anhören
   // dazukommen kann – bei Duetten die andere Stimme (Cello-Profil: A und B) und der Cello-Bass, sonst das Klavier.
   // Nur Aufnahmen mit Gleichlauf-Angaben (sync); ältere spielen wie bisher im Abspieler des Browsers.
+  // Aufnahme-Schlüssel für „Mit der App“ und „Zu zweit“ (seit 0.63.0): je Stück und Art, getrennt von „Allein“
+  function duetRecId() { return `${duet.id}-${dmode === 'zusammen' ? 'zu-zweit' : 'mit-app'}`; }
+  function plainMix(entry) {
+    if (!entry || !entry.blob) return null;
+    return { entry, choices: [], planFor: () => null, title: `${duet.title} ${dmode === 'zusammen' ? (trio ? 'zu dritt' : 'zu zweit') : 'mit der App'}`,
+      minHz: instrument.minHz, program: instrument.program };
+  }
+
   function mixFor(entry) {
     if (!entry || !entry.sync || !(entry.sync.qpm > 0) || loop || !window.ABCJS || !ABCJS.synth) return null;
     const s = loadSettings();
@@ -1549,6 +1592,7 @@ function viewSong(id) {
   }
 
   // Kopfhörer-Modus an/aus (seit 0.56.0): beim ersten Einschalten nachfragen, ob Kopfhörer eingesteckt sind
+  if ($('#phones-nudge')) $('#phones-nudge').addEventListener('click', () => { if ($('#phones')) $('#phones').click(); });
   if ($('#phones')) $('#phones').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     const s = loadSettings();

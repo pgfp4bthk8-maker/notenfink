@@ -726,6 +726,14 @@ body.tapping { padding-bottom: 160px; }
 /* Zweistimmige Stücke (seit 0.39.0): Stimme und Übe-Art wählen; beim Mitspielen tritt die andere Stimme zurück */
 .duet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 10px; }
 .duet-label { font-weight: 800; color: var(--muted); margin-left: 6px; }
+/* Abspieler ohne Begleitung (seit 0.63.0): versteckte Zeilen wirklich verstecken (display: flex schlägt sonst hidden) */
+.mix [hidden] { display: none !important; }
+/* Duett-Arten mit Unterzeile: wer spielt? (seit 0.63.0) */
+.chip.dmode { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; padding-top: 6px; padding-bottom: 6px; }
+.chip.dmode small { font-size: 12px; font-weight: 600; opacity: 0.8; }
+.phones-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; padding: 10px 12px;
+  border: 2px solid var(--orange); border-radius: 14px; background: var(--card); }
+.phones-nudge span { flex: 1 1 260px; }
 .duet-bar a.chip { display: inline-flex; align-items: center; text-decoration: none; min-width: 52px; justify-content: center; }
 .duet-stars { display: block; font-size: 14px; font-weight: 800; color: var(--muted); }
 .duet-stars .stars { margin-right: 6px; }

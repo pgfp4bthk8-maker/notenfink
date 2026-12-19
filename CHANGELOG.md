@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.63.0 – 19.12.2026
+- **Klarere Knöpfe bei zweistimmigen Stücken.** Unter jedem Knopf steht jetzt, wer spielt:
+  - **🎯 Allein** – nur deine Stimme, mit Farben und Sternen.
+  - **🎶 Mit der App** (vorher „Mitspielen“) – die App spielt die andere Stimme dazu.
+  - **👫 Zu zweit** (vorher „Zusammen“) – zwei Kinder spielen live am selben iPad. Mit Cello heißt es „Zu dritt“.
+- **Hinweis zum Kopfhörer.** Bei „Mit der App“ ohne Kopfhörer steht über den Noten, dass die App dann nicht zuhört und keine Sterne gibt – mit einem Knopf, der den 🎧 Kopfhörer-Modus gleich einschaltet.
+- **Aufnahme auch bei „Mit der App“ und „Zu zweit“.** Die App nimmt jetzt auch hier auf (ohne Bewertung). Zu zweit ist die Aufnahme gleich das fertige Duett. Mit „💾 Als Datei speichern“ kannst du sie verschicken. Diese Aufnahmen werden getrennt gespeichert und überschreiben deine „Allein“-Aufnahme nicht.
+- Nach einem Durchgang ohne Sterne erklärt das Ergebnis-Fenster, warum – und wie es Sterne gibt.
+
 ## 0.62.0 – 19.12.2026
 - **Fast richtig ist jetzt gelbgrün statt rot.** Stimmt der Ton und war nur der Einsatz etwas zu spät oder zu früh, die Note etwas zu kurz oder der Ton nicht ganz sauber, färbt sich die Note gelbgrün. Rot bleibt für falsche Töne, nicht gespielte Noten und Einsätze weit neben dem Ball.
   - Auf „locker“ zählen gelbgrüne Noten wie richtige, auf „normal“ und „streng“ halb.
