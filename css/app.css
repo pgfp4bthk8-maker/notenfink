@@ -95,8 +95,11 @@ button.card { font: inherit; text-align: left; cursor: pointer; color: inherit; 
 .phones-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 8px 12px;
   border-radius: 14px; background: var(--soft); border: 2px dashed var(--line); }
 .phones-what { font-size: 14px; color: var(--muted); flex: 1 1 160px; }
-.phones-vol { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.phones-vol input { width: 120px; }
+.phones-vol { display: flex; align-items: center; gap: 10px; flex: 1 1 100%; max-width: 520px; font-size: 16px; }
+.phones-vol input[type=range] { flex: 1; min-width: 0; height: 44px; accent-color: var(--orange); }
+.phones-vol .step { width: 48px; height: 48px; font-size: 28px; }
+.phones-vol .step:disabled, .phones-vol input:disabled { opacity: .4; }
+.phones-vol-val { min-width: 3.2em; text-align: right; }
 .card.profile .card-title { display: flex; align-items: center; gap: 8px; }
 .home-inst { display: inline-block; vertical-align: middle; margin-left: 4px; line-height: 0; }
 .new-profile select { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); max-width: 100%; }
