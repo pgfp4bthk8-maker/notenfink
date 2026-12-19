@@ -9,7 +9,7 @@
 // Federfarben ab 300 Sternen (FEATHERS). Dazu profile.finch.color (gewählte Farbe) und colorsSeen (Anzahl gesehener
 // Farben, für „Neu!“) – beide dürfen fehlen.
 
-import { totalStars, unlockedStage, streak } from './store.js';
+import { wholeStars as totalStars, unlockedStage, streak } from './store.js';
 import { finchSvg, featherSwatch } from './finch.js';
 import { xmasSeason, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
 

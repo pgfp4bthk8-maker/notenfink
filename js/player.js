@@ -264,7 +264,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   }
 
   // ---------- Bewertung ----------
-  const clearMarks = () => svg.querySelectorAll('.nf-ok, .nf-bad').forEach((n) => n.classList.remove('nf-ok', 'nf-bad'));
+  const clearMarks = () => svg.querySelectorAll('.nf-ok, .nf-bad, .nf-near').forEach((n) => n.classList.remove('nf-ok', 'nf-bad', 'nf-near'));
 
   // Zeitpunkt eines Messpunkts auf der Zeitachse der Noten (ms ab Musikbeginn, Mikrofon-Verzögerung abgezogen)
   const scoreTime = (t) => t - run.latency - run.musicStart;
@@ -289,7 +289,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       run.offsets.push(r.onset - orig.start);
       if (L.follow) run.lag = followLag(run.offsets, run.lag);
     }
-    orig.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : 'nf-bad'));
+    // grün = richtig, gelbgrün = fast richtig (seit 0.62.0), rot = daneben
+    orig.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : r.near ? 'nf-near' : 'nf-bad'));
   }
 
   function evaluateDue(final) {
@@ -313,9 +314,13 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       const results = run.results.filter(Boolean);
       const notes = run.targets.map((t, i) => ({ t, r: run.results[i] })).filter((x) => x.r && x.t.midi != null);
       const reasons = {};
-      run.results.forEach((r) => { if (r && !r.ok) reasons[r.reason] = (reasons[r.reason] || 0) + 1; });
+      run.results.forEach((r) => { if (r && !r.ok && !r.near) reasons[r.reason] = (reasons[r.reason] || 0) + 1; });
       // lagMs: wie weit das Kind im Schnitt hinter dem Ball lag (Median, ms; negativ = davor; null = zu wenig gehört)
-      const summary = { total: notes.length, ok: notes.filter((x) => x.r.ok).length, all: results.length, allOk: results.filter((r) => r.ok).length, reasons, lagMs: averageLag(run.offsets), follow: !!L.follow };
+      // ok = gezählte Noten: richtige + fast richtige × L.near (locker ganz, normal/streng halb – seit 0.62.0, kann .5 sein);
+      // okStrict = nur die grünen, near = Anzahl fast richtiger, nearWeight = wie sie zählen
+      const strict = notes.filter((x) => x.r.ok).length, near = notes.filter((x) => !x.r.ok && x.r.near).length;
+      const w = L.near == null ? 0 : L.near;
+      const summary = { total: notes.length, ok: strict + near * w, okStrict: strict, near, nearWeight: w, all: results.length, allOk: results.filter((r) => r.ok).length, reasons, lagMs: averageLag(run.offsets), follow: !!L.follow };
       // Messdaten zur Fehlersuche (z. B. Hall im Zimmer): was das Mikrofon wann gehört hat und wie jede Note bewertet wurde.
       // Zeiten in ms ab Musikbeginn, Verzögerung schon abgezogen; Tonhöhe notiert (MIDI, 60 = c').
       const r2 = (x, n) => (x == null ? null : Math.round(x * n) / n);
@@ -324,7 +329,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
         gate: r2(run.listener.gate, 10000), tempo: run.percent, lagMs: summary.lagMs,
         notes: run.targets.map((t, i) => {
           const r = run.results[i];
-          return { start: Math.round(t.start), end: Math.round(t.end), midi: t.midi, ok: r ? r.ok : null, reason: r ? r.reason : null,
+          return { start: Math.round(t.start), end: Math.round(t.end), midi: t.midi, ok: r ? r.ok : null, ...(r && r.near ? { near: true } : {}), reason: r ? r.reason : null,
             onset: r && r.onset != null ? Math.round(r.onset) : null, lag: r ? Math.round(r.lag || 0) : null };
         }),
         frames: run.frames.map((f) => [Math.round(scoreTime(f.t)), r2(f.midi, 100), r2(f.rms, 10000)]),

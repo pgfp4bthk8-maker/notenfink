@@ -3,6 +3,7 @@
 // Jeder Durchgang mit Mikrofon wird aufgenommen. Behalten werden je Übung die letzte und die beste Aufnahme.
 // Abspielen nur, wenn gerade nicht geübt wird (Regel 2) – mit dem Abspielknopf des Browsers.
 
+import { starNum } from './stars.js';
 import { saveRecording, loadRecording, recKey, starsFor } from './store.js';
 import { mountMixer, pauseMixers } from './mixdown.js';
 
@@ -35,7 +36,7 @@ export async function showRecordings(box, pid, song, mixFor) {
     if (!r || !(r.blob instanceof Blob)) return '';
     const url = URL.createObjectURL(r.blob);
     urls.push(url);
-    const score = r.total ? ` · ${r.ok} von ${r.total} richtig` : '';
+    const score = r.total ? ` · ${starNum(r.ok)} von ${r.total} richtig` : '';
     const mix = mixFor ? mixFor(r) : null;
     if (mix) mixes.push(mix);
     return `<div class="rec-item"><div class="rec-label"><b>${label}</b> <span class="muted">${fmt(r.at)} · ${r.tempo} %${score}</span></div>

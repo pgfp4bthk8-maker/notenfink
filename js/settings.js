@@ -36,7 +36,14 @@ export const DEFAULTS = {
   // Tempo je Profil und Lied (seit 0.57.0, Issue #3): { <Profil-Id>: { <Lied-Id>: Prozent } }; fehlt = Starttempo.
   // Bewusst nur auf dem Gerät (wie waitSongs), nicht in der Sicherung – ein verlorenes Tempo ist schnell neu eingestellt.
   songTempo: {},
+  // Seit 0.62.0 sind alle Lieder 15 % langsamer (Zieltempo × 0,85). Gemerkte Tempi von vorher (tempoBase fehlt) werden
+  // beim Lesen umgerechnet, damit sie gleich schnell klingen (altes 85 % = neues 100 %); gespeichert wird mit tempoBase 2.
+  tempoBase: 2,
 };
+// Diese Ids haben ein eigenes Tempo, das sich in 0.62.0 nicht geändert hat: Übungen, Gitarren-Akkordwechsel, eigene Stücke,
+// Problem-Töne. Alles andere (Lieder, Duett-Stimmen zw-…, Begleiten bg-…) wird umgerechnet.
+const TEMPO_OWN = /^(ue-|ak-|st-|pt-|beispiel-)/;
+const TEMPO_FACTOR = 0.85;
 const WAIT_MAX = 300;   // so viele Ids werden höchstens gemerkt
 const TEMPO_KEEP = 300;  // so viele Lieder je Profil merkt sich das Tempo (die ältesten fallen heraus)
 export const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5;
@@ -74,8 +81,12 @@ export function loadSettings() {
         const m = raw.songTempo[pid];
         if (!m || typeof m !== 'object' || pid.length > 100) return;
         const keep = {};
+        const old = raw.tempoBase !== 2;
         Object.keys(m).filter((id) => id.length < 200 && tempoOk(m[id])).slice(-TEMPO_KEEP)
-          .forEach((id) => { keep[id] = Math.round(m[id] / TEMPO_STEP) * TEMPO_STEP; });
+          .forEach((id) => {
+            const v = old && !TEMPO_OWN.test(id) ? Math.min(TEMPO_MAX, m[id] / TEMPO_FACTOR) : m[id];
+            keep[id] = Math.round(v / TEMPO_STEP) * TEMPO_STEP;
+          });
         s.songTempo[pid] = keep;
       });
     }
