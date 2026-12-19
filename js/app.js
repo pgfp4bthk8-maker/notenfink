@@ -25,7 +25,8 @@ import { loadNews, recentNews, newsHtml } from './news.js';
 import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
-import { createClicker, countInClicks } from './click.js';
+import { createClicker, countInClicks, allClicks } from './click.js';
+import { pianoAbc } from './piano-accomp.js';
 import { attachNoteHelp } from './notehelp.js';
 import { chordsForDisplay } from './chords.js';
 import { pieceSong, newPiece, keyById } from './pieces.js';
@@ -62,7 +63,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.55.0';
+export const APP_VERSION = '0.56.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -164,6 +165,7 @@ function downloadText(name, text) {
 const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] })); } catch (e) { return false; } };
 
 // Tempo je Lied in Prozent, nur für diese Sitzung (dauerhaftes Speichern kommt mit den Profilen)
+const PHONES_OWN = 0.45;   // Kopfhörer: eigene Stimme so leise im Verhältnis zur Begleitung (seit 0.56.0)
 const TEMPO_MIN = 40, TEMPO_MAX = 100, TEMPO_STEP = 5, TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
 const tempoOf = new Map();
 const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
@@ -878,7 +880,11 @@ function viewSong(id) {
   // Mitspielen ist die bewusste Ausnahme von Regel 2: Die App klingt, während das Kind spielt (Nutzer-Entscheidung 18.12.2026).
   const duet = song.duet || null;
   const dmode = duet ? (loop ? 'allein' : duetModeOf.get(duet.id) || 'allein') : null;
-  const both = dmode === 'mit' || dmode === 'zusammen';
+  // Kopfhörer-Modus (seit 0.56.0): „Mitspielen“ mit 🎧 = die anderen Stimmen im Kopfhörer, angezeigt und bewertet
+  // wird nur die eigene Stimme (wie „Allein“, mit Sternen). withOthers = andere Stimmen spielen mit (Partner, Trio).
+  const withOthers = dmode === 'mit' || dmode === 'zusammen';
+  const phonesMit = dmode === 'mit' && loadSettings().phones;
+  const both = withOthers && !phonesMit;   // beide Stimmen werden angezeigt
   const info = shownInfo(song);   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
   const celloVoice = !!duet && duet.voice === 'C';   // Cello-Profil spielt Stimme C (seit 0.49.0)
   const other = duet ? (celloVoice ? 'A' : otherVoice(duet.voice)) : null;
@@ -887,23 +893,26 @@ function viewSong(id) {
   // (z. B. Trompete im Violinschlüssel in B über dem Euphonium im Bassschlüssel). Gemerkt je eigenem Instrument.
   const myChoice = choiceOf(currentProfile());
   const canPair = !!duet && !duet.natural && !isCello();
-  const partner = canPair && both ? loadSettings().duetPartner[myChoice] || '' : '';
+  const partner = canPair && withOthers ? loadSettings().duetPartner[myChoice] || '' : '';
   const partnerInst = !!partner && partner !== myChoice ? choiceInst(partner) : null;
   // Trio mit Cello-Bass (seit 0.49.0): beim Cello immer, sonst mit dem Schalter „+ Cello“ (Gerät, duetCello)
-  const trio = both && !!duet && !!duet.bass && (celloVoice || loadSettings().duetCello);
-  const mixed = !!partnerInst || trio;
+  const trio = withOthers && !!duet && !!duet.bass && (celloVoice || loadSettings().duetCello);
+  const mixedAcc = !!partnerInst || trio;   // Klang/Schreibweise je Stimme aus pairAbc
+  const mixed = both && mixedAcc;            // … und so angezeigt
   // Instrumente je Stimme: Cello-Profil liest A und B wie im Stück (B-Noten, Trompete und Klarinette);
   // sonst eigene Stimme = eigenes Instrument, andere = Partner (oder wie ich). Klang ohne Partner wie bisher je Stück.
-  const pairInst = !mixed ? null : celloVoice ? { A: choiceInst('trompete'), B: choiceInst('klarinette') }
+  const pairInst = !mixedAcc ? null : celloVoice ? { A: choiceInst('trompete'), B: choiceInst('klarinette') }
     : { [duet.voice]: instrument, [other]: partnerInst || instrument };
-  const pairPrograms = mixed && !partnerInst ? duet.programs : null;
+  const pairPrograms = mixedAcc && !partnerInst ? duet.programs : null;
   // nur bei Duetten (bis 0.52.0 auch ohne Duett ausgewertet → Absturz beim Öffnen jedes Lieds ohne zweite Stimme)
   const others = !duet ? '' : celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
     : `Stimme ${other} (klingt wie ${partnerInst ? esc(partnerInst.short) : esc(duet.sounds[other])})${trio ? ' und den Cello-Bass (Stimme C)' : ''}`;
   const playLabel = () => (dmode === 'mit' ? '▶ Mitspielen' : dmode === 'zusammen' ? '▶ Los (zusammen)' : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');
-  const duetTip = !duet ? '' : dmode === 'mit'
-    ? `🎶 <b>Mitspielen:</b> Die App spielt ${others}, du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben.`
+  const duetTip = !duet ? '' : phonesMit
+    ? `🎧 <b>Mitspielen mit Kopfhörer:</b> Die App spielt ${others} in den Kopfhörer, du spielst Stimme ${duet.voice} – die App hört zu, mit Farben und Sternen wie bei „Allein“.`
+    : dmode === 'mit'
+    ? `🎶 <b>Mitspielen:</b> Die App spielt ${others}, du spielst Stimme ${duet.voice} dazu. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Am besten erst „Allein“ üben. Mit 🎧 Kopfhörer hört die App zu und gibt Sterne.`
     : dmode === 'zusammen'
       ? (trio ? `👫 <b>Zusammen:</b> Für drei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)}, Stimme C fürs Cello (unten), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
         : mixed ? `👫 <b>Zusammen:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still.`
@@ -916,6 +925,12 @@ function viewSong(id) {
   const profile = currentProfile();
   // Klarinette kennt nur Namen (seit 0.39.0): eine Griff-Einstellung vom Trompeten-Profil zeigt dort die Namen
   const shownMarks = settings.noteMarks && !hasGrips() ? 'name' : settings.noteMarks;
+  // Was im Kopfhörer klingt (seit 0.56.0); bei „Zusammen“ (mehrere Spieler) gibt es keinen Kopfhörer-Modus
+  const phonesOn = (s) => !!s.phones && dmode !== 'zusammen';
+  // Lieder mit Akkorden: liegende Klavier-Akkorde im Kopfhörer (js/piano-accomp.js)
+  const pianoOk = !phonesMit && !ex && /"[A-H]/.test(song.abc);
+  const phonesWhat = [phonesMit ? (celloVoice ? 'Stimme A und B' : trio ? `Stimme ${other} und Cello-Bass` : `Stimme ${other}`) : pianoOk ? 'Klavier-Akkorde' : '',
+    settings.phonesClick ? 'Klick' : '', settings.phonesOwn ? 'deine Stimme leise' : ''].filter(Boolean).join(' · ') || 'noch nichts – Klick oder deine Stimme zuschalten';
   if (both) tapOf.set(id, false);
 
   app.innerHTML = `
@@ -937,6 +952,7 @@ function viewSong(id) {
       ${(ex && ex.type === 'ton') || both ? '' : `<button class="chip${shownMarks ? ' on' : ''}" id="marks" type="button" title="${esc(markWord())} oder Notennamen unter den Noten">${markIcon()} ${esc(markLabel(shownMarks))}</button>`}
       ${isGuitar() && !both ? `<button class="chip${settings.guitarTab ? ' on' : ''}" id="tab" type="button" aria-pressed="${settings.guitarTab}" title="Tabulatur unter den Noten: Saite und Bund">🎼 Tabulatur</button>` : ''}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
+      ${dmode === 'zusammen' ? '' : `<button class="chip${settings.phones ? ' on' : ''}" id="phones" type="button" aria-pressed="${settings.phones}" title="Begleitung und Klick über Kopfhörer, während du spielst">🎧 Kopfhörer</button>`}
       <div class="tempo">
         <div class="tempo-row">
           <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
@@ -953,12 +969,19 @@ function viewSong(id) {
     : VOICES.map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v}</a>`).join('')}
       <span class="duet-label">So üben</span>
       ${DUET_MODES.map((m) => `<button class="chip${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${m.label}</button>`).join('')}
-      ${canPair && both && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme C: Bass fürs Cello">🎻 + Cello</button>` : ''}
-      ${canPair && both ? `<span class="duet-label" id="partner-lbl">Stimme ${other} für</span>
+      ${canPair && withOthers && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme C: Bass fürs Cello">🎻 + Cello</button>` : ''}
+      ${canPair && withOthers ? `<span class="duet-label" id="partner-lbl">Stimme ${other} für</span>
       <div class="inst-pick small duet-partner" id="partner" role="radiogroup" aria-labelledby="partner-lbl">
         ${instTile('', partner, 30, `${instrument.short} (wie ich)`)}
         ${PARTNER_CHOICES.filter((c) => c !== myChoice).map((c) => instTile(c, partner, 30, choiceInst(c).short, c === 'posaune:bass' ? 'Bass' : '')).join('')}
       </div>` : ''}
+    </div>` : ''}
+    ${settings.phones && dmode !== 'zusammen' ? `<div class="phones-bar" id="phones-bar">
+      <span class="duet-label">🎧 Im Kopfhörer:</span>
+      <span class="phones-what">${esc(phonesWhat)}</span>
+      <button class="chip${settings.phonesClick ? ' on' : ''}" id="ph-click" type="button" aria-pressed="${settings.phonesClick}">🥁 Klick</button>
+      <button class="chip${settings.phonesOwn ? ' on' : ''}" id="ph-own" type="button" aria-pressed="${settings.phonesOwn}" title="Deine eigene Stimme leise als Hilfe – dann höchstens 2 Sterne">🎵 Meine Stimme leise</button>
+      <label class="phones-vol">Lautstärke <input id="ph-vol" type="range" min="10" max="100" step="10" value="${settings.phonesVol}" aria-label="Lautstärke im Kopfhörer"></label>
     </div>` : ''}
     <p class="note-msg" id="msg" hidden></p>
     ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
@@ -1005,6 +1028,7 @@ function viewSong(id) {
   let rec = null, recPending = null, newBest = false;   // Aufnahme des laufenden Durchgangs (seit 0.25.0)
   let tapL = null;            // Rhythmus tippen: „Mikrofon“ aus der Tipp-Fläche (seit 0.27.0)
   let tapRun = false;         // läuft/lief der Durchgang mit Tippen?
+  let helpRun = false;        // Kopfhörer: eigene Stimme lief leise mit (Hilfe → höchstens 2 Sterne, seit 0.56.0)
   cleanup.push(() => { if (tapL) tapL.close(); document.body.classList.remove('tapping'); });
   if (tapOf.get(id)) document.body.classList.add('tapping');
   let recCleanup = [];
@@ -1027,7 +1051,7 @@ function viewSong(id) {
     const ms = performance.now() - playStart;
     playStart = null;
     const entry = { song: song.id, tempo: Number(tempo.value), ms };
-    if (r && r.total) Object.assign(entry, { ok: r.ok, total: r.total, level: pr.level });
+    if (r && r.total) Object.assign(entry, { ok: r.ok, total: r.total, level: pr.level, ...(helpRun ? { help: true } : {}) });
     try {
       await mutate((d) => {
         earned = recordPlay(d, profile.id, entry);
@@ -1087,7 +1111,7 @@ function viewSong(id) {
       stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit ${instDer()} ${esc(instrument.short)}.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
     } else if (earned) {
       // Seit 0.31.0: Prozent, Tempo und was zum nächsten Stern fehlt (js/stars.js)
-      stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${starHintHtml(result.ok, result.total, Number(tempo.value), earned)}`;
+      stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${starHintHtml(result.ok, result.total, Number(tempo.value), earned, helpRun)}`;
     }
     const share = result.ok / result.total;
     finch.innerHTML = finchSvg(120, share >= 0.7 ? 'happy' : 'normal');
@@ -1106,8 +1130,10 @@ function viewSong(id) {
       if (!grid) return;
       const st = loadSettings();
       stopMetro = startMetro(metroEl, grid, { keepRunning: st.metro });
+      // Kopfhörer-Modus (seit 0.56.0): Klick auf jedem Schlag bis zum Ende – im Kopfhörer hört das Mikrofon ihn nicht
+      if (phonesOn(st) && st.phonesClick && player.mode === 'play') clicker.schedule(allClicks(grid), st.phonesVol / 100);
       // Klick beim Einzählen – nur vor dem ersten Ton, danach ist es still (Regel 2)
-      if (st.countClick) {
+      else if (st.countClick) {
         const clicks = countInClicks(grid);
         clicker.schedule(clicks);
         // Simulation: Das Mikrofon würde den Klick im Zimmer mithören – also auch in den Analyser
@@ -1128,7 +1154,7 @@ function viewSong(id) {
       if (s === 'loading' && playing) playBtn.textContent = '⏳ Lädt …';
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
-      [tempo, $('#slower'), $('#faster')].forEach((b) => { b.disabled = busy; });
+      [tempo, $('#slower'), $('#faster'), $('#phones'), $('#ph-click'), $('#ph-own'), $('#ph-vol')].forEach((b) => { if (b) b.disabled = busy; });
       if (busy && help) help.hide();   // still beim Spielen (Regel 2): Kärtchen weg, Ton aus
       if (busy) { pauseAll(app); $('#recs').hidden = true; }
       else if ($('#recs').innerHTML) $('#recs').hidden = false;
@@ -1156,7 +1182,7 @@ function viewSong(id) {
         const got = await recPending;
         recPending = null;
         if (got && profile) {
-          try { newBest = await keepRecording(profile.id, song.id, got, { ok: r.ok, total: r.total, tempo: Number(tempo.value) }); } catch (e) { /* Speicher voll o. ä. */ }
+          try { newBest = await keepRecording(profile.id, song.id, got, { ok: r.ok, total: r.total, tempo: Number(tempo.value), help: helpRun }); } catch (e) { /* Speicher voll o. ä. */ }
           await showRecs();
         }
       }
@@ -1321,7 +1347,8 @@ function viewSong(id) {
     done.hidden = true;
     window.scrollTo({ top: 0 });
     const s = loadSettings();
-    if (s.countClick) clicker.unlock();   // Ton-Kanal im Fingertipp holen (Safari)
+    if (s.countClick || phonesOn(s)) clicker.unlock();   // Ton-Kanal im Fingertipp holen (Safari)
+    helpRun = false;
     // Zweistimmig: ohne Mikrofon. Mitspielen = App spielt die andere Stimme (eigene stumm), Zusammen = nur Ball und Cursor
     if (both) {
       expectResult = false; tapRun = false; msg.hidden = true;
@@ -1339,7 +1366,7 @@ function viewSong(id) {
       if (!tapL) tapL = createTapListener($('#tap-pad'));
       expectResult = true;
       msg.hidden = true;
-      player.start(Number(tempo.value), { listener: tapL, level: pr.level, latencyMs: 0, simErrors: false });
+      startRun({ listener: tapL, level: pr.level, latencyMs: 0, simErrors: false });
       return;
     }
     if (s.listen) {
@@ -1364,8 +1391,56 @@ function viewSong(id) {
       player.startWait({ listener: listen.listener, simErrors: listen.simErrors === 'fehler' || listen.simErrors === 'spaet' });
       return;
     }
-    player.start(Number(tempo.value), listen);
+    startRun(listen);
   }
+
+  // Kopfhörer-Modus (seit 0.56.0): Was die App in den Kopfhörer spielt – null = nichts (nur Klick oder ganz still)
+  function phonesPlan() {
+    const s = loadSettings();
+    if (!phonesOn(s)) return null;
+    const vol = s.phonesVol / 100;
+    let abc = null, voicesOff = null, midiTranspose = instrument.transpose;
+    if (phonesMit) {
+      // die anderen Stimmen wie beim Mitspielen; die eigene klingt nicht (oder leise über own)
+      abc = mixedAcc ? pairAbc(chordsForDisplay(duet.raw, { show: false, steps: 0, notation: s.notation }), pairInst, { programs: pairPrograms, bass: trio ? duet.bass : null })
+        : chordsForDisplay(duet.abc, { show: false, steps: 0, notation: s.notation });
+      voicesOff = [duet.index];
+      if (mixedAcc) midiTranspose = 0;
+    } else if (pianoOk) {
+      // Klavier: das Lied selbst als stumme Stimme 1, die Akkorde als Stimme 2
+      abc = pianoAbc(song.abc, instrument.transpose);
+      voicesOff = [0];
+    }
+    const own = s.phonesOwn ? vol * PHONES_OWN : 0;
+    if (!abc && !own) return null;
+    return { abc, voicesOff, midiTranspose, volume: vol, own };
+  }
+  async function startRun(listen) {
+    const plan = phonesPlan();
+    if (!plan) { player.start(Number(tempo.value), listen); return; }
+    helpRun = !!plan.own;
+    try { await player.startPhones(Number(tempo.value), listen, plan); } catch (e) {
+      msg.textContent = 'Der Kopfhörer-Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
+      msg.hidden = false;
+    }
+  }
+
+  // Kopfhörer-Modus an/aus (seit 0.56.0): beim ersten Einschalten nachfragen, ob Kopfhörer eingesteckt sind
+  if ($('#phones')) $('#phones').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    const s = loadSettings();
+    if (!s.phones && !s.phonesAsked && !window.confirm('🎧 Sind Kopfhörer mit Kabel eingesteckt?\n\nIm Kopfhörer-Modus spielt die App Begleitung und Klick, während du spielst – und hört trotzdem zu. Ohne Kopfhörer hört das Mikrofon die Begleitung mit, dann stimmt die Bewertung nicht.')) return;
+    saveSettings({ phones: !s.phones, phonesAsked: true });
+    route();
+  });
+  const phToggle = (btnId, key) => { if ($(btnId)) $(btnId).addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    saveSettings({ [key]: !loadSettings()[key] });
+    route();
+  }); };
+  phToggle('#ph-click', 'phonesClick');
+  phToggle('#ph-own', 'phonesOwn');
+  if ($('#ph-vol')) $('#ph-vol').addEventListener('change', () => saveSettings({ phonesVol: Number($('#ph-vol').value) }));
 
   showTempo();
   tempo.addEventListener('input', showTempo);

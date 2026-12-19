@@ -12,6 +12,7 @@ import { finchSvg } from './finch.js';
 import { LEVELS } from './judge.js';
 import { SONGS } from './songs.js';
 import { hasGuitarVersion, guitarSong } from './guitar-songs.js';
+import { loadSettings, saveSettings } from './settings.js';
 import { SHAPES, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
 import { ACC_STAGES, ACC_MAX, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, setAccStage,
   makeAccExercise, songAccompaniment, accStageOf, chordFamily, ACC_UNLOCK_RUNS } from './accompany.js';
@@ -111,6 +112,8 @@ export function viewAccompany(root, env) {
   const families = [...new Set(acc.strums.map((x) => x.family))];
   const needStage = exN ? exN : accStageOf(acc.chords);
   const mode = exN ? 'allein' : modeOf.get(key) || 'allein';
+  // Kopfhörer-Modus (seit 0.56.0): „Mitspielen“ mit 🎧 = die Melodie im Kopfhörer, die App hört trotzdem zu und bewertet
+  const phonesMit = mode === 'mit' && env.settings.phones;
   const slashVoice = exN ? 0 : 1;
   if (!tempoOf.has(key)) tempoOf.set(key, TEMPO_START);
   const level = (env.prefs && env.prefs.level) || 'locker';
@@ -135,8 +138,10 @@ export function viewAccompany(root, env) {
       </div>
     </div>
     ${exN ? '' : `<div class="duet-bar"><span class="duet-label">So üben</span>
-      ${MODES.map((m) => `<button class="chip${m.id === mode ? ' on' : ''}" type="button" data-mode="${m.id}" aria-pressed="${m.id === mode}">${m.label}</button>`).join('')}</div>`}
-    <p class="ex-tip">${mode === 'mit' ? '🎶 <b>Mitspielen:</b> Die App spielt die Melodie, du begleitest mit den Akkorden. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt.'
+      ${MODES.map((m) => `<button class="chip${m.id === mode ? ' on' : ''}" type="button" data-mode="${m.id}" aria-pressed="${m.id === mode}">${m.label}</button>`).join('')}
+      ${mode === 'mit' ? `<button class="chip${env.settings.phones ? ' on' : ''}" id="phones" type="button" aria-pressed="${env.settings.phones}" title="Melodie über Kopfhörer – die App hört dabei zu">🎧 Kopfhörer</button>` : ''}</div>`}
+    <p class="ex-tip">${phonesMit ? '🎧 <b>Mitspielen mit Kopfhörer:</b> Die App spielt die Melodie in den Kopfhörer, du begleitest – die App hört zu: Kommt jeder Anschlag im Takt, und ist es der richtige Akkord? Mit Sternen.'
+      : mode === 'mit' ? '🎶 <b>Mitspielen:</b> Die App spielt die Melodie, du begleitest mit den Akkorden. Dabei hört die App nicht zu – keine Farben, keine Sterne, die Übe-Zeit zählt. Mit 🎧 Kopfhörer hört die App zu.'
       : mode === 'zusammen' ? '👫 <b>Zusammen:</b> Jemand spielt oder singt die Melodie (obere Zeile, in C-Dur – wie Klavier, Flöte oder Gesang), du begleitest. Der Ball zählt ein, die App bleibt still.'
       : `🎯 ${exN ? 'Auf jeden Strich einmal anschlagen, genau wenn der Ball landet. Kurz vor dem neuen Takt schon umgreifen!' : '<b>Allein:</b> Du begleitest und kannst dazu singen. Die App hört zu: Kommt jeder Anschlag im Takt, und ist es der richtige Akkord?'}`}
       ${needStage && needStage > st.unlocked ? ` <span class="muted">Hier kommen Akkorde ab Stufe ${needStage} vor – probieren darfst du trotzdem.</span>` : needStage ? '' : ' <span class="muted">Ein Akkord hier ist noch nicht im Lernpfad.</span>'}</p>
@@ -146,7 +151,7 @@ export function viewAccompany(root, env) {
     <main class="sheet acc-sheet"><div id="notes"></div></main>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen. Ein Griffbild antippen spielt den Akkord vor.</p>
     <p class="info">${esc(song.key || 'C-Dur')} · Akkorde: ${families.map(esc).join(' · ')} · ${cfg.pattern === 'ddu' ? 'Schlagmuster Ab – Ab-Auf' : 'ein Abschlag je Schlag'}
-      · Zuhören: ${mode === 'allein' && env.settings.listen ? `an (${esc(LEVELS[level].name)})` : 'aus'}${env.sim ? ' · <b>Simulation</b>' : ''}<br>
+      · Zuhören: ${(mode === 'allein' || phonesMit) && env.settings.listen ? `an (${esc(LEVELS[level].name)})` : 'aus'}${env.sim ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(exN ? song.source : `${song.source || ''} · Begleitung: Notenfink`)}</span></p>
     <div class="done" id="done" hidden>
       <div class="done-box">
@@ -184,6 +189,14 @@ export function viewAccompany(root, env) {
     if (player && (player.state === 'play' || player.state === 'loading')) return;   // still während des Spielens
     strummer.play(SHAPES.find((s) => s.id === b.dataset.shape));
   }));
+  // Kopfhörer an/aus (gleiche Geräte-Einstellung wie auf der Übe-Seite); beim ersten Einschalten nachfragen
+  if ($('#phones')) $('#phones').addEventListener('click', () => {
+    if (player && (player.state === 'play' || player.state === 'loading')) return;
+    const s = loadSettings();
+    if (!s.phones && !s.phonesAsked && !window.confirm('🎧 Sind Kopfhörer mit Kabel eingesteckt?\n\nIm Kopfhörer-Modus spielt die App die Melodie, während du begleitest – und hört trotzdem zu. Ohne Kopfhörer hört das Mikrofon die Melodie mit, dann stimmt die Bewertung nicht.')) return;
+    saveSettings({ phones: !s.phones, phonesAsked: true });
+    env.reroute();
+  });
   root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
     if (player && (player.state === 'play' || player.state === 'loading')) return;
     modeOf.set(key, b.dataset.mode);
@@ -212,7 +225,7 @@ export function viewAccompany(root, env) {
   slashEls = [...$('#notes').querySelectorAll(`.abcjs-note.abcjs-v${slashVoice}`)].filter((e) => !e.classList.contains('abcjs-rest'));
   if (slashEls.length !== acc.strums.length) slashEls = [];
 
-  const listening = () => mode === 'allein' && env.settings.listen && !!listener && player.mode !== 'demo';
+  const listening = () => (mode === 'allein' || phonesMit) && env.settings.listen && !!listener && player.mode !== 'demo';
 
   // Ziele: Zeitpunkt jedes Schlag-Strichs (Ganze ab Musikbeginn → ms)
   function planTargets(g) {
@@ -340,9 +353,20 @@ export function viewAccompany(root, env) {
     $('#done').hidden = true;
     $('#msg').hidden = true;
     const p100 = Number(tempo.value);
+    if (phonesMit && env.settings.listen) {
+      try {
+        listener = await env.getListener();
+        listener.setA4(env.prefs.a4);
+        unsub = listener.onFrame(onFrame);
+      } catch (e) {
+        listener = null;
+        $('#msg').textContent = env.micError(e);
+        $('#msg').hidden = false;
+      }
+    }
     if (mode === 'mit') {
       startedAt = performance.now();
-      try { await player.startDemo(p100, { voicesOff: [slashVoice], accomp: true }); } catch (e) { $('#msg').textContent = 'Vorspielen geht auf diesem Gerät nicht.'; $('#msg').hidden = false; }
+      try { await player.startDemo(p100, { voicesOff: [slashVoice], accomp: true, ...(phonesMit ? { volume: loadSettings().phonesVol / 100 } : {}) }); } catch (e) { $('#msg').textContent = 'Vorspielen geht auf diesem Gerät nicht.'; $('#msg').hidden = false; }
       return;
     }
     if (mode === 'allein' && env.settings.listen) {

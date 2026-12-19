@@ -5,13 +5,13 @@
 
 import { saveRecording, loadRecording, recKey, starsFor } from './store.js';
 
-const rank = (r) => [starsFor(r.ok || 0, r.total || 0, r.tempo || 0), r.total ? r.ok / r.total : 0, r.tempo || 0];
+const rank = (r) => [starsFor(r.ok || 0, r.total || 0, r.tempo || 0, !!r.help), r.total ? r.ok / r.total : 0, r.tempo || 0];
 const better = (a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return true; };
 
 /** Aufnahme behalten: immer als 'letzte', als 'beste', wenn sie mindestens so gut ist. → true = neue beste */
 export async function keepRecording(pid, song, got, info) {
   const entry = { blob: got.blob, mime: got.mime, at: new Date().toISOString(), ms: Math.round(info.ms || 0),
-    ok: info.ok || 0, total: info.total || 0, tempo: info.tempo || 0 };
+    ok: info.ok || 0, total: info.total || 0, tempo: info.tempo || 0, ...(info.help ? { help: true } : {}) };
   await saveRecording(recKey(pid, song, 'letzte'), entry);
   const best = await loadRecording(recKey(pid, song, 'beste'));
   if (best && !better(entry, best)) return false;

@@ -261,10 +261,11 @@ export function deletePiece(d, id) {
 // ---------- Sterne, Übe-Verlauf, Serie ----------
 // Sterne (am 02.12.2026 mit dem Nutzer festgelegt): 1 ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % –
 // der dritte aber nur im Zieltempo (100 %). Je Lied zählt das beste Ergebnis.
-export function starsFor(ok, total, tempo) {
+// help = mit Hilfe gespielt (Kopfhörer: eigene Stimme leise, seit 0.56.0) → höchstens 2 Sterne (Nutzer-Wunsch 19.12.2026)
+export function starsFor(ok, total, tempo, help = false) {
   if (!total) return 0;
   const share = ok / total;
-  if (share >= 0.9) return tempo >= 100 ? 3 : 2;
+  if (share >= 0.9) return tempo >= 100 && !help ? 3 : 2;
   if (share >= 0.75) return 2;
   if (share >= 0.5) return 1;
   return 0;
@@ -280,15 +281,15 @@ export const dayKey = (date = new Date()) => {
 export function recordPlay(d, profileId, entry) {
   const at = new Date().toISOString();
   d.log.push({ p: profileId, at, day: dayKey(), song: entry.song, tempo: entry.tempo, ms: Math.round(entry.ms || 0),
-    ...(entry.total ? { ok: entry.ok, total: entry.total, level: entry.level } : {}) });
+    ...(entry.total ? { ok: entry.ok, total: entry.total, level: entry.level } : {}), ...(entry.help ? { help: true } : {}) });
   if (d.log.length > LOG_MAX) d.log.splice(0, d.log.length - LOG_MAX);
   if (!entry.total) return { stars: 0, best: songResult(d, profileId, entry.song).stars || 0, record: false };
-  const stars = starsFor(entry.ok, entry.total, entry.tempo);
+  const stars = starsFor(entry.ok, entry.total, entry.tempo, !!entry.help);
   const share = entry.ok / entry.total;
   const byP = d.results[profileId] || (d.results[profileId] = {});
   const old = byP[entry.song];
   const better = !old || stars > old.stars || (stars === old.stars && share > old.share + 1e-9);
-  if (better) byP[entry.song] = { stars, share: Math.round(share * 1000) / 1000, tempo: entry.tempo, level: entry.level, at };
+  if (better) byP[entry.song] = { stars, share: Math.round(share * 1000) / 1000, tempo: entry.tempo, level: entry.level, at, ...(entry.help ? { help: true } : {}) };
   return { stars, best: Math.max(stars, old ? old.stars : 0), record: !!old && stars > old.stars };
 }
 

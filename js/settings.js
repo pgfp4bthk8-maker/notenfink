@@ -26,6 +26,13 @@ export const DEFAULTS = {
   duetCello: false,    // Duett „Zusammen“/„Mitspielen“: dritte Stimme C (Cello-Bass) dazu (seit 0.49.0)
   duetPartner: {},     // Duett „Zusammen“/„Mitspielen“: Instrument der anderen Stimme je eigenem Instrument,
                        // z. B. { euphonium: 'trompete' }; fehlt = gleiches Instrument (seit 0.47.0)
+  // Kopfhörer-Modus (seit 0.56.0, Nutzer-Entscheidungen 19.12.2026, Plan docs/plan-kopfhoerer.md): Mit Kabel-Kopfhörern
+  // darf die App während des Spielens klingen (Begleitung, andere Stimmen, Klick) und hört trotzdem zu.
+  phones: false,       // 🎧 an der Übe-Seite
+  phonesClick: true,   // durchgehender Klick im Kopfhörer
+  phonesOwn: false,    // eigene Stimme leise im Kopfhörer (Hilfe → keine Sterne)
+  phonesVol: 60,       // Lautstärke der Begleitung, 10–100 %
+  phonesAsked: false,  // Rückfrage „Kopfhörer eingesteckt?“ schon einmal gezeigt
 };
 const WAIT_MAX = 300;   // so viele Ids werden höchstens gemerkt
 // Seit 0.5.0 gehören level und a4 zum Profil (js/store.js). Hier bleiben sie nur als Startwert für das erste Profil.
@@ -52,6 +59,8 @@ export function loadSettings() {
     if (raw.notation === 'de' || raw.notation === 'en') s.notation = raw.notation;
     if (typeof raw.duetCello === 'boolean') s.duetCello = raw.duetCello;
     if (typeof raw.guitarTab === 'boolean') s.guitarTab = raw.guitarTab;
+    ['phones', 'phonesClick', 'phonesOwn', 'phonesAsked'].forEach((k) => { if (typeof raw[k] === 'boolean') s[k] = raw[k]; });
+    if (Number.isFinite(raw.phonesVol) && raw.phonesVol >= 10 && raw.phonesVol <= 100) s.phonesVol = Math.round(raw.phonesVol);
     if (typeof raw.seenVersion === 'string' && raw.seenVersion.length < 20) s.seenVersion = raw.seenVersion;
     if (raw.duetPartner && typeof raw.duetPartner === 'object') {
       s.duetPartner = {};
