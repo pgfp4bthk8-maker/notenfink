@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.54.0 – 19.12.2026
+- **🧪 Akkord-Test für die Gitarre** (auf der Startseite des Gitarren-Profils): Akkord greifen und anschlagen – die App zeigt groß, welchen Akkord sie hört, und mit einem Balken, wie sicher sie ist.
+- Mit **▶ Los** zählt der Ball einen Takt ein, dann auf jeden Schlag einmal anschlagen. Die Liste zeigt jeden Anschlag: im Takt, zu früh oder zu spät – und welcher Akkord es war.
+- Unter „Ich spiele …“ einen Akkord antippen: Dann steht dort sein **Griffbild** (wo welcher Finger hinkommt, o = leere Saite, × = nicht anschlagen), „anhören“ spielt ihn vor, und die App hakt ab, ob genau dieser Akkord kam.
+- Die App kennt 16 Griffe: Mini-C, Mini-G, Mini-G7, Em, C, G, G7, D, D7, Am, Dm, A, A7, E, E7 und ein kleines F. Mini-Akkorde zählen wie der volle Akkord.
+- Diese Seite ist zum Ausprobieren: Sie zeigt, wie gut die Erkennung mit einer echten Gitarre klappt. Danach kommt das Begleiten von Liedern.
+
 ## 0.53.0 – 19.12.2026
 - **Neu: Gitarre** 🎸 (noch im Test) – für die Konzertgitarre mit Nylonsaiten. Die Noten stehen im Violinschlüssel, die Gitarre klingt wie üblich eine Oktave tiefer.
 - **Eigener Lernpfad mit 14 Stufen:** zuerst die leeren Saiten e und h mit Wechselschlag (Zeige- und Mittelfinger), dann die g-Saite und Pausen. Danach greift die linke Hand: c'' und d'' auf der h-Saite, f'' und g'' auf der e-Saite, a' auf der g-Saite. Dann die Basssaiten D, A und E mit dem Daumen, Achtel, G-Dur mit fis, 3/4-Takt, punktierte Viertel und a-Moll. Die Übungen nehmen nur Töne, die das Kind schon kennt.
