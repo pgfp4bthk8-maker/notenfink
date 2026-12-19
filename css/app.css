@@ -9,6 +9,7 @@
   --blue: #3b6fd8;
   --red: #d93a25;
   --green: #1f9d4c;
+  --near: #a3ad00;
   --card: #ffffff;
   --line: #eadbb9;        /* Ränder von Knöpfen und Eingabefeldern */
   --soft: #fff3d6;        /* hervorgehobene Flächen */
@@ -65,6 +66,9 @@ button, .btn { font: inherit; }
 .badge.link { color: var(--blue); }
 .stars { display: inline-flex; gap: 2px; font-size: 22px; line-height: 1; color: var(--star-off); }
 .stars .on { color: var(--star); }
+/* halber Stern (seit 0.62.0): links Sternfarbe, rechts aus */
+.stars .half { background: linear-gradient(90deg, var(--star) 50%, var(--star-off) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.near-txt { color: var(--near); font-weight: 700; }
 .stars.big { font-size: 46px; gap: 6px; }
 .record { font-weight: 800; color: var(--orange-dark); margin: 4px 0 0; }
 .small { font-size: 14px; }
@@ -222,6 +226,8 @@ body.nf-follow .sheet, body.nf-follow .sheet.example { margin-bottom: 50vh; }
 .nf-beat.hit .nf-beat-in { transform: scale(1.3); transition: none; }
 .nf-ok, .nf-ok * { fill: var(--green); stroke: var(--green); }
 .nf-bad, .nf-bad * { fill: var(--red); stroke: var(--red); }
+/* fast richtig (seit 0.62.0): gelbgrün, in allen Aussehen gleich – das Notenblatt ist immer weiß */
+.nf-near, .nf-near * { fill: var(--near); stroke: var(--near); }
 
 /* Mikrofon-Anzeige beim Üben */
 .mic { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--card); border-radius: 26px; box-shadow: var(--shadow); }

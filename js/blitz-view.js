@@ -5,6 +5,7 @@
 // zählt nicht als Treffer, darunter erscheinen Name und Griff, bis der richtige Ton kommt. Still während des
 // Spielens (Regel 2): keine Töne, keine Pop-ups – die Hilfe steht im Blatt.
 
+import { starsHtml as starsBig } from './stars.js';
 import {
   BLITZ_NOTES, BLITZ_FAST_MS, BLITZ_HELP_MS, blitzId, makeBlitzRound, createCatcher, stageTitle,
 } from './blitz.js';
@@ -15,7 +16,7 @@ import { noteName } from './pitch.js';
 import { spellNote, fingering, gripSvg, gripHtml, gripPhrase, usesSlide, accLines } from './notehelp.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const starsHtml = (n) => `<span class="stars big" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
+const starsHtml = (n) => starsBig(n, true);
 const SHEET = { add_classes: true, responsive: 'resize', staffwidth: 150, paddingtop: 4, paddingbottom: 4, paddingleft: 6, paddingright: 6 };
 const sec = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 

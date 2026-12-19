@@ -10,11 +10,18 @@
 // Tonwiederholung: So weit muss die Lautstärke einbrechen, damit ein gleicher Ton als neu angestoßen gilt.
 export const REPEAT_DIP = 0.4;
 
+// - near:    wie viel eine „fast richtige“ Note zählt (seit 0.62.0, Nutzer-Entscheidung 19.12.2026: locker ganz, sonst halb)
 export const LEVELS = {
-  locker: { name: 'locker', cents: 50, onsetMs: 220, cover: 0.5, follow: true },
-  normal: { name: 'normal', cents: 35, onsetMs: 140, cover: 0.65 },
-  streng: { name: 'streng', cents: 25, onsetMs: 90, cover: 0.8 },
+  locker: { name: 'locker', cents: 50, onsetMs: 220, cover: 0.5, follow: true, near: 1 },
+  normal: { name: 'normal', cents: 35, onsetMs: 140, cover: 0.65, near: 0.5 },
+  streng: { name: 'streng', cents: 25, onsetMs: 90, cover: 0.8, near: 0.5 },
 };
+
+// „Fast richtig“ (seit 0.62.0, Rückmeldung 19.12.2026: Rot für „einmal zu kurz, einmal zu spät“ frustriert).
+// Der richtige Ton war da, nur knapp daneben: Einsatz bis NEAR_ONSET × Toleranz, Länge ab NEAR_COVER des Verlangten,
+// Tonhöhe bis NEAR_CENTS (also der richtige Halbton), Pause ab NEAR_COVER still. Ergebnis { ok: false, near: true, reason }.
+// Rot bleibt für falsche Töne, nicht gespielte Noten und weit daneben liegende Einsätze.
+export const NEAR_ONSET = 1.5, NEAR_COVER = 0.6, NEAR_CENTS = 50;
 
 // Aus den Ereignissen von abcjs (TimingCallbacks.noteTimings, nach visual.setUpAudio()) die Ziele bauen:
 // [{ start, end (ms ab Musikbeginn), midi (notiert) | null bei Pause, elements: [SVG-Elemente] }]
@@ -53,7 +60,7 @@ export function buildTargets(noteTimings, opts = {}) {
 
 // Eine Note bewerten.
 // frames: Messpunkte mit t bereits auf die Zeitachse der Noten umgerechnet (ms ab Musikbeginn, Verzögerung abgezogen).
-// Ergebnis: { ok, reason, onset? } – onset = Zeitpunkt, an dem der richtige Ton einsetzte (auch bei „zu spät“/„zu früh“);
+// Ergebnis: { ok, near?, reason, onset? } – near = fast richtig (siehe oben); onset = Zeitpunkt, an dem der richtige Ton einsetzte (auch bei „zu spät“/„zu früh“);
 // reason:'ok' | 'nicht-gehoert' | 'zu-hoch' | 'zu-tief' | 'zu-frueh' | 'zu-spaet' | 'zu-kurz' | 'nicht-still'
 export function judgeNote(target, frames, level) {
   const L = LEVELS[level] || LEVELS.locker;
@@ -70,7 +77,8 @@ export function judgeNote(target, frames, level) {
     const ref = before.length ? Math.max(...before) : null;
     const isQuiet = (f) => f.midi == null || (ref != null && f.rms != null && f.rms < ref / 3);
     const quiet = inside.filter(isQuiet).length / inside.length;
-    return quiet >= L.cover ? { ok: true, reason: 'ok' } : { ok: false, reason: 'nicht-still' };
+    if (quiet >= L.cover) return { ok: true, reason: 'ok' };
+    return quiet >= L.cover * NEAR_COVER ? { ok: false, near: true, reason: 'nicht-still' } : { ok: false, reason: 'nicht-still' };
   }
 
   const match = (f) => f.midi != null && Math.abs(f.midi - target.midi) * 100 <= L.cents;
@@ -123,13 +131,21 @@ export function judgeNote(target, frames, level) {
     const all = frames.filter((f) => f.t >= target.start - early && f.t <= target.end + L.onsetMs);
     const from0 = heldStart(all);
     const firstRight = all.find((f, i) => i >= from0 && match(f) && fresh(f) && all[i + 1] && match(all[i + 1]));
-    if (firstRight) return { ok: false, reason: onsetOf(firstRight) > target.start ? 'zu-spaet' : 'zu-frueh', onset: onsetOf(firstRight) };
+    if (firstRight) {
+      const at = onsetOf(firstRight);
+      const res = { ok: false, reason: at > target.start ? 'zu-spaet' : 'zu-frueh', onset: at };
+      if (Math.abs(at - target.start) <= L.onsetMs * NEAR_ONSET) res.near = true;
+      return res;
+    }
     const voiced = all.filter((f) => f.midi != null && f.t >= target.start && f.t <= target.end);
     if (voiced.length < 2) return { ok: false, reason: 'nicht-gehoert' };
     const dev = median(voiced.map((f) => f.midi - target.midi));
     // Richtiger Ton, aber kein Einsatz gefunden (z. B. nur das Nachklingen der gleichen Note davor): zu kurz
-    if (Math.abs(dev) * 100 <= L.cents) return { ok: false, reason: 'zu-kurz' };
-    return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
+    // (gilt als fast richtig: Der Ton stimmt, nur der neue Einsatz fehlt – meist eine Tonwiederholung ohne Absetzen)
+    if (Math.abs(dev) * 100 <= L.cents) return { ok: false, near: true, reason: 'zu-kurz' };
+    const off = { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
+    if (Math.abs(dev) * 100 <= NEAR_CENTS) off.near = true;
+    return off;
   }
 
   // Cello gezupft (seit 0.45.0): Der Ton klingt von selbst aus – Einsatz und Tonhöhe reichen, die Länge zählt nicht
@@ -148,9 +164,13 @@ export function judgeNote(target, frames, level) {
   const voiced = span.filter((f) => f.midi != null);
   if (voiced.length >= span.length * need) {
     const dev = median(voiced.map((f) => f.midi - target.midi));
-    if (Math.abs(dev) * 100 > L.cents) return { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief', onset };
+    if (Math.abs(dev) * 100 > L.cents) {
+      const off = { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief', onset };
+      if (Math.abs(dev) * 100 <= NEAR_CENTS) off.near = true;
+      return off;
+    }
   }
-  return { ok: false, reason: 'zu-kurz', onset };
+  return cover >= need * NEAR_COVER ? { ok: false, near: true, reason: 'zu-kurz', onset } : { ok: false, reason: 'zu-kurz', onset };
 }
 
 // Mitlaufende Bewertung („locker“): Um wie viel ms liegt das Kind gerade hinter dem Ball?

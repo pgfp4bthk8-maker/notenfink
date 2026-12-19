@@ -282,12 +282,16 @@ export function deletePiece(d, id) {
 // Sterne (am 02.12.2026 mit dem Nutzer festgelegt): 1 ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % –
 // der dritte aber nur im Zieltempo (100 %). Je Lied zählt das beste Ergebnis.
 // help = mit Hilfe gespielt (Kopfhörer: eigene Stimme leise, seit 0.56.0) → höchstens 2 Sterne (Nutzer-Wunsch 19.12.2026)
+// Halbe Sterne (seit 0.62.0, Nutzer-Entscheidung 19.12.2026: der Sprung von 2 auf 3 war zu grob): ½ ab 40 %, 1½ ab 65 %,
+// 2½ ab 90 % unter dem Zieltempo. Gespeicherte ganze Sterne bleiben gültig; Summen können jetzt auf ½ enden.
 export function starsFor(ok, total, tempo, help = false) {
   if (!total) return 0;
-  const share = ok / total;
-  if (share >= 0.9) return tempo >= 100 && !help ? 3 : 2;
+  const share = ok / total + 1e-9;
+  if (share >= 0.9) return help ? 2 : tempo >= 100 ? 3 : 2.5;
   if (share >= 0.75) return 2;
+  if (share >= 0.65) return 1.5;
   if (share >= 0.5) return 1;
+  if (share >= 0.4) return 0.5;
   return 0;
 }
 
@@ -358,7 +362,9 @@ export function recordBlitz(d, profileId, { song, hits, total, ms, avgMs, level 
 const entryFast = 3000;   // wie BLITZ_FAST_MS in blitz.js
 
 export const songResult = (d, profileId, songId) => ((d.results[profileId] || {})[songId]) || { stars: 0 };
-export const totalStars = (d, profileId) => Object.values(d.results[profileId] || {}).reduce((s, r) => s + (r.stars || 0), 0);
+// Summe aller Sterne, seit 0.62.0 auch mit halben (z. B. 226,5). Fink-Album, Federfarben und Weihnachtsbaum zählen ganze: wholeStars.
+export const totalStars = (d, profileId) => Object.values(d.results[profileId] || {}).reduce((s, r) => s + (Number.isFinite(r.stars) ? r.stars : 0), 0);
+export const wholeStars = (d, profileId) => Math.floor(totalStars(d, profileId));
 
 // Übe-Serie: wie viele Tage hintereinander geübt wurde. Heute noch nicht geübt → die Serie bis gestern zählt noch.
 export function streak(d, profileId, today = new Date()) {

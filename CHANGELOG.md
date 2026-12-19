@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.62.0 – 19.12.2026
+- **Fast richtig ist jetzt gelbgrün statt rot.** Stimmt der Ton und war nur der Einsatz etwas zu spät oder zu früh, die Note etwas zu kurz oder der Ton nicht ganz sauber, färbt sich die Note gelbgrün. Rot bleibt für falsche Töne, nicht gespielte Noten und Einsätze weit neben dem Ball.
+  - Auf „locker“ zählen gelbgrüne Noten wie richtige, auf „normal“ und „streng“ halb.
+  - Im Ergebnis steht zum Beispiel: „40 von 46 Noten richtig · 3 fast richtig“.
+- **Halbe Sterne.** Zwischen den ganzen Sternen gibt es jetzt halbe: ½ ab 40 %, 1½ ab 65 % und 2½ ab 90 % richtig, auch wenn das Tempo noch nicht bei 100 % ist. Für 3 Sterne braucht es weiter 90 % im Zieltempo.
+  - Schon verdiente Sterne bleiben. Im Fink-Album, bei den Federfarben und am Weihnachtsbaum zählen nur ganze Sterne.
+- **Alle Lieder sind ruhiger.** Das Zieltempo (100 %) ist bei allen Liedern und zweistimmigen Stücken 15 % langsamer – so schnell wie bisher 85 %. Damit ist der 3. Stern erreichbar.
+  - Hast du bei einem Lied schon ein Tempo eingestellt, klingt es gleich schnell wie vorher; der Regler zeigt nur eine höhere Zahl (statt 85 % jetzt 100 %).
+  - Übungen aus dem Lernpfad, Noten-Blitz und eigene Stücke behalten ihr Tempo.
+
 ## 0.61.0 – 19.12.2026
 - **Aufnahme mit Begleitung anhören.** Bei zweistimmigen Stücken spielt beim Anhören der eigenen Aufnahme die andere Stimme mit – auf Wunsch auch der Cello-Bass. Bei Liedern mit Akkorden kommt das Klavier dazu.
   - Mit dem Regler „Ich ↔ Begleitung“ stellst du ein, was lauter klingt. Leise Aufnahmen werden automatisch lauter gemacht.

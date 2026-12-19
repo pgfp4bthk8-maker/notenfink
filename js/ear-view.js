@@ -5,6 +5,7 @@
 // „Nochmal versuchen“ ist Übung. Am Ende gibt es Sterne, ab 80 % ist die nächste Stufe frei; das Kind wählt selbst,
 // wann es weitergeht. Still während das Kind spielt (Regel 2): Solange das Mikrofon zuhört, pfeift niemand.
 
+import { starsHtml as starsBig } from './stars.js';
 import {
   earType, earMax, earLevel, earLevelText, earSongId, makeEarTask, createWhistle, segmentTones, compareTones, judgeRhythm,
   ANSWERS, EAR_SHARE,
@@ -24,7 +25,7 @@ import { gripPhrase } from './notehelp.js';
 import { INTERVALS, spellInterval, intervalKeyboard, countLine } from './intervals.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const starsHtml = (n) => `<span class="stars big" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
+const starsHtml = (n) => starsBig(n, true);
 const SHEET = { add_classes: true, responsive: 'resize', staffwidth: 420, paddingtop: 6, paddingbottom: 6, paddingleft: 10, paddingright: 10 };
 const INTRO = {
   get nach() { return forInst('Ich pfeife dir ein paar Töne vor. Hör gut zu – und spiel sie dann auf der Trompete nach!'); },

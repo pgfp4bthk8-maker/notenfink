@@ -62,10 +62,10 @@ import { viewAccompany, viewAccStages, accSongs, accTitle, ACC_SONG_PREFIX } fro
 import { ACC_STAGES, accState, accExerciseId, accProgress, ACC_UNLOCK_RUNS } from './accompany.js';
 import { chordSvg, shapeById } from './guitar-chords.js';
 import { createTapListener } from './tap.js';
-import { viewStars, starHintHtml } from './stars.js';
+import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.61.0';
+export const APP_VERSION = '0.62.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,7 +102,7 @@ function applyLook() {
   if (document.body.dataset.look !== look) document.body.dataset.look = look;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
-  setFinchWear(p ? finchLook(p, totalStars(getState(), p.id)) : {});   // was der Fink trägt (Fink-Album, seit 0.28.0; Federfarbe seit 0.58.0)
+  setFinchWear(p ? finchLook(p, Math.floor(totalStars(getState(), p.id))) : {});   // was der Fink trägt (Fink-Album, seit 0.28.0; Federfarbe seit 0.58.0)
   instrument = setInstrument(p && p.instrument, p && p.clef);   // clef: Posaune im Bassschlüssel (seit 0.46.0)
   setStageCap(syncStages());   // Lernpfad zum Instrument (Jagdhorn: nur Naturtöne, seit 0.43.0)
 }
@@ -148,7 +148,6 @@ function setTodoChip(btn, on) {
   btn.textContent = `📌 ${on ? 'Zum Üben ✓' : 'Zum Üben'}`;
 }
 
-const starsHtml = (n, big) => `<span class="stars${big ? ' big' : ''}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`;
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
 
 // Hinweis, wenn der Speicher nicht in Ordnung ist (dann wird nichts gespeichert – geübt werden kann trotzdem)
@@ -261,7 +260,7 @@ const albumCount = (p) => { const got = finchState(p).got; return ALBUM_ITEMS.fi
 function albumGift(p) {
   const list = unseenItems(p);
   // Weihnachtsbaum (seit 0.32.0): neue Kugeln für neue Sterne
-  const stars = totalStars(getState(), p.id);
+  const stars = Math.floor(totalStars(getState(), p.id));   // Album, Baum, Federn zählen ganze Sterne (seit 0.62.0)
   const balls = xmasSeason() ? newBalls(p, stars) : 0;
   const extras = xmasSeason() ? newExtras(p, stars) : [];   // Winterwelt (seit 0.33.0)
   const feathers = newFeathers(p, stars);                    // Federfarben (seit 0.58.0)
@@ -463,7 +462,7 @@ function viewHome(earn = true) {
         <h1>${p ? `Hallo ${esc(p.name)}! <span class="home-inst" title="${esc(instLabel(instrument))}">${instIcon(choiceOf(p), 44)}</span>` : 'Notenfink'}</h1>
         <p class="lead">Was möchtest du heute spielen?</p>
         ${p ? `<p class="badges">
-          <a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${totalStars(d, p.id)} Sterne</a>
+          <a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${starWord(totalStars(d, p.id))}</a>
           <span class="badge${st.today ? ' hot' : ''}">${st.days ? `🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge` : '🗓 Heute schon geübt?'}</span>
           <a class="badge link" href="#/album">🐦 Album ${albumCount(p)}/${ALBUM_ITEMS.length}</a>
           <a class="badge link" href="#/profile">👤 Wechseln</a>
@@ -737,7 +736,7 @@ function viewProfiles() {
     const st = streak(d, p.id);
     return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
       <span class="card-title">${instIcon(choiceOf(p), 36)} ${esc(p.name)}</span>
-      <span class="card-meta">${choiceOf(p) !== 'trompete' ? `${esc(choiceInst(choiceOf(p)).short)}${p.clef === 'bass' ? ' (Bassschlüssel)' : ''} · ` : ''}⭐ ${totalStars(d, p.id)} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
+      <span class="card-meta">${choiceOf(p) !== 'trompete' ? `${esc(choiceInst(choiceOf(p)).short)}${p.clef === 'bass' ? ' (Bassschlüssel)' : ''} · ` : ''}⭐ ${starNum(totalStars(d, p.id))} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
     </button>`;
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
@@ -900,6 +899,14 @@ const beatLabel = (len) => (len === 1.5 ? '♩.' : len === 2 ? 'Halbe' : len ===
 // Hinweis im Ergebnis, wenn das Kind im Schnitt deutlich hinter (oder vor) dem Ball lag (seit 0.14.0).
 // Auf „locker“ läuft die Bewertung mit – so erfährt das Kind trotzdem, dass es auf den Ball achten soll.
 const LAG_TIP_MS = 150;
+// Ergebnis-Zeile: „40 von 46 Noten richtig · 3 fast richtig (zählen mit)“ (fast richtig seit 0.62.0)
+function scoreHtml(r) {
+  const strict = r.okStrict == null ? r.ok : r.okStrict;
+  if (!r.near) return `<b>${starNum(strict)} von ${r.total}</b> Noten richtig`;
+  return `<b>${strict} von ${r.total}</b> Noten richtig · <span class="near-txt">${r.near} fast richtig</span>
+    <span class="muted">(${r.nearWeight >= 1 ? 'zählen mit' : 'zählen halb'})</span>`;
+}
+
 function lagTip(lagMs, percent) {
   if (lagMs == null || Math.abs(lagMs) < LAG_TIP_MS) return '';
   const sec = (Math.round(Math.abs(lagMs) / 100) / 10).toFixed(1).replace('.', ',');
@@ -1186,7 +1193,7 @@ function viewSong(id) {
     const top = Object.entries(result.reasons).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([k, n]) => `${n}× ${REASON_TEXT[k] || k}`).join(', ');
     if (newBest) stars.innerHTML += '<p class="record">🎧 Neue beste Aufnahme!</p>';
-    detail.innerHTML = `<b>${result.ok} von ${result.total}</b> Noten richtig${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}${tapRun ? '' : tuneTip(tuneOffset(result.diag))}`;
+    detail.innerHTML = `${scoreHtml(result)}${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}${tapRun ? '' : tuneTip(tuneOffset(result.diag))}`;
   };
 
   player = createPlayer($('#notes'), song, {
@@ -1241,7 +1248,8 @@ function viewSong(id) {
       result = r;
       // Problem-Töne (seit 0.24.0): jede bewertete Note merken – auch beim Üben einer Stelle
       if (!r.wait && !tapRun && r.diag && profile) {
-        const list = r.diag.notes.filter((n) => n.midi != null).map((n) => ({ midi: n.midi, ok: n.ok, reason: n.reason }));
+        // fast richtig (seit 0.62.0) zählt hier als getroffen: Problem-Töne sind Töne, die oft danebengehen
+        const list = r.diag.notes.filter((n) => n.midi != null).map((n) => ({ midi: n.midi, ok: n.ok || !!n.near, reason: n.reason }));
         try { await mutate((d) => recordNotes(d, profile.id, list)); } catch (e) { /* Banner auf der Startseite zeigt den Grund */ }
       }
       await record(r.wait || loop || tapRun ? null : r);
@@ -1351,7 +1359,7 @@ function viewSong(id) {
   function ladderNext(good, r) {
     laps++;
     const t = Number(tempo.value);
-    const scoreTxt = r && r.total ? `${r.ok} von ${r.total} richtig. ` : '';
+    const scoreTxt = r && r.total ? `${starNum(r.ok)} von ${r.total} richtig. ` : '';
     if (good && t >= TEMPO_MAX) {
       result = r;
       showDone();
