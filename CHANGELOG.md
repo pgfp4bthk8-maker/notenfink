@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.69.0 – 22.12.2026
+- **Eigene Stücke teilen.** Unter „Meine Stücke“ gibt es jetzt **„📤 Teilen und einlesen“**:
+  - Ein oder mehrere Stücke als Datei weitergeben, zum Beispiel per AirDrop oder Mail, oder in „Dateien“ ablegen. Den Knopf „Teilen“ findest du auch direkt beim Stück.
+  - Stücke von anderen einlesen. Vorher siehst du, was in der Datei ist, und deine eigenen Stücke werden nie überschrieben.
+  - In der Datei stehen nur die Noten, keine Namen, Sterne oder Aufnahmen.
+- **QR-Code zum Weitergeben.** Unter Einstellungen steht ganz unten ein QR-Code. Mit der Kamera eines anderen Geräts darauf zeigen, und Notenfink öffnet sich dort. Der Code öffnet nur die App – Profile und Sterne bleiben auf deinem Gerät.
+
 ## 0.68.1 – 22.12.2026
 - **Das Ergebnis-Fenster passt jetzt auf jeden Bildschirm.** Auf dem iPad ragte es im Querformat manchmal unten hinaus, und die Knöpfe waren nicht zu erreichen. Jetzt stehen „Nochmal“ und „Andere Lieder“ immer sichtbar unten, der Rest lässt sich im Fenster scrollen.
 - **Wochenziel geschafft:** Die Karte auf der Startseite verdeckt nicht mehr die anderen Karten.

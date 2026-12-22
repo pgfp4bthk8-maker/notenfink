@@ -64,10 +64,11 @@ import { viewAccompany, viewAccStages, accSongs, accTitle, ACC_SONG_PREFIX } fro
 import { ACC_STAGES, accState, accExerciseId, accProgress, ACC_UNLOCK_RUNS } from './accompany.js';
 import { chordSvg, shapeById } from './guitar-chords.js';
 import { createTapListener } from './tap.js';
+import { viewShare } from './share.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.68.1';
+export const APP_VERSION = '0.69.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -581,6 +582,9 @@ function piecesHome(p, d) {
       <div class="cards">${cards}<a class="card add-piece" href="#/stueck/neu">
         <span class="card-title">＋ Stück abtippen</span>
         <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span>
+      </a><a class="card add-piece" href="#/teilen">
+        <span class="card-title">📤 Teilen und einlesen</span>
+        <span class="card-meta">Eigene Stücke als Datei weitergeben oder von anderen übernehmen</span>
       </a></div>
     </section>`;
 }
@@ -1881,6 +1885,18 @@ function viewSettings() {
         <button class="btn" id="tuner-btn" type="button">Mikrofon testen</button>
         <p><a href="#/stimmen${simMode() ? '?sim' : ''}">🎚️ ${esc(instrument.short)} stimmen – mit Anleitung ›</a></p>
       </section>
+      <section class="panel">
+        <h2>Notenfink auf einem anderen Gerät</h2>
+        <div class="qr-row">
+          <img class="qr" src="./icons/qr-notenfink.svg" alt="QR-Code zur Notenfink-Webseite" width="220" height="220">
+          <div>
+            <p>Mit der Kamera des anderen Geräts auf den Code zeigen und den Link antippen – schon öffnet sich Notenfink.</p>
+            <p class="muted">Am iPad oder iPhone danach in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen, dann startet Notenfink wie eine App.</p>
+            <p class="muted">Der Code öffnet nur die App. Profile und Sterne bleiben auf diesem Gerät – zum Mitnehmen oben eine Sicherung speichern.</p>
+            <p class="qr-url">pgfp4bthk8-maker.github.io/notenfink</p>
+          </div>
+        </div>
+      </section>
       <p class="foot">Strenge und Kammerton gehören zum Profil, alles andere gilt für dieses Gerät.${simMode() ? ' <b>Simulation an.</b>' : ''}</p>
     </main>`;
 
@@ -2089,6 +2105,11 @@ async function route() {
   else if (parts[0] === 'bericht') {
     keepAwake(false);
     cleanup.push(viewReport(app, { profile: currentProfile(), getState, titleOf, instrumentName: instrument.name }));
+  }
+  else if (parts[0] === 'teilen') {
+    keepAwake(false);
+    cleanup.push(viewShare(app, { only: new URLSearchParams(location.hash.split('?')[1] || '').get('stueck'),
+      visible: pieceVisible, download: downloadText, canShare: canShareFiles() }));
   }
   else if (parts[0] === 'neu') { keepAwake(false); viewNews(); }
   else if (parts[0] === 'sterne') { keepAwake(false); cleanup.push(viewStars(app, { profile: currentProfile(), getState, titleOf })); }

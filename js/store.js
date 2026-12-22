@@ -513,6 +513,7 @@ export function backupFileName(date = new Date()) {
 export async function importBackup(text) {
   let raw;
   try { raw = JSON.parse(text); } catch (e) { throw new Error('Das ist keine Sicherungsdatei von Notenfink.'); }
+  if (isObj(raw) && raw.app === 'notenfink-stuecke') throw new Error('Das ist ein geteiltes Stück, keine Sicherung. Einlesen kannst du es auf der Startseite unter „Teilen und einlesen“.');
   if (!isObj(raw) || raw.app !== 'notenfink') throw new Error('Das ist keine Sicherungsdatei von Notenfink.');
   const c = check(raw);
   if (c.newer) throw new Error('Diese Sicherung stammt aus einer neueren Notenfink-Version. Bitte zuerst die App aktualisieren.');

@@ -117,6 +117,7 @@ export function viewEditor(root, id) {
       </div>
       <div class="ed-foot">
         <a class="play" id="ed-play" href="#/lied/st-${esc(id)}">▶ Üben</a>
+        <a class="btn" href="#/teilen?stueck=${esc(id)}">📤 Teilen …</a>
         <button class="btn danger" id="ed-delete" type="button">Stück löschen …</button>
       </div>
       <p class="muted small ed-note">Wird automatisch gespeichert – nur auf diesem Gerät und in der Sicherung, nirgends sonst.
