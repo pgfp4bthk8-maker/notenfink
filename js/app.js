@@ -67,7 +67,7 @@ import { createTapListener } from './tap.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.68.0';
+export const APP_VERSION = '0.68.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -302,7 +302,7 @@ const goalBar = (have, want, unit) => (want ? `<div class="goal-part"><span><b>$
 function goalHome(p, d) {
   const g = goalProgress(d, p);
   if (!g) return '';
-  return `<section class="goal-card${g.done ? ' done' : ''}">
+  return `<section class="goal-card${g.done ? ' goal-done' : ''}">
     <span class="goal-title">${g.done ? '🎉 Wochenziel geschafft – super!' : '🏁 Wochenziel'}</span>
     ${goalBar(g.w.minutes, g.goal.minutes, 'Minuten')}${goalBar(g.w.days, g.goal.days, 'Tagen')}
   </section>`;

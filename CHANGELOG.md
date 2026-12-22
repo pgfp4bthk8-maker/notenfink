@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.68.1 – 22.12.2026
+- **Das Ergebnis-Fenster passt jetzt auf jeden Bildschirm.** Auf dem iPad ragte es im Querformat manchmal unten hinaus, und die Knöpfe waren nicht zu erreichen. Jetzt stehen „Nochmal“ und „Andere Lieder“ immer sichtbar unten, der Rest lässt sich im Fenster scrollen.
+- **Wochenziel geschafft:** Die Karte auf der Startseite verdeckt nicht mehr die anderen Karten.
+
 ## 0.68.0 – 19.12.2026
 - **Meilensteine werden jetzt richtig gefeiert.** Schaffst du etwas Besonderes, öffnet sich gleich nach der Übung ein großes Fenster mit Konfetti, und der Fink pfeift vor Freude:
   - eine neue Sache für deinen Fink – er trägt sie schon, mit **„Gleich anziehen“** bleibt sie an,
