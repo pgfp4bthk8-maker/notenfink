@@ -86,3 +86,14 @@ Dann im Browser `http://localhost:8000` öffnen. Beenden mit Strg+C.
 1. In `js/app.js` `APP_VERSION` und in `sw.js` `CACHE` hochzählen.
 2. `CHANGELOG.md` ergänzen.
 3. Commit, Tag (z. B. `v0.1.0`) und Push.
+
+## Rechte und Lizenz
+
+© 2026 pgfp4bthk8-maker. **Alle Rechte vorbehalten.**
+
+Der Code von Notenfink liegt öffentlich auf GitHub, damit die App über GitHub Pages kostenlos erreichbar ist. Das ist **keine Open-Source-Lizenz**. Ansehen und die App benutzen ist erlaubt. Kopieren, Verändern, Weitergeben oder Veröffentlichen – ganz oder in Teilen, auch als Grundlage für eine eigene App – nur mit schriftlicher Erlaubnis.
+
+Ausgenommen sind die mitgelieferten Teile anderer, für sie gelten ihre eigenen Lizenzen:
+- `lib/` – abcjs, MIT-Lizenz (siehe `lib/abcjs-basic-min.js.LICENSE`)
+- `sounds/` – Klänge aus Fluid R3 GM, CC BY 3.0 (siehe `sounds/LIZENZ.txt`)
+- Die Melodien der Lieder sind gemeinfrei; die Fassungen in der App sind selbst geschrieben.
