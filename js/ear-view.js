@@ -14,7 +14,7 @@ import { finchSvg } from './finch.js';
 import { getState, mutate, recordPlay, earState, setEarLevel, earUnlock } from './store.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { startMetro } from './metronome.js';
-import { findOnsets, LEVELS } from './judge.js';
+import { findOnsets, LEVELS, centsFor } from './judge.js';
 import { loadSettings, inst } from './settings.js';
 // Texte nennen das Instrument des Profils (Trompete und Posaune sind beide weiblich: „auf der …“)
 // Jagdhorn (seit 0.43.0) ist sächlich: „auf dem Jagdhorn“, „als das Jagdhorn“
@@ -264,7 +264,14 @@ export function viewEar(root, typeId, env) {
     say('Jetzt du! Spiel die Töne nach. 🎺');
     const frames = [];
     const t0 = performance.now();
-    offFrame = listener.onFrame((f) => frames.push(f));
+    // Tonhöhen-Toleranz (seit 0.71.1): etwas daneben zählt als der nächste gesuchte Ton (in jeder Oktave)
+    const tol = centsFor(env.prefs.level) / 100;
+    const snap = (m) => {
+      let best = m, d = tol;
+      task.want.forEach((w) => { const x = w + 12 * Math.round((m - w) / 12); if (Math.abs(m - x) <= d) { best = x; d = Math.abs(m - x); } });
+      return best;
+    };
+    offFrame = listener.onFrame((f) => frames.push(f.midi == null || tol <= 0.5 ? f : { ...f, midi: snap(f.midi) }));
     if (listener.sim) listener.sim.play(simNach(t0));
     let segs = [];
     const finish = () => {

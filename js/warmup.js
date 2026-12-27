@@ -22,6 +22,7 @@
 import { stageConfig, midiOf } from './exercises.js';
 import { fingering, gripPhrase, gripWord, hasGrips } from './notehelp.js';
 import { inst, instDie } from './settings.js';
+import { centsFor } from './judge.js';
 import { isReed, isNatural, isCello, isRecorder, celloPitchStage, CELLO_STRINGS } from './exercises.js';
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
@@ -217,7 +218,7 @@ export function viewWarmup(root, env) {
     say(`Langer Ton ${i + 1} von ${notes.length}: <b>${esc(noteName(m))}</b>${g ? ` (${esc(gripPhrase(g))})` : ''}. Halte ihn ruhig und gerade – ${target} Sekunden!`);
     stageEl.innerHTML = `<div class="tone">
       <svg class="tone-line" id="wu-line" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Tonhöhe">
-        <rect class="tone-band" x="0" y="${80 - CENTS_OK * 1.4}" width="600" height="${CENTS_OK * 2.8}"/>
+        <rect class="tone-band" x="0" y="${80 - toneCents() * 1.4}" width="600" height="${toneCents() * 2.8}"/>
         <line class="tone-mid" x1="0" y1="80" x2="600" y2="80"/>
         <text class="tone-lbl" x="6" y="16">zu hoch</text><text class="tone-lbl" x="6" y="154">zu tief</text>
         <polyline class="tone-path" id="wu-path" points=""/>
@@ -228,7 +229,10 @@ export function viewWarmup(root, env) {
     </div>`;
     setGo('▶ Los', holdTone);
   }
+  // Blockflöte und Klarinette auf „locker“ (seit 0.71.1): breiterer grüner Streifen (50 Cent, mehr passt nicht ins Bild)
+  const toneCents = () => (centsFor(env.prefs.level) > 50 ? 50 : CENTS_OK);
   async function holdTone() {
+    const okCents = toneCents();
     abort();
     try {
       listener = await env.getListener();
@@ -256,7 +260,7 @@ export function viewWarmup(root, env) {
         const cents = voiced ? (f.midi - m) * 100 : null;
         pts.push([f.t, cents]);
         while (pts.length && pts[0][0] < f.t - LINE_MS) pts.shift();
-        const ok = cents != null && Math.abs(cents) <= CENTS_OK;
+        const ok = cents != null && Math.abs(cents) <= okCents;
         if (ok) {
           if (holdStart == null || (lastOk != null && f.t - lastOk > GAP_MS)) holdStart = f.t;
           lastOk = f.t;

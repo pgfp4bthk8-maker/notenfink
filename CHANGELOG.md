@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.71.1 – 27.12.2026
+- **Blockflöte und Klarinette: mehr Spielraum bei der Tonhöhe.** Gerade am Anfang, und bei einfachen Instrumenten, klingen einzelne Töne leicht zu hoch oder zu tief. Mit der Strenge „locker“ zählen sie jetzt trotzdem als richtig:
+  - Das gilt für Lieder und Übungen, den Warte-Modus, den Noten-Blitz und das Nachspielen.
+  - Beim Aufwärmen ist der grüne Streifen für die langen Töne breiter.
+  - Ein falscher Griff wird weiterhin rot. „Normal“ und „streng“ bleiben, wie sie waren.
+
 ## 0.71.0 – 27.12.2026
 - **Neues Instrument: Sopranblockflöte** (noch im Test). Auswählen unter „Wer übt?“:
   - Eigener Lernpfad mit 17 Stufen. Er beginnt mit h', a' und g', danach kommen c'' und d'', dann die tiefen Töne.

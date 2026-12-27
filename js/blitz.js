@@ -3,6 +3,7 @@
 // Hier stehen die Regeln ohne Oberfläche: Noten würfeln, Ton fangen, Sterne. Die Ansicht steht in js/blitz-view.js.
 
 import { STAGES, MAX_STAGE, KEYS, stageConfig, midiOf, abcName, rngFrom, pickWeighted, withClef } from './exercises.js';
+import { hitsTone } from './judge.js';
 import { starsFor } from './store.js';
 import { showAbc } from './concert.js';
 
@@ -78,14 +79,16 @@ export const stageTitle = (n) => (STAGES[n - 1] || {}).title || '';
  * Ton fangen: bekommt jeden Messpunkt des Mikrofons und meldet { hit: true } oder einmal je falschem Ton
  * { hit: false, midi }. prev = vorige Note: klingt sie beim Erscheinen der neuen noch nach, zählt das nicht.
  */
-export function createCatcher(target, prev) {
+// cents (seit 0.71.1): Tonhöhen-Toleranz; mindestens der richtige Halbton
+export function createCatcher(target, prev, cents = 50) {
   let pitch = null, n = 0, start = 0, first = null, reported = false, peak = 0, dip = false;
   // Derselbe Ton wie eben (Warte-Modus, Tonwiederholung): erst nach einem neuen Einsatz zählen –
   // Pause, anderer Ton oder die Lautstärke sackt ab und steigt wieder (Zungenstoß)
   let armed = target !== prev;
   return function feed(f, gate) {
     if (first == null) first = f.t;
-    const m = f.midi != null && f.rms >= gate ? Math.round(f.midi) : null;
+    const m = f.midi != null && f.rms >= gate
+      ? (hitsTone(f.midi, target, Math.max(50, cents), prev) ? target : Math.round(f.midi)) : null;
     if (m !== pitch) { pitch = m; n = 0; start = f.t; reported = false; peak = 0; dip = false; if (m !== target) armed = true; }
     if (m == null) return null;
     if (m === target && !armed) {
