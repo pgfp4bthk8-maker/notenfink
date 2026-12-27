@@ -70,7 +70,7 @@ export function viewEar(root, typeId, env) {
         <button class="play" id="ear-go" type="button">▶ Los</button>
         <button class="demo" id="ear-again" type="button" hidden></button>
       </div>
-      <p class="ex-tip">💡 ${esc(forInst(type.tip))}</p>
+      <p class="ex-tip">💡 ${esc(forInst(inst().whistle ? type.tip : type.tip.replace('pfeift höher als die Trompete – spiel die Töne in deiner Lage', 'pfeift so hoch, wie deine Blockflöte klingt')))}</p>
       <p class="info hint">Kein Pfiff zu hören? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
       ${env.sim ? '<p class="info"><b>Simulation</b> – die App spielt die Antworten selbst.</p>' : ''}
       <div class="done" id="done" hidden>

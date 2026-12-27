@@ -372,6 +372,11 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .ed-barops .seg button { padding: 10px 12px; font-size: 16px; }
 .ed-barops p { margin: 2px 0 0; }
 .keys[hidden] { display: none; }
+/* Akkord-Knöpfe über der Klaviatur (seit 0.70.0) */
+.ed-chords { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 10px; border: 2px solid var(--blue); border-radius: 14px; background: var(--card); }
+.ed-chords[hidden] { display: none; }
+.ed-chords .ed-lbl { flex: 1 1 100%; font-weight: 800; font-size: 15px; }
+.ed-chords .tool { min-width: 52px; }
 
 
 /* ---------- Gehör mit dem Fink (seit 0.13.0) ---------- */
@@ -484,6 +489,11 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .tu-strings { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 4px; }
 .nh-mouth { font: 18px var(--font); fill: var(--muted); }
 .nh-cap { font: 600 12px var(--font); fill: var(--muted); }
+/* Blockflöte (seit 0.71.0) */
+.nh-flute { width: 200px; }
+.nh-flute .nh-body { fill: var(--soft); stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
+.nh-flute .nh-valve circle { stroke-width: 2; }
+.nh-flute .nh-gap { fill: var(--card); }
 .nh-grip { font-size: 20px; margin: 4px 0 10px; }
 
 /* Noten-Blitz (seit 0.20.0) */

@@ -22,7 +22,7 @@
 import { stageConfig, midiOf } from './exercises.js';
 import { fingering, gripPhrase, gripWord, hasGrips } from './notehelp.js';
 import { inst, instDie } from './settings.js';
-import { isReed, isNatural, isCello, celloPitchStage, CELLO_STRINGS } from './exercises.js';
+import { isReed, isNatural, isCello, isRecorder, celloPitchStage, CELLO_STRINGS } from './exercises.js';
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
@@ -83,7 +83,7 @@ export function viewWarmup(root, env) {
   const strings = cello ? bowStrings(env.stage) : [];
   const beats = bowBeats(env.stage);
   const labels = cello ? ['🙆 Lockern', '🎚️ Stimmen', '🎻 Bogenstriche', '〰️ Saitenwechsel']
-    : ['🫁 Atmen', '👄 Mundstück', '🎚️ Stimmen', '🎺 Lange Töne', '〰️ Bindungen'];
+    : ['🫁 Atmen', isRecorder() ? '👄 Kopfstück' : '👄 Mundstück', '🎚️ Stimmen', `${isRecorder() ? '🎶' : '🎺'} Lange Töne`, '〰️ Bindungen'];
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
@@ -175,7 +175,9 @@ export function viewWarmup(root, env) {
   // ---------- 2. Mundstück ----------
   function buzzIntro() {
     // Klarinette (seit 0.39.0): Mundstück mit Birne, ein gerader Ton statt Brummen
-    say(!isReed() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
+    // Blockflöte (seit 0.71.0): nur das Kopfstück, unten mit der Hand zugehalten
+    say(isRecorder() ? 'Jetzt nur das Kopfstück: abnehmen, das offene Ende mit der Hand zuhalten und sanft „dü – dü – dü“ hineinpusten, jeder Ton gleich weich.'
+      : !isReed() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
       : 'Jetzt nur Mundstück und Birne: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.');
     stageEl.innerHTML = `<div class="buzz"><div class="buzz-clock" id="wu-clock">${BUZZ_SECONDS}</div><div class="muted">Sekunden</div></div>`;
     setGo('▶ Uhr starten', buzz);
@@ -187,7 +189,7 @@ export function viewWarmup(root, env) {
     const clock = $('#wu-clock');
     const frame = () => {
       const left = BUZZ_SECONDS - (performance.now() - t0) / 1000;
-      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(!isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', next); return; }
+      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(isRecorder() ? 'Schön weich! Jetzt die Blockflöte zusammenstecken.' : !isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', next); return; }
       clock.textContent = String(Math.ceil(left));
       raf = requestAnimationFrame(frame);
     };
@@ -197,7 +199,7 @@ export function viewWarmup(root, env) {
   // ---------- 3. Stimmen ----------
   function tune() {
     say(cello ? 'Jetzt stimmen: Saite antippen, die leere Saite lang streichen – die Nadel zeigt, wie du den Feinstimmer drehst.'
-      : `${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob ${isReed() ? 'die' : 'der'} ${slideName()} rein oder raus muss.`);
+      : `${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob ${isRecorder() ? 'das' : isReed() ? 'die' : 'der'} ${slideName()} rein oder raus muss.`);
     stageEl.innerHTML = '<div class="warm-tune" id="wu-tune"></div>';
     setGo(null);
     tuner = mountTuner($('#wu-tune'), {
@@ -461,6 +463,7 @@ export function viewWarmup(root, env) {
     saveTime();   // schon hier: Tippt das Kind gleich auf die Bindungen, zählt die Zeit trotzdem
     say(cello ? 'Zum Schluss Saitenwechsel: von Saite zu Saite, ohne dass der Ton abreißt – der Bogen kippt nur ein bisschen.'
       : isNatural() ? 'Zum Schluss Lippenbindungen: von Naturton zu Naturton, ohne neu anzustoßen – nur Lippen und Luft wechseln den Ton.'
+      : isRecorder() ? 'Zum Schluss Bindungen: einmal anstoßen und weiterpusten, während die Finger wechseln.'
       : hasGrips() ? `Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`
       : 'Zum Schluss Bindungen: die Töne weich verbinden, ohne neu anzustoßen.');
     stageEl.innerHTML = `<div class="cards"><a class="card ex" href="#/lied/ue-${env.stage}-ton">
@@ -472,7 +475,7 @@ export function viewWarmup(root, env) {
     showSteps();
     skipBtn.hidden = true;
     setFinch('happy');
-    say(`Aufgewärmt! Jetzt bist du bereit zum Üben. ${cello ? '🎻' : '🎺'}`);
+    say(`Aufgewärmt! Jetzt bist du bereit zum Üben. ${cello ? '🎻' : isRecorder() ? '🎶' : '🎺'}`);
     stageEl.innerHTML = '';
     setGo('Zu den Übungen ›', () => { location.hash = '#/'; });
     finished = true;

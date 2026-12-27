@@ -54,7 +54,7 @@ function peak(buf) {
 }
 
 /** Stelle des Musikbeginns in der Aufnahme (ms) – erster erkannter Ton, sonst nach den Uhren */
-export function findStart(buf, sync, minHz) {
+export function findStart(buf, sync, minHz, maxHz) {
   if (!sync || sync.first == null || !sync.gate) return sync ? sync.clock : 0;
   const sr = buf.sampleRate, data = mono(buf);
   const expect = sync.clock + sync.first;
@@ -63,7 +63,7 @@ export function findStart(buf, sync, minHz) {
   for (let end = from; end <= to; end += HOP) {
     const win = data.subarray(end - WIN, end);
     if (rms(win) < sync.gate) continue;
-    const r = yin(win, sr, { minHz: minHz || 100 });
+    const r = yin(win, sr, { minHz: minHz || 100, maxHz: maxHz || 1400 });
     if (r && r.clarity > 0.7) {
       const start = end / sr * 1000 - sync.first;
       return Math.abs(start - sync.clock) <= MAX_SHIFT ? start : sync.clock;
@@ -132,7 +132,7 @@ export function mountMixer(el, opts) {
     if (ctx.state === 'suspended') await ctx.resume();
     if (!recBuf) {
       recBuf = await decode(ctx, await opts.entry.blob.arrayBuffer());
-      start = findStart(recBuf, opts.entry.sync, opts.minHz);
+      start = findStart(recBuf, opts.entry.sync, opts.minHz, opts.maxHz);
       recNorm = Math.min(12, REC_PEAK / Math.max(1e-4, peak(recBuf)));
     }
     const key = JSON.stringify(sel);

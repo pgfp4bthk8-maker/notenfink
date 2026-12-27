@@ -159,6 +159,10 @@ export const INSTRUMENTS = {
   // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
   // Tiefster Ton E (82 Hz) → minHz 70. Pfiff zwei Oktaven über dem klingenden Ton (= eine Oktave über dem notierten).
   gitarre: { id: 'gitarre', name: 'Gitarre', short: 'Gitarre', transpose: -12, program: 24, sounds: 'acoustic_guitar_nylon-mp3', soundRange: [40, 79], grip: 'gitarre', whistle: 24, minHz: 70, test: true },
+  // Sopranblockflöte (seit 0.71.0, Plan docs/plan-blockfloete.md): Violinschlüssel, klingt eine Oktave höher als notiert
+  // (transpose 12), grip 'floete' = Löcher (recorderGrip in exercises.js, barock oder deutsch: Profil-Feld fingers),
+  // eigener Lernpfad ab h' a' g'. Klingend c'' (523 Hz) bis d'''' (2349 Hz) → minHz 400, maxHz 2800. Pfiff wie die Flöte.
+  blockfloete: { id: 'blockfloete', name: 'Sopranblockflöte in C', short: 'Blockflöte', transpose: 12, program: 74, sounds: 'recorder-mp3', soundRange: [72, 98], grip: 'floete', whistle: 0, minHz: 400, maxHz: 2800, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.
@@ -166,8 +170,9 @@ export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüssel)', clef: 'bass', shift: -14 };
 // Auswahl im Profil: alle Instrumente, nach der Posaune zusätzlich „Posaune im Bassschlüssel“ (Wert 'posaune:bass')
 export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
-// Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0)
-export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre');
+// Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0);
+// auch nicht die Blockflöte (seit 0.71.0): spielt nur mit einer zweiten Blockflöte, in eigener Tonart
+export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'blockfloete');
 export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
 export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
 /** Profil-Felder zu einer Auswahl: { instrument, clef } */
@@ -177,7 +182,11 @@ export const instrumentById = (id) => INSTRUMENTS[id] || INSTRUMENTS.trompete;
 // Instrument des aktuellen Profils – app.js setzt es bei jedem Ansichtswechsel (wie das Aussehen).
 // Module, die Klänge, Griffe oder Texte brauchen, lesen es über inst().
 let currentInst = INSTRUMENTS.trompete;
-export function setInstrument(id, clef) {
+// Griffweise der Blockflöte (seit 0.71.0): Profil-Feld fingers 'deutsch', fehlt = barock
+let currentFingers = '';
+export const germanFingers = () => currentFingers === 'deutsch';
+export function setInstrument(id, clef, fingers) {
+  currentFingers = fingers || '';
   currentInst = id === 'posaune' && clef === 'bass' ? POSAUNE_BASS : instrumentById(id);
   setNameShift(currentInst.shift);
   return currentInst;
@@ -186,7 +195,7 @@ export const inst = () => currentInst;
 /** Um wie viele Halbtöne die Noten beim Anzeigen verschoben werden (Euphonium, Posaune im Bassschlüssel: -14) */
 export const instShift = () => currentInst.shift || 0;
 export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');
-// Artikel für Sätze: Trompete, Posaune, Klarinette und Gitarre sind weiblich, Jagdhorn, Cello und Euphonium sächlich
+// Artikel für Sätze: Trompete, Posaune, Klarinette, Gitarre und Blockflöte sind weiblich, Jagdhorn, Cello und Euphonium sächlich
 export const instDie = () => (currentInst.neuter ? 'das' : 'die');       // Nominativ/Akkusativ: „die Trompete“, „das Jagdhorn“
 export const instDer = () => (currentInst.neuter ? 'dem' : 'der');       // Dativ: „auf der Trompete“, „auf dem Jagdhorn“
 export const instDeine = () => (currentInst.neuter ? 'Dein' : 'Deine');  // „Deine Trompete“, „Dein Jagdhorn“

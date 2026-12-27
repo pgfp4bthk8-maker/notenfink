@@ -4,7 +4,14 @@
 // den Platz selbst. Ziffern stehen untereinander wie in Trompetenschulen.
 
 import { fingering, spellNote, usesSlide, gripShort, hasGrips, celloParts } from './notehelp.js';
+import { isRecorder } from './exercises.js';
 
+// Blockflöte (seit 0.71.0): Löcher als Säule wie in Flötenheften (Daumen, dann 1–7; ● zu, ○ offen, ◐ halb). Kleine Schrift
+// (HOLES_FONT im Player), damit acht Punkte unter eine Notenzeile passen. Zahlenreihen gingen nicht: abcjs schiebt zu
+// breite Beschriftungen eine Reihe tiefer, dann stünde die linke Hand in der Reihe der rechten.
+const HOLES = (grip) => [...grip].map((c, k) => (k === 4 ? '\u00a0\\n' : '') + (c === '1' ? '●' : c === 'h' ? '◐' : '○')).join('\\n');   // Lücke zwischen den Händen (geschütztes Leerzeichen: eine leere Zeile misst der Browser falsch)
+export const HOLES_FONT = 'Helvetica 8 bold';
+export const smallMarks = (mode) => isRecorder() && (mode === 'griff' || mode === 'beide');
 export const MARK_MODES = ['', 'griff', 'name', 'beide'];
 export const MARK_LABEL = { '': 'aus', griff: 'Griffe', name: 'Namen', beide: 'Namen + Griffe' };
 
@@ -39,7 +46,8 @@ export function withNoteMarks(abc, mode, shift = 0) {
       // Posaune: eine Zahl (Zugposition), Trompete: Ventile untereinander
       // Cello (seit 0.45.0): oben der Finger, darunter die Saite
       const cp = celloParts(grip);
-      const g = !grip ? '–' : cp ? `${cp.finger}\\n${cp.string}` : usesSlide() ? gripShort(grip) : grip.split('-').join('\\n');
+      // Blockflöte (seit 0.71.0): Säule aus acht Löchern
+      const g = !grip ? '–' : isRecorder() ? HOLES(grip) : cp ? `${cp.finger}\\n${cp.string}` : usesSlide() ? gripShort(grip) : grip.split('-').join('\\n');
       const name = spellNote(p.pitch, midi).name;
       const text = mode === 'griff' ? g : mode === 'name' ? name : `${name}\\n${g}`;
       // abcjs zählt Leerraum vor der Note mit – die Anmerkung kommt direkt davor, sonst bricht der Balken
