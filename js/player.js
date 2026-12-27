@@ -5,7 +5,7 @@
 import { meterBeats } from './songs.js';
 import { inst, instShift } from './settings.js';
 import { showAbc } from './concert.js';
-import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
+import { buildTargets, judgeNote, followLag, averageLag, LEVELS, centsFor } from './judge.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks, smallMarks, HOLES_FONT } from './notemarks.js';
 import { createCatcher } from './blitz.js';
@@ -345,7 +345,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       // Zeiten in ms ab Musikbeginn, Verzögerung schon abgezogen; Tonhöhe notiert (MIDI, 60 = c').
       const r2 = (x, n) => (x == null ? null : Math.round(x * n) / n);
       summary.diag = {
-        app: 'notenfink', type: 'messdaten', song: song.id, level: run.level, latencyMs: run.latency,
+        app: 'notenfink', type: 'messdaten', song: song.id, level: run.level, cents: centsFor(run.level), latencyMs: run.latency,
         gate: r2(run.listener.gate, 10000), tempo: run.percent, lagMs: summary.lagMs,
         notes: run.targets.map((t, i) => {
           const r = run.results[i];
@@ -501,7 +501,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // ---------- Warte-Modus (seit 0.22.0, aus der Marktrecherche: Tomplay/flowkey) ----------
   // Der Cursor bleibt auf jeder Note stehen, bis der richtige Ton kommt – ohne Uhr, ohne Metronom.
   // Pausen werden übersprungen. Gezählt wird, welche Noten gleich beim ersten Versuch stimmten.
-  // listen: { listener, simErrors }. hooks.onWait({ idx, total, wrong }) meldet den Stand (wrong = falscher Ton, MIDI).
+  // listen: { listener, simErrors, cents (Tonhöhen-Toleranz, seit 0.71.1) }. hooks.onWait({ idx, total, wrong }) meldet den Stand (wrong = falscher Ton, MIDI).
   function startWait(listen) {
     stopTimer();
     mode = 'wait';
@@ -532,7 +532,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       const prev = w.idx >= 0 ? targets[w.idx].midi : null;
       w.idx++;
       if (w.idx >= targets.length) { finishWait(); return; }
-      w.catcher = createCatcher(targets[w.idx].midi, prev);
+      w.catcher = createCatcher(targets[w.idx].midi, prev, listen.cents);
       w.wrong = false;
       show();
       report(null);
@@ -608,6 +608,7 @@ function simPlan(targets, musicAt, simErrors) {
   return targets.map((tg, i) => {
     const n = { at: musicAt + tg.start, dur: tg.end - tg.start, midi: tg.midi, pizz: !!tg.pizz };
     if (simErrors === 'tief') { if (n.midi != null) n.midi -= 0.4; }
+    else if (simErrors === 'schief') { if (n.midi != null) n.midi += i % 2 ? 0.65 : -0.65; }   // Anfänger auf der Flöte (seit 0.71.1)
     else if (simErrors === 'spaet') { n.at += 260 + 300 * tg.start / last + (i % 3 - 1) * 40; n.dur = Math.max(60, n.dur - 60); }
     else if (simErrors && tg.midi != null) {
       if (i % 5 === 4) n.midi = tg.midi + 1;

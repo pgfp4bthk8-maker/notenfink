@@ -10,6 +10,7 @@ import {
   BLITZ_NOTES, BLITZ_FAST_MS, BLITZ_HELP_MS, blitzId, makeBlitzRound, createCatcher, stageTitle,
 } from './blitz.js';
 import { KEYS, isNatural, isCello, isRecorder } from './exercises.js';
+import { centsFor } from './judge.js';
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordBlitz, recordNotes, songResult, unlockedStage, currentStage } from './store.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
@@ -153,7 +154,7 @@ export function viewBlitz(root, env) {
     if (round.idx >= round.notes.length) { finish(); return; }
     const n = round.notes[round.idx];
     round.cur = { midi: n.midi, hit: false, helped: false, wrong: [], shownAt: performance.now() };
-    round.catcher = createCatcher(n.midi, prev);
+    round.catcher = createCatcher(n.midi, prev, centsFor(env.prefs.level));
     draw(n, null);
     helpEl.hidden = true;
     msgEl.textContent = '';

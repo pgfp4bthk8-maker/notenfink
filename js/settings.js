@@ -137,7 +137,7 @@ export const INSTRUMENTS = {
   posaune: { id: 'posaune', name: 'Posaune in B (Violinschlüssel)', short: 'Posaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'zug', whistle: 24, minHz: 65, test: true },
   // Klarinette in B (seit 0.39.0, für zweistimmige Stücke mit einem Freund): gleiche Noten wie die Trompete.
   // Tiefster Ton notiert e = klingend d (147 Hz). Klänge klingend D3–B5 (notiert e–c''').
-  klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'keine', whistle: 12, minHz: 120, test: true },
+  klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'keine', whistle: 12, minHz: 120, softCents: 75, test: true },
   // Jagdhorn in B (Fürst-Pless-Horn, seit 0.43.0, Wunsch des Nutzers 18.12.2026 für die Jagdhornbläser): ohne Ventile,
   // nur Naturtöne – notiert c' g' c'' e'' g'' (in C, ohne Vorzeichen), klingt einen Ganzton tiefer wie die B-Trompete.
   // grip 'natur': keine Griff-Anzeige, aber Blechbläser-Texte (Lippen, Mundstück). natural: eigener Lernpfad nur mit
@@ -159,10 +159,12 @@ export const INSTRUMENTS = {
   // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
   // Tiefster Ton E (82 Hz) → minHz 70. Pfiff zwei Oktaven über dem klingenden Ton (= eine Oktave über dem notierten).
   gitarre: { id: 'gitarre', name: 'Gitarre', short: 'Gitarre', transpose: -12, program: 24, sounds: 'acoustic_guitar_nylon-mp3', soundRange: [40, 79], grip: 'gitarre', whistle: 24, minHz: 70, test: true },
+  // softCents (seit 0.71.1, Nutzer-Wunsch 27.12.2026): Tonhöhen-Toleranz auf „locker“ – bei Blockflöte und Klarinette
+  // treffen Anfänger die Tonhöhe schwer (Luftdruck, Ansatz). Fehlt = 50 Cent, siehe centsFor() in judge.js.
   // Sopranblockflöte (seit 0.71.0, Plan docs/plan-blockfloete.md): Violinschlüssel, klingt eine Oktave höher als notiert
   // (transpose 12), grip 'floete' = Löcher (recorderGrip in exercises.js, barock oder deutsch: Profil-Feld fingers),
   // eigener Lernpfad ab h' a' g'. Klingend c'' (523 Hz) bis d'''' (2349 Hz) → minHz 400, maxHz 2800. Pfiff wie die Flöte.
-  blockfloete: { id: 'blockfloete', name: 'Sopranblockflöte in C', short: 'Blockflöte', transpose: 12, program: 74, sounds: 'recorder-mp3', soundRange: [72, 98], grip: 'floete', whistle: 0, minHz: 400, maxHz: 2800, test: true },
+  blockfloete: { id: 'blockfloete', name: 'Sopranblockflöte in C', short: 'Blockflöte', transpose: 12, program: 74, sounds: 'recorder-mp3', soundRange: [72, 98], grip: 'floete', whistle: 0, minHz: 400, maxHz: 2800, softCents: 75, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.

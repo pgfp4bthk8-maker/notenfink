@@ -7,6 +7,20 @@
 // - follow:  mitlaufend bewerten (seit 0.14.0, nur „locker“): Ist das Kind insgesamt etwas hinter dem Ball,
 //            rückt die Bewertung mit (siehe followLag). Es zählt, ob der Rhythmus in sich stimmt.
 
+import { inst } from './settings.js';
+
+// Tonhöhen-Toleranz in Cent (seit 0.71.1): auf „locker“ je Instrument größer (softCents: Blockflöte, Klarinette 75)
+export const centsFor = (level) => {
+  const L = LEVELS[level] || LEVELS.locker;
+  return L === LEVELS.locker ? Math.max(L.cents, inst().softCents || 0) : L.cents;
+};
+/** Gilt midi als Ton target? Über 50 Cent hinaus nicht, wenn er näher am vorigen Ton liegt: Beim Halbton-Schritt muss
+ *  die App noch merken, ob das Kind den Griff gewechselt hat. */
+export const hitsTone = (midi, target, cents, prev = null) => {
+  const d = Math.abs(midi - target);
+  return d * 100 <= cents && (d <= 0.5 || prev == null || prev === target || Math.abs(midi - prev) > d);
+};
+
 // Tonwiederholung: So weit muss die Lautstärke einbrechen, damit ein gleicher Ton als neu angestoßen gilt.
 export const REPEAT_DIP = 0.4;
 
@@ -62,7 +76,7 @@ export function buildTargets(noteTimings, opts = {}) {
 // frames: Messpunkte mit t bereits auf die Zeitachse der Noten umgerechnet (ms ab Musikbeginn, Verzögerung abgezogen).
 // Ergebnis: { ok, near?, reason, onset? } – near = fast richtig (siehe oben); onset = Zeitpunkt, an dem der richtige Ton einsetzte (auch bei „zu spät“/„zu früh“);
 // reason:'ok' | 'nicht-gehoert' | 'zu-hoch' | 'zu-tief' | 'zu-frueh' | 'zu-spaet' | 'zu-kurz' | 'nicht-still'
-export function judgeNote(target, frames, level) {
+export function judgeNote(target, frames, level, cents = centsFor(level)) {
   const L = LEVELS[level] || LEVELS.locker;
   const dur = target.end - target.start;
 
@@ -81,7 +95,7 @@ export function judgeNote(target, frames, level) {
     return quiet >= L.cover * NEAR_COVER ? { ok: false, near: true, reason: 'nicht-still' } : { ok: false, reason: 'nicht-still' };
   }
 
-  const match = (f) => f.midi != null && Math.abs(f.midi - target.midi) * 100 <= L.cents;
+  const match = (f) => f.midi != null && hitsTone(f.midi, target.midi, cents, target.prevMidi);
 
   // Wie früh darf der Einsatz sein? Höchstens onsetMs – aber nie weiter zurück als bis zur Mitte der vorigen Note.
   // Sonst findet die App bei schnellen Wechseln (G–A–G–A in Sechzehnteln) das vorletzte A als „Einsatz“ (Fehler bis 0.5.0).
@@ -142,7 +156,7 @@ export function judgeNote(target, frames, level) {
     const dev = median(voiced.map((f) => f.midi - target.midi));
     // Richtiger Ton, aber kein Einsatz gefunden (z. B. nur das Nachklingen der gleichen Note davor): zu kurz
     // (gilt als fast richtig: Der Ton stimmt, nur der neue Einsatz fehlt – meist eine Tonwiederholung ohne Absetzen)
-    if (Math.abs(dev) * 100 <= L.cents) return { ok: false, near: true, reason: 'zu-kurz' };
+    if (hitsTone(target.midi + dev, target.midi, cents, target.prevMidi)) return { ok: false, near: true, reason: 'zu-kurz' };
     const off = { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief' };
     if (Math.abs(dev) * 100 <= NEAR_CENTS) off.near = true;
     return off;
@@ -164,7 +178,7 @@ export function judgeNote(target, frames, level) {
   const voiced = span.filter((f) => f.midi != null);
   if (voiced.length >= span.length * need) {
     const dev = median(voiced.map((f) => f.midi - target.midi));
-    if (Math.abs(dev) * 100 > L.cents) {
+    if (!hitsTone(target.midi + dev, target.midi, cents, target.prevMidi)) {
       const off = { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief', onset };
       if (Math.abs(dev) * 100 <= NEAR_CENTS) off.near = true;
       return off;

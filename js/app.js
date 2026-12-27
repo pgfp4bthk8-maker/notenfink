@@ -25,7 +25,7 @@ import { hasRecorderVersion, hasRecorderDuet, recorderSong, recorderStage, recor
 import { hasGuitarVersion, guitarSong, guitarStage, guitarKey } from './guitar-songs.js';
 import { BASS_KEY } from './cello-bass.js';
 import { loadNews, recentNews, newsHtml } from './news.js';
-import { LEVELS, REASON_TEXT, findOnsets } from './judge.js';
+import { LEVELS, REASON_TEXT, findOnsets, centsFor } from './judge.js';
 import { noteName } from './pitch.js';
 import { startMetro } from './metronome.js';
 import { createClicker, countInClicks, allClicks } from './click.js';
@@ -69,7 +69,7 @@ import { viewShare } from './share.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.71.0';
+export const APP_VERSION = '0.71.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1583,7 +1583,7 @@ function viewSong(id) {
         const l = await getListener();
         l.setA4(pr.a4);
         if (first) mountMicBadge($('#mic'), l);
-        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: ['fehler', 'spaet', 'tief'].includes(simMode()) ? simMode() : false };
+        listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: ['fehler', 'spaet', 'tief', 'schief'].includes(simMode()) ? simMode() : false };
         msg.hidden = true;
       } catch (e) {
         msg.textContent = micError(e);
@@ -1598,7 +1598,7 @@ function viewSong(id) {
     runGrid = null;
     if (waitOf.get(id)) {
       if (!listen) { msg.textContent = s.listen ? msg.textContent : 'Der Warte-Modus braucht das Mikrofon: unter Einstellungen „Zuhören“ einschalten.'; msg.hidden = false; return; }
-      player.startWait({ listener: listen.listener, simErrors: listen.simErrors === 'fehler' || listen.simErrors === 'spaet' });
+      player.startWait({ listener: listen.listener, cents: centsFor(pr.level), simErrors: listen.simErrors === 'fehler' || listen.simErrors === 'spaet' });
       return;
     }
     startRun(listen);
@@ -1950,7 +1950,7 @@ function viewSettings() {
   const $ = (q) => app.querySelector(q);
   const levelHelp = (level) => {
     const L = LEVELS[level];
-    $('#level-help').textContent = `Ton bis ${L.cents} Cent daneben, Einsatz bis ${L.onsetMs} ms zu früh oder zu spät, Ton mindestens ${Math.round(L.cover * 100)} % der Notenlänge.`;
+    $('#level-help').textContent = `Ton bis ${centsFor(level)} Cent daneben${centsFor(level) > L.cents ? ` (bei ${instrument.short} mehr, weil die Tonhöhe schwer zu treffen ist)` : ''}, Einsatz bis ${L.onsetMs} ms zu früh oder zu spät, Ton mindestens ${Math.round(L.cover * 100)} % der Notenlänge.`;
   };
   levelHelp(pr.level);
 
