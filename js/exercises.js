@@ -11,7 +11,7 @@
 // ob daraus z. B. b oder fis wird (Vorzeichen in K:). Längen in Sechzehnteln (L:1/16): 4 = Viertel, 16 = Ganze.
 
 import { rawNoteName } from './pitch.js';
-import { inst, instShift } from './settings.js';
+import { inst, instShift, germanFingers } from './settings.js';
 
 const LETTERS = 'CDEFGAB';
 const STEP = [0, 2, 4, 5, 7, 9, 11];
@@ -66,6 +66,28 @@ export const isNatural = () => !!inst().natural;          // Jagdhorn: nur Natur
 export const isCello = () => inst().grip === 'saite';      // Cello (seit 0.45.0): Saite + Finger, Bassschlüssel, eigener Lernpfad
 export const isGuitar = () => inst().grip === 'gitarre';   // Gitarre (seit 0.53.0): Saite + Bund, eigener Lernpfad, gezupft
 
+export const isRecorder = () => inst().grip === 'floete';  // Blockflöte (seit 0.71.0): Löcher, eigener Lernpfad
+
+// Sopranblockflöte (seit 0.71.0): Griff als acht Zeichen – Daumenloch, dann Loch 1 bis 7. 1 = zu, 0 = offen, h = halb
+// (Daumen: kleiner Spalt offen; Loch 6 und 7: nur eins der beiden kleinen Löcher zu). Notierte Töne c' bis d'''.
+// Verglichen am 27.12.2026 mit den Tabellen von Yamaha (barock und deutsch) und dem Woodwind Fingering Guide.
+// cis''' fehlt bewusst (sehr schwer, je nach Flöte anders).
+const FLOETE = {
+  60: '11111111', 61: '1111111h', 62: '11111110', 63: '111111h0', 64: '11111100', 65: '11111011', 66: '11110110',
+  67: '11110000', 68: '111011h0', 69: '11100000', 70: '11011000', 71: '11000000', 72: '10100000', 73: '01100000',
+  74: '00100000', 75: '00111110', 76: 'h1111100', 77: 'h1111010', 78: 'h1110100', 79: 'h1110000', 80: 'h1101000',
+  81: 'h1100000', 82: 'h1101110', 83: 'h1101100', 84: 'h1001100', 86: 'h1011010',
+};
+// Deutsche Griffweise: nur diese Töne sind anders
+const FLOETE_DE = { 65: '11111000', 66: '11110111', 77: 'h1111000', 78: 'h1110101', 80: 'h1110111' };
+export const recorderGrip = (m) => (germanFingers() && FLOETE_DE[m]) || FLOETE[m] || null;
+/** Griff kurz: „0 123 45“ (0 = Daumen), halbe Löcher mit ½ */
+export function recorderShort(grip) {
+  if (!/^[01h]{8}$/.test(grip || '')) return '';
+  const part = (a, b) => [...grip].slice(a, b).map((c, k) => (c === '1' ? String(a + k) : c === 'h' ? `½${a + k}` : '')).join('');
+  return [part(0, 1), part(1, 4), part(4, 8)].filter(Boolean).join(' ');
+}
+
 // Cello (seit 0.45.0, Test): Griffe in der 1. Lage. Leere Saiten (klingend = notiert) von hoch nach tief.
 // Abstand zur leeren Saite in Halbtönen → Finger: 0 leer, 2 → 1, 3 → 2, 4 → 3, 5 → 4 („enge Griffart“).
 // 1 = 1. Finger zurückgesetzt (z. B. b auf der A-Saite), 6 = 4. Finger erweitert (z. B. fis auf der C-Saite).
@@ -96,7 +118,7 @@ export function guitarGrip(m) {
 /** Leere Saiten des Instruments (Cello oder Gitarre), von hoch nach tief: [[Name, MIDI notiert], …] */
 export const openStrings = () => (isGuitar() ? GUITAR_STRINGS : CELLO_STRINGS);
 /** Griff eines notierten Tons fürs Instrument des Profils (Trompete/Posaune: Ventile, Cello: Saite-Finger, Gitarre: Saite-Bund) oder '' */
-export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : isGuitar() ? guitarGrip(m) || '' : GRIFF[m] || '');
+export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : isGuitar() ? guitarGrip(m) || '' : isRecorder() ? recorderGrip(m) || '' : GRIFF[m] || '');
 /** ABC mit Bassschlüssel, wenn das Instrument ihn braucht (Cello): an jede K:-Zeile ohne eigenen Schlüssel.
  *  Euphonium/Posaune im Bassschlüssel (seit 0.46.0): nichts – deren ABC bleibt in B-Notation, bis showAbc (concert.js) umschreibt. */
 export function withClef(abc) {
@@ -105,7 +127,7 @@ export function withClef(abc) {
   return abc.replace(/^(K:[^\n%]*?)(\s*)$/gm, (all, k, sp) => (/clef=/.test(k) ? all : `${k} clef=${c}${sp}`));
 }
 /** Griff kurz, z. B. über/unter den Noten: Trompete „1-3“, Posaune „6“, Klarinette leer */
-export const gripShort = (grip) => (!grip || !hasGrips() ? '' : usesSlide() ? String(ZUG[grip] || '')
+export const gripShort = (grip) => (!grip || !hasGrips() ? '' : isRecorder() ? recorderShort(grip) : usesSlide() ? String(ZUG[grip] || '')
   : isCello() || isGuitar() ? grip.replace(/^([A-Za-z])-(\d)[zw]?$/, '$2 $1') : grip);
 /** Text je nach Instrument: Trompete / Posaune (Zugpositionen) / Klarinette (ohne Griffe) / Jagdhorn (Naturtöne) / Cello */
 export const byGrip = (trumpet, slide, none, natur, cello) => (isCello() ? (cello != null ? cello : trumpet)
@@ -475,6 +497,87 @@ function bassTexts() {
       'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen ausschütteln.'] },
   };
 }
+// Sopranblockflöte (seit 0.71.0, Nutzer-Entscheidungen 27.12.2026: eigener Pfad ab h' a' g', danach c'' und d'', dann die
+// tiefen Töne). Notiert, Stufen-Index wie oben (0 = c'). Eine Funktion, weil Erklärungen von der Griffweise abhängen.
+// only = nur diese Töne (solange das f' noch fehlt), home = Schlusston dazu.
+function recorderStages() {
+  const de = germanFingers();
+  return [
+    { title: "Die ersten Töne: h', a' und g'", range: [4, 6], only: [4, 5, 6], home: 4, keys: ['C'], meters: ['4/4'],
+      explain: ["Die linke Hand ist oben. Der Daumen schließt das Loch hinten, der Zeigefinger das erste Loch vorne: Das ist das h' (auf der mittleren Linie).",
+        "Mittelfinger dazu: a' (im zweiten Zwischenraum). Ringfinger dazu: g' (auf der zweiten Linie). Die Fingerkuppen decken die Löcher ganz dicht zu, sonst quietscht es.",
+        'Sanft pusten, als ob du „dü“ sagst. Eine Viertel dauert einen Schlag, eine Halbe zwei, eine Ganze vier.'],
+      example: { m: '4/4', k: 'C', abc: 'B16 | A16 | G16 | B4 A4 G8 |]' } },
+    { title: 'Pausen',
+      explain: ['Pausen sind Noten zum Stillsein. Die Viertelpause (die Zickzack-Linie) dauert einen Schlag, die halbe Pause (der kleine Hut) zwei.',
+        'In der Pause schnell durch den Mund einatmen – und im Kopf weiterzählen!'],
+      example: { m: '4/4', k: 'C', abc: 'B4 z4 A4 z4 | G8 z8 | A4 z4 G8 |]' } },
+    { title: "Die Töne c'' und d''", range: [4, 8],
+      explain: ["Für das c'' (im dritten Zwischenraum) bleiben nur der Daumen und der Mittelfinger auf den Löchern. Der Zeigefinger geht hoch.",
+        "Für das d'' (auf der vierten Linie) geht auch noch der Daumen weg: nur der Mittelfinger bleibt. Die Flöte dabei mit dem rechten Daumen und den Lippen halten."],
+      example: { m: '4/4', k: 'C', abc: 'A4 B4 c8 | c4 d4 c8 | d4 c4 B4 A4 | G16 |]' } },
+    { title: 'Achtelnoten',
+      explain: ['Eine Achtelnote dauert einen halben Schlag. Zwei Achtel mit einem Balken passen zusammen in einen Schlag.',
+        'Zählen: „1 und 2 und 3 und 4 und“. Die Zunge stößt jeden Ton weich an: „dü dü“.'],
+      example: { m: '4/4', k: 'C', abc: 'G2A2 B2c2 d4 d4 | c2c2 B2B2 A8 |]' } },
+    { title: "Die rechte Hand: e' und d'", range: [1, 8], only: [1, 2, 4, 5, 6, 7, 8], home: 4,
+      explain: ["Jetzt kommt die rechte Hand dazu. Alle Löcher vom g' bleiben zu, dazu Zeige- und Mittelfinger rechts: e' (auf der untersten Linie).",
+        "Ringfinger rechts dazu: d' (unter der untersten Linie).",
+        'Tiefe Töne ganz sanft und warm anpusten. Quietscht es, ist meistens ein Loch nicht ganz zu.'],
+      example: { m: '4/4', k: 'C', abc: 'G4 E4 G4 E4 | E4 D4 E8 | G4 E4 D4 E4 | G16 |]' } },
+    { title: '3/4-Takt', meters: ['3/4'],
+      explain: ['Im 3/4-Takt hat jeder Takt nur drei Schläge – wie beim Walzer: EINS zwei drei.',
+        'Die punktierte Halbe (Halbe mit Punkt) dauert drei Schläge, also einen ganzen 3/4-Takt.'],
+      example: { m: '3/4', k: 'C', abc: 'G4 B4 d4 | d12 | B4 A4 E4 | G12 |]' } },
+    { title: "Das f'", range: [1, 8], focusPitches: [3],
+      explain: [de ? "Das f' sitzt im ersten Zwischenraum. Deutsche Griffweise: wie das g', dazu nur der rechte Zeigefinger."
+        : "Das f' sitzt im ersten Zwischenraum. Barocke Griffweise: wie das e', aber der rechte Mittelfinger geht hoch, dafür kommen Ringfinger und kleiner Finger dazu. Das heißt Gabelgriff.",
+        'Klingt dein f falsch? Dann hat deine Flöte vielleicht die andere Griffweise. Unter „Wer übt?“ kannst du zwischen barock und deutsch umschalten.'],
+      example: { m: '4/4', k: 'C', abc: 'G4 F4 E8 | E4 F4 G8 | F4 E4 D4 E4 | F16 |]' } },
+    { title: "Das tiefe c'", range: [0, 8],
+      explain: ["Beim c' sind alle Löcher zu, auch das unterste mit dem rechten kleinen Finger. Die Note hat eine eigene kleine Linie unter dem Notensystem.",
+        "Ganz wenig Luft, sonst springt der Ton hoch. Jetzt kannst du die ganze C-Dur-Tonleiter von c' bis c''."],
+      example: { m: '4/4', k: 'C', abc: 'C4 D4 E4 F4 | G4 A4 B4 c4 | c16 |]' } },
+    { title: 'Punktierte Viertel',
+      explain: ['Ein Punkt hinter einer Note macht sie um die Hälfte länger. Eine punktierte Viertel dauert anderthalb Schläge, danach kommt meist eine Achtel.',
+        'Zählen: „1 (und) 2 und“ – lang … kurz.'],
+      example: { m: '4/4', k: 'C', abc: 'C6D2 E4 C4 | E6F2 G8 |]' } },
+    { title: 'Das Kreuz: G-Dur', keys: ['G'],
+      explain: ['Steht am Anfang ein ♯ auf der obersten Linie, wird jedes f zum fis – einen Halbton höher. Diese Tonart heißt G-Dur.',
+        de ? "Das fis' greifst du wie das g', dazu rechts Mittelfinger, Ringfinger und kleiner Finger. Der rechte Zeigefinger bleibt oben."
+          : "Das fis' greifst du wie das g', dazu rechts Mittelfinger und Ringfinger. Der rechte Zeigefinger bleibt oben."],
+      example: { m: '4/4', k: 'G', abc: 'D4 E4 F4 G4 | F4 E4 D8 | G16 |]' } },
+    { title: 'Das b: F-Dur', keys: ['F'],
+      explain: ['Steht am Anfang ein ♭ auf der mittleren Linie, wird jedes h zum b – einen Halbton tiefer. Diese Tonart heißt F-Dur.',
+        "Das b' greifst du mit Daumen, Zeigefinger und Ringfinger links, dazu dem rechten Zeigefinger. Der linke Mittelfinger geht hoch."],
+      example: { m: '4/4', k: 'F', abc: 'F4 G4 A4 B4 | A4 G4 F8 |]' } },
+    { title: "Hohe Töne: e'' und f''", range: [0, 10],
+      explain: ['Für die hohen Töne öffnet der Daumen sein Loch einen kleinen Spalt: den Daumen leicht krümmen, so dass der Nagel ins Loch zeigt.',
+        `Sonst greifst du das e'' (im obersten Zwischenraum) wie das tiefe e'. Das f'' (auf der obersten Linie) geht ${de ? "wie das tiefe f'" : "fast wie das tiefe f', nur bleibt der kleine Finger oben"}.`,
+        'Etwas schneller pusten, aber nicht fester.'],
+      example: { m: '4/4', k: 'C', abc: 'c4 d4 e8 | e4 f4 e8 | d4 e4 d4 B4 | c16 |]' } },
+    { title: "Das g''", range: [0, 11],
+      explain: ["Das g'' sitzt direkt über dem Notensystem. Es wird gegriffen wie das g', aber mit dem Daumenloch einen Spalt offen.",
+        "In G-Dur gibt es jetzt auch das hohe fis''. Tippe die Note an, dann siehst du den Griff."],
+      example: { m: '4/4', k: 'C', abc: 'e4 f4 g8 | g4 e4 c8 | G16 |]' } },
+    { title: 'Zwei Kreuze: D-Dur', keys: ['D'],
+      explain: ['Zwei ♯ am Anfang: Jedes f wird zum fis, jedes c wird zum cis. Diese Tonart heißt D-Dur.',
+        "Für das cis'' sind nur Zeige- und Mittelfinger links auf den Löchern, der Daumen ist weg."],
+      example: { m: '4/4', k: 'D', abc: 'D4 E4 F4 G4 | A4 B4 c4 d4 | d16 |]' } },
+    { title: 'Sechzehntel',
+      explain: ['Eine Sechzehntel dauert einen Viertel-Schlag. Vier Sechzehntel mit zwei Balken passen in einen Schlag.',
+        'Zählen: „1 e und e“. Die Zunge bleibt locker: „dü dü dü dü“.'],
+      example: { m: '4/4', k: 'C', abc: 'G4 GABc d4 d4 | B2AG A4 G8 |]' } },
+    { title: '6/8-Takt', meters: ['6/8'],
+      explain: ['Im 6/8-Takt hat ein Takt sechs Achtel, man fühlt aber zwei große Schläge: EINS zwei drei VIER fünf sechs.',
+        'Der Ball springt hier zweimal pro Takt – jeder Sprung ist eine punktierte Viertel.'],
+      example: { m: '6/8', k: 'C', abc: 'G4A2 B4c2 | d6 d6 | B4A2 G4A2 | G12 |]' } },
+    { title: "Das a''", range: [0, 12],
+      explain: ["Das a'' hat eine kleine Linie über dem Notensystem. Es wird gegriffen wie das a', mit dem Daumenloch einen Spalt offen.",
+        'Je höher der Ton, desto kleiner der Spalt. Schnelle, schmale Luft – und zwischendurch die Finger ausschütteln.'],
+      example: { m: '4/4', k: 'C', abc: 'e4 g4 a8 | a4 g4 e4 c4 | c16 |]' } },
+  ];
+}
 const bassStages = () => { const t = bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
 
 // Der Lernpfad des Instruments (live gebunden: app.js ruft syncStages() bei jedem Ansichtswechsel nach setInstrument)
@@ -512,7 +615,7 @@ const STAGE_KL = {
 export function stageExplain(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
   const kl = STAGE_KL[STAGES.indexOf(st)] || {};
-  if (isNatural() || isCello() || isGuitar() || instShift()) return st.explain.slice();
+  if (isNatural() || isCello() || isGuitar() || isRecorder() || instShift()) return st.explain.slice();
   return st.explain.map((t, i) => byGrip(t, zug[i], kl[i]));
 }
 const TYPE_TIP_ZUG = {
@@ -561,14 +664,23 @@ const GUITAR_TYPE = {
 const GUITAR_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, GUITAR_TYPE[t.id] || {}));
 // Rhythmus-Bausteine im Gitarren-Pfad: ab welcher Stufe (fehlt = dort noch nicht)
 const GUITAR_CELL = { q: 1, h: 1, w: 1, qr: 3, hr: 3, ee: 10, dh: 12, dqe: 13 };
+// Blockflöte (seit 0.71.0)
+const RECORDER_TYPE = {
+  rhythmus: { tip: "Alles auf dem h' (Daumen und Zeigefinger). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen." },
+  tonleiter: { text: 'Auf und ab, mit allen Tönen, die du kennst.', tip: 'Gleichmäßig spielen, jeder Ton gleich lang. Die Finger bleiben nah über den Löchern. Auf die Vorzeichen am Anfang achten!' },
+  ton: { text: 'Ton ruhig halten, Töne weich verbinden.',
+    tip: 'Über den Noten stehen die Löcher, die zu sind (0 = Daumen, ½0 = Daumen mit Spalt). Lange Töne ganz gleichmäßig pusten. Bei den Bindungen (Bogen) nur einmal anstoßen und weiterpusten, während die Finger wechseln.' },
+};
+const RECORDER_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, RECORDER_TYPE[t.id] || {}));
+const RECORDER_CELL = { q: 1, h: 1, w: 1, qr: 2, hr: 2, ee: 4, dh: 6, dqe: 9, ssss: 15, ess: 15, sse: 15, cdq: 16, cqe: 16, ceee: 16, cdqr: 16, cdh: 16 };
 export let TYPES = BRASS_TYPES;
 export const typeById = (id) => TYPES.find((t) => t.id === id);
 
 /** Lernpfad und Übungsarten zum Instrument des Profils wählen (nach setInstrument aufrufen) */
 export function syncStages() {
-  const nat = isNatural(), cello = isCello(), guitar = isGuitar();
-  STAGES = guitar ? GUITAR_STAGES : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
-  TYPES = guitar ? GUITAR_TYPES : cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
+  const nat = isNatural(), cello = isCello(), guitar = isGuitar(), recorder = isRecorder();
+  STAGES = recorder ? recorderStages() : guitar ? GUITAR_STAGES : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
+  TYPES = recorder ? RECORDER_TYPES : guitar ? GUITAR_TYPES : cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
   return MAX_STAGE;
 }
@@ -589,15 +701,17 @@ export function stageConfig(n) {
   }
   const st = STAGES[n - 1];
   // Jagdhorn: nur Naturtöne im Tonumfang (sortiert), Cello am Anfang: nur leere Saiten; sonst alle Stufen dazwischen
-  const nat = isNatural(), cello = isCello(), guitar = isGuitar();
+  const nat = isNatural(), cello = isCello(), guitar = isGuitar(), recorder = isRecorder();
   const allowed = nat ? NATURAL.filter((i) => i >= range[0] && i <= range[1]) : only;
   const newPitches = [];
   if (n > 1 && st.range) for (let i = range[0]; i <= range[1]; i++) if (i < prevRange[0] || i > prevRange[1]) newPitches.push(i);
-  const cst = (c) => (guitar ? GUITAR_CELL[c.id] || 99 : cello ? c.cst : nat ? c.jst : c.st);
+  const cst = (c) => (recorder ? RECORDER_CELL[c.id] || 99 : guitar ? GUITAR_CELL[c.id] || 99 : cello ? c.cst : nat ? c.jst : c.st);
   // Cello: nur Töne, die das Kind schon greifen kann (fingers = erlaubte Abstände zur leeren Saite)
   // Gitarre: fingers = erlaubte Bünde in der 1. Lage
   const okMidi = cello && fingers ? (m) => fingers.includes(celloOffset(m))
-    : guitar && fingers ? (m) => fingers.includes(guitarFret(m)) : null;
+    : guitar && fingers ? (m) => fingers.includes(guitarFret(m))
+    // Blockflöte: tiefes cis' (halbes Loch 7) kommt in den Übungen nicht vor
+    : recorder ? (m) => m !== 61 && !!recorderGrip(m) : null;
   const pitches = st.focusPitches || (allowed ? newPitches.filter((i) => allowed.includes(i)) : newPitches);
   return {
     n, range, keys, meters, allowed, pizz: (cello && pizz) || guitar, okMidi, home,
@@ -801,7 +915,7 @@ function genRhythmus(rng, cfg) {
     const meter = chooseMeter(rng, cfg);
     const ev = cellEvents(rhythmBars(rng, cfg, meter, 7));
     ev.push({ len: FINAL[meter][0], rest: false, cell: 'final' });
-    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : isGuitar() ? 6 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite
+    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : isGuitar() || isRecorder() ? 6 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite, Blockflöte: h'
     best = { events: ev, meter, key: 'C' };
     if (!cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 4) break;
   }
@@ -865,6 +979,7 @@ function knownMidis(cfg) {
 function genTon(rng, cfg) {
   if (isCello()) return genTonCello(rng, cfg);
   if (isGuitar()) return genTonGuitar(rng, cfg);
+  if (isRecorder()) return genTonRecorder(rng, cfg);
   if (cfg.allowed) return genTonNatural(rng, cfg);
   const known = knownMidis(cfg);
   // Neue Töne der Stufe (als MIDI) – die werden bevorzugt geübt
@@ -966,6 +1081,33 @@ function genTonGuitar(rng, cfg) {
   return { events: ev, meter: '4/4', key: 'C' };
 }
 
+// Blockflöte (seit 0.71.0): vier lange Töne (das Neue zuerst), dann weiche Bindungen zwischen Nachbartönen
+function genTonRecorder(rng, cfg) {
+  const idx = cfg.allowed || Array.from({ length: cfg.range[1] - cfg.range[0] + 1 }, (_, k) => cfg.range[0] + k);
+  const key = cfg.focus.key || 'C';
+  const known = [...new Set(idx.map((i) => midiOf(i, key)).filter(cfg.okMidi))];
+  const focus = new Set(cfg.focus.pitches.map((i) => midiOf(i, key)));
+  idx.forEach((i) => { if (cfg.focus.key && KEYS[key].acc[mod7(i)] && known.includes(midiOf(i, key))) focus.add(midiOf(i, key)); });
+  const tones = [...focus].slice(0, 3);
+  while (tones.length < Math.min(4, known.length)) { const m = pick(rng, known); if (!tones.includes(m)) tones.push(m); }
+  const ev = [];
+  tones.forEach((m) => { ev.push({ len: 12, abc: abcMidi(m), midi: m, ann: recorderGrip(m) }, { len: 4, rest: true }); });
+  const pairs = known.slice(1).map((b, k) => [known[k], b]);
+  const hot = (p) => (focus.has(p[0]) || focus.has(p[1]) ? 1 : 0);
+  pairs.sort((p, q) => hot(q) - hot(p) || rng() - 0.5);
+  const chosen = pairs.slice(0, 2);
+  chosen.forEach(([a, b], k) => {
+    const A = abcMidi(a), B = abcMidi(b);
+    ev.push({ len: 8, abc: B, midi: b, ann: recorderGrip(b), slurStart: true }, { len: 8, abc: A, midi: a, slurEnd: true });
+    // Griff nur am Taktanfang, zwei nebeneinander würden sich überlappen
+    ev.push({ len: 8, abc: A, midi: a, ann: recorderGrip(a), slurStart: true }, { len: 8, abc: B, midi: b, slurEnd: true });
+    ev.push({ len: 8, abc: B, midi: b, slurStart: true }, { len: 8, abc: A, midi: a, slurEnd: true });
+    ev.push({ len: k === chosen.length - 1 ? 16 : 12, abc: A, midi: a });
+    if (k < chosen.length - 1) ev.push({ len: 4, rest: true });
+  });
+  return { events: ev, meter: '4/4', key: 'C' };
+}
+
 const GEN = { blatt: genBlatt, rhythmus: genRhythmus, tonleiter: genTonleiter, ton: genTon };
 const QPM = { blatt: 84, rhythmus: 88, tonleiter: 92, ton: 72 };
 
@@ -1015,9 +1157,12 @@ export function makeExercise(id, seed) {
 // Lernpfad. abc = notiertes ABC; gezählt wird die erste Stimme. Ergebnis je ABC und Lernpfad gemerkt.
 const METER_STAGE = { '2/4': '4/4', '2/2': '4/4', '4/4': '4/4', '3/4': '3/4', '6/8': '6/8', '3/8': '6/8', '9/8': '6/8', '12/8': '6/8' };
 const KEY_ID = { C: 'C', F: 'F', G: 'G', Bb: 'Bb', D: 'D', Am: 'Am' };
+const PC_OF = { C: 0, D: 2, Eb: 3, E: 4, F: 5, G: 7, A: 9, Bb: 10, B: 11 };
+const KEY_PC = { 0: 'C', 2: 'D', 5: 'F', 7: 'G', 10: 'Bb' };
 const stageCache = new Map();
-export function songStage(abc) {
-  const ck = `${STAGES[0].title}|${STAGES.length}|${abc}`;
+// shift (seit 0.71.0, Blockflöte): Halbtöne, um die das Lied fürs Instrument verschoben wird – ohne es umzuschreiben.
+export function songStage(abc, shift = 0) {
+  const ck = `${shift}|${germanFingers()}|${STAGES[0].title}|${STAGES.length}|${abc}`;
   if (stageCache.has(ck)) return stageCache.get(ck);
   let res = null;
   try {
@@ -1025,7 +1170,7 @@ export function songStage(abc) {
     const m = tune.getMeterFraction();
     const meter = METER_STAGE[`${m.num}/${m.den}`] || null;
     const km = /^K:\s*([A-G][b#]?)(m(?:in)?)?\b/m.exec(abc);
-    const key = km ? KEY_ID[km[1] + (km[2] ? 'm' : '')] : null;
+    const key = km ? KEY_ID[shift && !km[2] ? KEY_PC[(((PC_OF[km[1]] + shift) % 12) + 12) % 12] : km[1] + (km[2] ? 'm' : '')] : null;
     tune.setUpAudio({ chordsOff: true });
     const notes = [];
     let trip = false;
@@ -1044,7 +1189,8 @@ export function songStage(abc) {
     if (meter && key && notes.length && !notes.some((n) => n.trip)) {
       for (let n = 1; n <= MAX_STAGE && res === null; n++) {
         const cfg = stageConfig(n);
-        if (!cfg.keys.includes(key)) continue;
+        // Blockflöte (seit 0.71.0): G- oder F-Dur darf früher kommen, wenn kein fis bzw. b vorkommt (prüft pcs unten)
+        if (!cfg.keys.includes(key) && !isRecorder()) continue;
         if (!cfg.meters.includes(meter)) continue;
         const pcs = new Set();
         cfg.keys.forEach((k) => { for (let i = 0; i < 7; i++) pcs.add(midiOf(i, k) % 12); });
@@ -1054,8 +1200,18 @@ export function songStage(abc) {
         const fits = notes.every((x) => {
           if (!lens.has(x.len)) return false;
           if (x.rest) return rests;
+          if (shift) {   // Ton in einer bekannten Tonart auf einer bekannten Stufe suchen
+            if (x.midi === null) return true;   // Ende eines Haltebogens
+            const m = x.midi + shift;
+            if (cfg.okMidi && !cfg.okMidi(m)) return false;
+            for (let i = cfg.range[0]; i <= cfg.range[1]; i++) {
+              if ((!cfg.allowed || cfg.allowed.includes(i)) && cfg.keys.some((k) => midiOf(i, k) === m)) return true;
+            }
+            return false;
+          }
           if (x.i === null || x.i < cfg.range[0] || x.i > cfg.range[1]) return false;
           if (cfg.allowed && !cfg.allowed.includes(x.i)) return false;
+          if (cfg.okMidi && x.midi !== null && !cfg.okMidi(x.midi)) return false;   // Blockflöte: Griff noch nicht im Lernpfad
           return x.midi === null || pcs.has(((x.midi % 12) + 12) % 12);
         });
         if (fits) res = n;

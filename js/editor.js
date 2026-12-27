@@ -11,7 +11,7 @@ import {
 import { JUMPS } from './jumps.js';
 // Im Editor stehen die Namen so, wie geschrieben (rawNoteName): beim Euphonium-Profil verschiebt noteName() sonst
 import { rawNoteName as noteName } from './pitch.js';
-import { formatChord, chordFromInput } from './chords.js';
+import { formatChord, chordFromInput, keyChords, sameChord, prefersFlats } from './chords.js';
 import { loadSettings, inst } from './settings.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,6 +76,7 @@ export function viewEditor(root, id) {
   const piece = normalizePiece(stored);
   const notation = loadSettings().notation;
   let sel = null;          // ausgewählte Note (Index) oder null = am Ende anfügen
+  let chordsOpen = false;  // Akkord-Knöpfe über der Klaviatur (seit 0.70.0)
   let insert = false;      // Einfügen vor der ausgewählten Note statt überschreiben
   let dur = 4, dotted = false, tri = false;   // tri: Triole (drei Noten in der Zeit von zwei)
   const history = [];
@@ -113,6 +114,7 @@ export function viewEditor(root, id) {
           <button class="tool" id="ed-del" type="button">⌫ Löschen</button>
           <button class="tool" id="ed-undo" type="button">↶ Zurück</button>
         </div>
+        <div class="ed-chords" id="ed-chords" role="group" aria-label="Akkord" hidden></div>
         <div class="keys" id="ed-keys">${keyboardHtml(keyRange(piece))}</div>
       </div>
       <div class="ed-foot">
@@ -143,6 +145,8 @@ export function viewEditor(root, id) {
     for (let i = piece.notes.length - 1; i >= 0; i--) if (!isBar(piece.notes[i])) return i;
     return null;
   };
+  // Akkord anzeigen: eingestellte Schreibweise (H/B), ♭ oder ♯ passend zur Tonart
+  const showChord = (ch) => formatChord(ch, 0, notation, prefersFlats(piece.key, 0));
   const selBar = () => sel !== null && isBar(piece.notes[sel]);
   // Nummer einer Note ohne Taktstriche (für Anzeigen)
   const noteNo = (i) => piece.notes.slice(0, i + 1).filter((x) => !isBar(x)).length;
@@ -172,7 +176,7 @@ export function viewEditor(root, id) {
   }
 
   function render() {
-    const out = pieceAbc(piece);
+    const out = pieceAbc(piece, { chordText: showChord });
     map = out.map;
     const visual = window.ABCJS.renderAbc(notesEl, out.abc, {
       ...RENDER,
@@ -218,7 +222,7 @@ export function viewEditor(root, id) {
         <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
     } else if (sel !== null) {
       const x = piece.notes[sel];
-      txt = `<b>Note ${noteNo(sel)} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d, x.tri))}${x.ch ? `, Akkord ${esc(formatChord(x.ch, 0, notation))}` : ''}).
+      txt = `<b>Note ${noteNo(sel)} ausgewählt</b> (${x.m === null ? 'Pause' : esc(noteName(x.m))}, ${esc(durName(x.d, x.tri))}${x.ch ? `, Akkord ${esc(showChord(x.ch))}` : ''}).
         ${insert ? 'Tasten fügen davor ein.' : 'Tasten ändern den Ton, Längen-Knöpfe die Länge.'}
         <button class="linkish" id="ed-end" type="button">Fertig – am Ende weiterschreiben</button>`;
     } else {
@@ -240,9 +244,29 @@ export function viewEditor(root, id) {
     ops.hidden = !selBar();
     $('#ed-keys').hidden = selBar();   // Platz für die Leiste: Klaviatur aus, solange ein Taktstrich ausgewählt ist
     ops.innerHTML = selBar() ? barOpsHtml(piece.notes[sel]) : '';
+    renderChords();
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
     $('#ed-play').classList.toggle('disabled', !piece.notes.some((x) => !isBar(x) && x.m !== null));
+  }
+  // Akkord-Knöpfe (seit 0.70.0): übliche Akkorde der Tonart, dazu andere, die im Stück schon vorkommen
+  function renderChords() {
+    const open = chordsOpen && !selBar();
+    const box = $('#ed-chords'), b = $('#ed-chord');
+    b.classList.toggle('on', open);
+    b.setAttribute('aria-expanded', String(open));
+    b.disabled = selBar();
+    box.hidden = !open;
+    if (!open) { box.innerHTML = ''; return; }
+    const t = target();
+    const x = t === null ? null : piece.notes[t];
+    const list = keyChords(piece.key);
+    piece.notes.forEach((n) => { if (n.ch && list.length < 15 && !list.some((c) => sameChord(c, n.ch))) list.push(n.ch); });
+    const btn = (attr, label, on) => `<button class="tool${on ? ' on' : ''}" type="button" ${attr} aria-pressed="${on}"${x ? '' : ' disabled'}>${esc(label)}</button>`;
+    box.innerHTML = `<span class="ed-lbl">${x ? `Akkord über Note ${noteNo(t)} (${x.m === null ? 'Pause' : esc(noteName(x.m))})` : 'Erst eine Note eingeben, dann den Akkord.'}</span>
+      ${list.map((c) => btn(`data-ch="${esc(c)}"`, showChord(c), !!x && sameChord(c, x.ch))).join('')}
+      ${btn('data-ch=""', 'Kein Akkord', !!x && !x.ch)}
+      <button class="tool" type="button" id="ed-chord-other"${x ? '' : ' disabled'}>Anderer …</button>`;
   }
   // Taktstrich geht hinter einer Note, nie doppelt. Seit 0.64.0 auch ganz am Anfang (vor der ersten Note, für ‖:).
   function barPos() {
@@ -394,19 +418,28 @@ export function viewEditor(root, id) {
     x.sp = flatNow ? 'sharp' : 'flat';
     changed();
   });
-  $('#ed-chord').addEventListener('click', () => {
-    const t = target();
-    if (t === null) return;
+  function setChord(t, ch) {
     const x = piece.notes[t];
-    const shown = x.ch ? formatChord(x.ch, 0, notation) : '';
+    if ((x.ch || '') === ch) return;
+    snapshot();
+    if (ch) x.ch = ch; else delete x.ch;
+    changed();
+  }
+  $('#ed-chord').addEventListener('click', () => { chordsOpen = !chordsOpen; render(); });
+  $('#ed-chords').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    const t = target();
+    if (!b || t === null) return;
+    if (b.id !== 'ed-chord-other') { setChord(t, b.dataset.ch); return; }
+    // Seltene Akkorde (z. B. F/A) weiter über die Tastatur
+    const x = piece.notes[t];
+    const shown = x.ch ? showChord(x.ch) : '';
     const ex = notation === 'de' ? 'C, G7, Am, B (= B-Dur), F/A' : 'C, G7, Am, Bb, F/A';
     const raw = prompt(`Akkord über Note ${noteNo(t)}, wie im Heft (z. B. ${ex}).\nLeer lassen = kein Akkord.`, shown);
     if (raw === null) return;
     const ch = chordFromInput(raw, notation);
     if (ch === null) { alert(`„${raw}“ ist kein Akkord, den Notenfink lesen kann.`); return; }
-    snapshot();
-    if (ch) x.ch = ch; else delete x.ch;
-    changed();
+    setChord(t, ch);
   });
   $('#ed-bar').addEventListener('click', () => {
     if (!canBar()) return;

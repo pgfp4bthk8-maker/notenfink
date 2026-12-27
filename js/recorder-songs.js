@@ -1,0 +1,87 @@
+// Lieder für die Sopranblockflöte (seit 0.71.0, Plan docs/plan-blockfloete.md, Nutzer-Entscheidungen 27.12.2026: alle Lieder
+// in Tonarten, die auf der Flöte gut liegen; zweistimmig nur für zwei Blockflöten, die zweite Stimme nie unter c').
+//
+// Die Lieder stehen in songs.js und duets.js für die B-Trompete (notiert, tiefster Ton g). Die Tabellen sagen, um wie viele
+// Halbtöne das Notenbild für die Flöte verschoben wird. Ausgerechnet am 27.12.2026 mit songStage(): Ziel-Tonart C-, F-, G-
+// oder D-Dur, alle Töne c' bis c''', früheste Stufe im Blockflöten-Lernpfad, bei Gleichstand Mittellage um das h'.
+// Bei den Duetten müssen beide Stimmen hineinpassen, deshalb liegen sie oft höher (und sind schwerer) als das Lied allein.
+
+import { songStage } from './exercises.js';
+import { transposeAbc } from './concert.js';
+import { noteName } from './pitch.js';
+
+export const RECORDER_SHIFT = {
+  'stille-nacht': 7, 'o-tannenbaum': 2, 'alle-jahre-wieder': 0, 'leise-rieselt': 5, 'o-du-froehliche': 0,
+  'kling-gloeckchen': 5, 'lasst-uns-froh': 0, 'ihr-kinderlein': 5, 'morgen-weihnachtsmann': -5, 'jingle-bells': 0,
+  'kommet-ihr-hirten': 0, 'suesser-die-glocken': 7, 'es-ist-ein-ros': 0, 'morgen-kinder': 5,
+  'ode-an-die-freude': 2, 'te-deum': 0, 'prince-of-denmark': 5, 'tochter-zion': 5,
+  'kuckuck': 0, 'bruder-jakob': 2, 'alle-voegel': 0, 'fuchs-gans': -2, 'kommt-ein-vogel': 0, 'der-mond': -5,
+  'gedanken-frei': 5, 'muss-i-denn': 2,
+};
+export const RECORDER_DUET_SHIFT = {
+  'zw-bruder-jakob': 7, 'zw-o-tannenbaum': 7, 'zw-stille-nacht': 7, 'zw-ode-an-die-freude': 7, 'zw-geburtstag': 7,
+  'zw-alle-jahre-wieder': 5, 'zw-leise-rieselt': 5, 'zw-o-du-froehliche': 5, 'zw-kling-gloeckchen': 5,
+  'zw-ihr-kinderlein': 5, 'zw-lasst-uns-froh': 5, 'zw-kuckuck': 5, 'zw-alle-voegel': 5, 'zw-kommt-ein-vogel': 7,
+  'zw-der-mond': 7, 'zw-gedanken-frei': 5, 'zw-morgen-weihnachtsmann': 7, 'zw-jingle-bells': 5,
+  'zw-kommet-ihr-hirten': 7, 'zw-suesser-die-glocken': 7, 'zw-es-ist-ein-ros': 7, 'zw-morgen-kinder': 5,
+  'zw-te-deum': 5, 'zw-prince-of-denmark': 5, 'zw-tochter-zion': 5, 'zw-fuchs-gans': 3, 'zw-muss-i-denn': 7,
+};
+export const hasRecorderVersion = (song) => !!song && RECORDER_SHIFT[song.id] != null;
+export const hasRecorderDuet = (duet) => !!duet && RECORDER_DUET_SHIFT[duet.id] != null;
+
+const KEY_NAME = { 0: 'C-Dur', 2: 'D-Dur', 5: 'F-Dur', 7: 'G-Dur' };
+const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)' };
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, Bb: 10, Eb: 3 };
+const shiftOf = (x) => (RECORDER_SHIFT[x.id] != null ? RECORDER_SHIFT[x.id] : RECORDER_DUET_SHIFT[x.id]);
+/** Tonart auf der Flöte, ohne das ABC umzuschreiben (für die Startseite); x = Lied oder Duett */
+export function recorderKey(x) {
+  const pc = PC[(/^K:\s*([A-G]b?)/m.exec(x.abc) || [])[1]];
+  return (pc != null && KEY_NAME[(((pc + shiftOf(x)) % 12) + 12) % 12]) || x.key;
+}
+
+// Tonumfang eines einstimmigen ABC als Text
+function rangeOf(abc) {
+  const tune = window.ABCJS.parseOnly(abc)[0];
+  tune.setUpAudio({ chordsOff: true });
+  let lo = 999, hi = 0;
+  tune.lines.forEach((l) => (l.staff || []).forEach((st) => st.voices[0].forEach((e) => {
+    (e.midiPitches || []).slice(0, 1).forEach((p) => { lo = Math.min(lo, p.pitch); hi = Math.max(hi, p.pitch); });
+  })));
+  return hi ? `${noteName(lo)} – ${noteName(hi)}` : '';
+}
+
+/** Erste Stufe im Lernpfad, ab der alles bekannt ist (null = noch nicht im Lernpfad) */
+export const recorderStage = (song) => songStage(song.abc, shiftOf(song));
+/** Duett: beide Stimmen müssen gehen; a, b = einstimmige ABC der Stimmen */
+export function recorderDuetStage(duet, a, b) {
+  const s = [a, b].map((x) => songStage(x, shiftOf(duet)));
+  return s[0] && s[1] ? Math.max(s[0], s[1]) : null;
+}
+
+/** Das Lied für die Blockflöte: Noten und Akkorde umgeschrieben */
+export function recorderSong(song) {
+  const abc = transposeAbc(song.abc, shiftOf(song), 'treble', true);
+  const key = recorderKey(song);
+  return { ...song, abc, key, signs: SIGNS[key] || song.signs, range: rangeOf(abc) || song.range };
+}
+
+// Duett umschreiben: jede Stimme für sich (wie pairAbc in duets.js), dann wieder Zeile für Zeile zusammensetzen
+const duetCache = new Map();
+export function recorderDuet(duet, splitVoice) {
+  if (duetCache.has(duet.id)) return duetCache.get(duet.id);
+  const one = {};
+  ['A', 'B'].forEach((v) => {
+    const abc = transposeAbc(splitVoice(duet.abc, v), shiftOf(duet), 'treble', true);
+    const lines = abc.split('\n'), k = lines.findIndex((l) => /^K:/.test(l));
+    one[v] = { head: lines.slice(0, k + 1), body: lines.slice(k + 1).filter((l) => l.trim()), range: rangeOf(abc) };
+  });
+  const out = one.A.head.slice();
+  for (let i = 0; i < Math.max(one.A.body.length, one.B.body.length); i++) {
+    ['A', 'B'].forEach((v) => { if (one[v].body[i] != null) out.push(`V:${v}`, one[v].body[i]); });
+  }
+  const key = recorderKey(duet);
+  const res = { ...duet, abc: out.join('\n'), key, signs: SIGNS[key] || duet.signs,
+    voices: { A: { ...duet.voices.A, range: one.A.range }, B: { ...duet.voices.B, range: one.B.range } } };
+  duetCache.set(duet.id, res);
+  return res;
+}

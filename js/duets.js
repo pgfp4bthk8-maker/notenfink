@@ -14,6 +14,8 @@
 import { songById } from './songs.js';
 import { instShift, inst } from './settings.js';
 import { transposeAbc } from './concert.js';
+import { isRecorder } from './exercises.js';
+import { recorderDuet, hasRecorderDuet } from './recorder-songs.js';
 import { celloBass, BASS_KEY } from './cello-bass.js';
 
 export const DUETS = [
@@ -1020,8 +1022,11 @@ export function duetAbc(abc, programs = VOICE_PROGRAM) {
 export function duetSong(id) {
   const x = duetOf(id);
   if (!x) return null;
-  const { duet, voice } = x;
-  const bass = duetBass(duet);
+  const { voice } = x;
+  // Blockflöte (seit 0.71.0): beide Stimmen in Flöten-Lage, nur für zwei Blockflöten – ohne Bass
+  const flute = isRecorder() && hasRecorderDuet(x.duet);
+  const duet = flute ? recorderDuet(x.duet, voiceAbc) : x.duet;
+  const bass = flute ? null : duetBass(duet);
   if (voice === 'C' && !bass) return null;
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): beide Stimmen werden eine None tiefer angezeigt und gespielt –
   // dort reichen die Trompeten- und Klarinettenklänge nicht hinunter, deshalb klingen beide wie eine Posaune.

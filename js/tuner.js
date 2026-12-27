@@ -11,14 +11,17 @@
 import { noteName } from './pitch.js';
 import { createTone, gripWord, usesSlide, hasGrips } from './notehelp.js';
 import { inst, instDie, instDeine, instSie } from './settings.js';
-import { isReed, isNatural, isCello, isGuitar, CELLO_STRINGS, GUITAR_STRINGS } from './exercises.js';
+import { isReed, isNatural, isCello, isGuitar, isRecorder, CELLO_STRINGS, GUITAR_STRINGS } from './exercises.js';
 // Jagdhorn (seit 0.43.0): Viele Fürst-Pless-Hörner haben einen kleinen Stimmzug; ohne ihn lässt sich nur wenig über das Mundstück ausgleichen.
 // Posaune (seit 0.38.0): Der Stimmzug sitzt am Schallstück (bei manchen Posaunen im Zug), beim Stimmen bleibt der Zug ganz drin.
 // Klarinette (seit 0.39.0): gestimmt wird an der Birne (zwischen Mundstück und Oberstück), Richtung wie beim Stimmzug.
 // Cello (seit 0.45.0): jede Saite einzeln, mit dem Feinstimmer (kleine Schraube unten am Saitenhalter).
 // Gitarre (seit 0.53.0): jede der sechs Saiten einzeln, mit dem Stimmwirbel (Mechanik am Kopf der Gitarre).
-export const slideName = () => (isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
-const slideWhere = () => (isReed()
+// Blockflöte (seit 0.71.0): gestimmt wird am Kopfstück, Richtung wie beim Stimmzug; dazu macht stärkeres Pusten höher.
+export const slideName = () => (isRecorder() ? 'Kopfstück' : isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
+const slideWhere = () => (isRecorder()
+  ? 'Das <b>Kopfstück</b> ist das obere Teil mit dem Schnabel. Beim Schieben leicht drehen, nie knicken.'
+  : isReed()
   ? 'Die <b>Birne</b> ist das kurze Stück zwischen Mundstück und Oberstück.'
   : isNatural()
   ? 'Der <b>Stimmzug</b> ist das kurze Rohr am Horn, das sich herausziehen lässt. Hat dein Jagdhorn keinen, das Mundstück höchstens ein kleines Stück herausziehen (macht tiefer) – oder einfach so spielen.'
@@ -47,7 +50,7 @@ const stringName = (m) => ((tuneStrings() || []).find(([, o]) => o === m) || ['?
 // Gitarre: hohe und tiefe E-Saite unterscheiden
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const stringLabel = (m) => (isGuitar() && m === 76 ? 'hohe e-Saite' : isGuitar() && m === 52 ? 'tiefe E-Saite' : `${stringName(m)}-Saite`);
-const HELLO = () => `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – locker und gerade, nicht mit den Lippen nachdrücken.`;
+const HELLO = () => `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – ${isRecorder() ? 'ganz gleichmäßig pusten, nicht fester und nicht schwächer werden' : 'locker und gerade, nicht mit den Lippen nachdrücken'}.`;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 
 // ---------- Auswertung eines Lieds ----------
@@ -97,7 +100,7 @@ export function tuneTip(off) {
 // ---------- Anzeige ----------
 // Stimmzug als einfache Zeichnung: Bogen (Trompete vorne, Posaune am Schallstück), Pfeil rein oder raus
 function slideSvg(dir) {
-  if (isReed() || tuneStrings()) return '';   // Klarinette, Cello, Gitarre: keine Zeichnung, der Text reicht
+  if (isReed() || isRecorder() || tuneStrings()) return '';   // Klarinette, Blockflöte, Cello, Gitarre: keine Zeichnung, der Text reicht
   const arrow = dir === 'rein'
     ? '<path class="tu-arrow" d="M196 60 H150 M162 48 L150 60 L162 72"/>'
     : dir === 'raus' ? '<path class="tu-arrow" d="M150 60 H196 M184 48 L196 60 L184 72"/>' : '';
@@ -207,8 +210,8 @@ export function mountTuner(el, env) {
           : Math.abs(c) > 45 ? `Zu ${c < 0 ? 'tief' : 'hoch'} – so weit, dass besser jemand Erwachsenes oder deine Lehrkraft am Wirbel stimmt. Bis dahin: Feinstimmer nach ${c < 0 ? 'rechts' : 'links'} drehen.`
           : `Zu ${c < 0 ? 'tief' : 'hoch'}: Feinstimmer ${how} nach <b>${c < 0 ? 'rechts' : 'links'}</b> drehen, dann neu spielen.`)
         : ok
-        ? `✓ ${isReed() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
-        : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, ${slideName()} ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.`}</p>`;
+        ? `✓ ${isRecorder() ? 'Das' : isReed() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
+        : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, ${slideName()} ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.${isRecorder() ? (dir === 'rein' ? ' Ist es schon ganz drin, die Flöte in den Händen wärmen und etwas kräftiger pusten.' : ' Oder etwas sanfter pusten.') : ''}`}</p>`;
     }
   }
 
@@ -336,7 +339,7 @@ export function viewTuner(root, env) {
           <li><b>Grün und still:</b> gestimmt! 🎉 Dann die nächste Saite.</li>
         </ol>` : `<ol>
           <li><b>Erst einspielen:</b> ${inst().neuter ? 'Ein kaltes' : 'Eine kalte'} ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
-          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. Nicht mit ${!isReed() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
+          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. ${isRecorder() ? 'Immer gleich stark pusten: Fester pusten macht höher, schwächer macht tiefer.' : `Nicht mit ${!isReed() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.`}${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
           <li><b>Nadel links (zu tief):</b> ${slideName()} reinschieben. <b>Nadel rechts (zu hoch):</b> ${slideName()} rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
           <li><b>Grün und still:</b> gestimmt! 🎉</li>
         </ol>`}

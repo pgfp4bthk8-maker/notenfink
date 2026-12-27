@@ -2,7 +2,7 @@
 // Die App merkt sich je Profil, welche Töne oft rot werden (store.js: recordNotes, problemNotes), und baut daraus
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
-import { abcMidi, isNatural, isCello, NATURAL, midiOf } from './exercises.js';
+import { abcMidi, isNatural, isCello, isRecorder, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { rawNoteName } from './pitch.js';
 
@@ -43,13 +43,21 @@ const TIPS_CELLO = {
   falsch: 'Im Noten-Blitz verwechselt: Notenname, Saite und Finger noch einmal anschauen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname, Saite und Finger noch einmal anschauen.',
 };
-export const problemTip = (reason) => (isCello() && TIPS_CELLO[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
+// Blockflöte (seit 0.71.0)
+const TIPS_FLOETE = {
+  'zu-hoch': 'Oft zu hoch: sanfter pusten und prüfen, ob alle Löcher ganz dicht zu sind.',
+  'zu-tief': 'Oft zu tief: etwas schneller pusten und den Griff prüfen. Bei hohen Tönen das Daumenloch nur einen kleinen Spalt öffnen.',
+  'zu-spaet': 'Oft zu spät: Finger schon vorher bereithalten und rechtzeitig einatmen.',
+  'zu-kurz': 'Oft zu kurz: gleichmäßig bis zum Ende der Note weiterpusten.',
+  'nicht-gehoert': 'Oft nicht gehört: ruhig und gleichmäßig pusten und prüfen, ob alle Löcher ganz dicht zu sind.',
+};
+export const problemTip = (reason) => (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {
   const m = /^pt-(\d+(?:-\d+)*)$/.exec(id || '');
   if (!m) return null;
-  const list = m[1].split('-').map(Number).filter((x) => x >= 36 && x <= 84);   // ab 0.45.0 auch Cello-Töne (ab C)
+  const list = m[1].split('-').map(Number).filter((x) => x >= 36 && x <= 86);   // ab 0.45.0 auch Cello-Töne (ab C), seit 0.71.0 Blockflöte bis d'''
   return list.length ? list.slice(0, 6) : null;
 }
 export const problemTitle = (id) => (parseProblemId(id) ? 'Problem-Töne üben' : '');

@@ -7,7 +7,7 @@ import { inst, instShift } from './settings.js';
 import { showAbc } from './concert.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS } from './judge.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
-import { withNoteMarks } from './notemarks.js';
+import { withNoteMarks, smallMarks, HOLES_FONT } from './notemarks.js';
 import { createCatcher } from './blitz.js';
 import { jumpPlan, patchTimer, unrollAbc } from './jumps.js';
 
@@ -78,14 +78,21 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // abcjs 6.7.3 verliert die Tabulatur, wenn es selbst umbricht (wrap) – dann gelten die Zeilen aus dem ABC.
   const base = voiceCount(abc) >= 2 ? { ...RENDER, staffwidth: COMPACT_STAFFWIDTH } : RENDER;
   const { wrap, ...noWrap } = base;
-  const render = opts.tab ? { ...noWrap, tablature: [TAB] } : base;
+  const render = { ...(opts.tab ? { ...noWrap, tablature: [TAB] } : base) };
+  if (smallMarks(opts.marks)) render.format = { ...RENDER.format, annotationfont: HOLES_FONT };   // Blockflöte (seit 0.71.0)
   let drawnAbc = abc;   // genau der gezeichnete Text (Zeichen-Stellen für die Sprünge)
   const draw = (extra) => { drawnAbc = withBeatSpace(abc, extra); return ABCJS.renderAbc(el, drawnAbc, { ...render, paddingbottom: BEAT_PADDING })[0]; };
   let visual;
   if (opts.beatMarks) {
     visual = draw(0);
-    const miss = beatSpaceMissing(el.querySelector('svg'));
+    let miss = beatSpaceMissing(el.querySelector('svg'));
     if (miss > 0) visual = draw(miss);
+    // Hohe Beschriftung (Blockflöte, seit 0.71.0): abcjs rückt die Zeilen schon selbst auseinander, der Zuschlag wirkt
+    // erst, wenn er größer ist als das – deshalb schrittweise mehr, bis es passt
+    for (let extra = miss, k = 0; smallMarks(opts.marks) && miss > 0 && k < 12; k++) {
+      miss = beatSpaceMissing(el.querySelector('svg'));
+      if (miss > 0) visual = draw(extra += Math.max(miss, 12));
+    }
   } else visual = ABCJS.renderAbc(el, abc, render)[0];
   // Sprungmarken (seit 0.64.0, js/jumps.js): abcjs springt bei D.C./D.S. nicht. Cursor, Bewertung und Zählzeiten
   // laufen deshalb nach einem umsortierten Zeitplan (timing()), Vorspielen nach einer ausgeschriebenen Fassung.

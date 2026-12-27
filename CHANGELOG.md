@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.71.0 – 27.12.2026
+- **Neues Instrument: Sopranblockflöte** (noch im Test). Auswählen unter „Wer übt?“:
+  - Eigener Lernpfad mit 17 Stufen. Er beginnt mit h', a' und g', danach kommen c'' und d'', dann die tiefen Töne.
+  - Griffbilder für barocke und deutsche Griffweise. Umschalten unter „Wer übt?“ → Profil ändern.
+  - „Griffe“ zeigt unter jeder Note die Löcher als kleine Säule: oben der Daumen, dann Loch 1 bis 7. Schwarz heißt zu.
+  - Alle Lieder in Tonarten, die auf der Flöte gut liegen. Lieder, für die noch Töne fehlen, stehen unter „Lieder für später“.
+  - 27 Stücke für zwei Blockflöten: allein üben, mit der App oder zu zweit.
+  - Stimmen und Aufwärmen mit eigenen Tipps für die Flöte.
+
+## 0.70.0 – 27.12.2026
+- **Akkorde antippen statt eintippen.** Beim Abtippen eines Stücks öffnet „Akkord“ jetzt eine Reihe mit Knöpfen direkt über der Klaviatur:
+  - Dort stehen die üblichen Akkorde der Tonart und alle anderen, die im Stück schon vorkommen. Ein Tipp setzt den Akkord über die Note, „Kein Akkord“ nimmt ihn wieder weg.
+  - Die Reihe bleibt offen, bis du noch einmal auf „Akkord“ tippst. So kannst du abwechselnd Noten und Akkorde eingeben.
+  - Seltene Akkorde wie F/A gehen weiter über „Anderer …“.
+- **Akkorde im Editor** erscheinen über den Noten jetzt in deiner Schreibweise (H und B). Bisher standen sie dort immer englisch.
+
 ## 0.69.0 – 22.12.2026
 - **Eigene Stücke teilen.** Unter „Meine Stücke“ gibt es jetzt **„📤 Teilen und einlesen“**:
   - Ein oder mehrere Stücke als Datei weitergeben, zum Beispiel per AirDrop oder Mail, oder in „Dateien“ ablegen. Den Knopf „Teilen“ findest du auch direkt beim Stück.

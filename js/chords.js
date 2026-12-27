@@ -60,6 +60,22 @@ export function formatChord(raw, steps = 0, notation = 'de', useFlats = false) {
   return out;
 }
 
+// Übliche Akkorde einer Tonart für die Knöpfe im Editor (seit 0.70.0): [Halbtöne über dem Grundton, Zusatz]
+const MAJOR_CHORDS = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [7, '7'], [9, 'm']];         // C Dm Em F G G7 Am
+const MINOR_CHORDS = [[0, 'm'], [3, ''], [5, 'm'], [7, ''], [7, '7'], [8, ''], [10, '']];         // Am C Dm E E7 F G
+/** Tonart ("C", "Am") → übliche Akkorde, englisch geschrieben (so wie sie im Stück stehen) */
+export function keyChords(key) {
+  const k = parseChord(key);
+  if (!k) return [];
+  const flats = prefersFlats(key, 0);
+  return (/^m/.test(k.suffix) ? MINOR_CHORDS : MAJOR_CHORDS).map(([up, suffix]) => noteName(k.semi + up, flats, 'en') + suffix);
+}
+/** Gleicher Akkord, auch wenn anders geschrieben (Eb = D#)? */
+export function sameChord(a, b) {
+  const x = parseChord(a || ''), y = parseChord(b || '');
+  return !!x && !!y && x.semi === y.semi && x.suffix === y.suffix && x.bassSemi === y.bassSemi;
+}
+
 // Tonart aus dem ABC-Kopf (K:G, K:F, K:Am …) als Akkordname
 export function abcKey(abc) {
   const m = /^K:\s*([A-G][b#]?)(m(?!aj)|min)?/m.exec(abc);

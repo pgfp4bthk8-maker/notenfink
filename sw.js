@@ -2,11 +2,11 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.69.0';
+const CACHE = 'notenfink-v0.71.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
-  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/guitar-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js', './js/share.js',
+  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/guitar-songs.js', './js/recorder-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js', './js/share.js',
   './lib/abcjs-basic-min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/qr-notenfink.svg',
 ];
@@ -22,6 +22,8 @@ for (let m = 36; m <= 69; m++) FILES.push(`./sounds/cello-mp3/${NOTE_NAMES[m % 1
 // Gitarre (seit 0.53.0, Konzertgitarre mit Nylonsaiten): klingend E2–G5 = notiert e bis g'''
 for (let m = 40; m <= 79; m++) FILES.push(`./sounds/acoustic_guitar_nylon-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Klavier für die Begleitung im Kopfhörer-Modus (seit 0.56.0): klingend C2–C5
+// Blockflöte (seit 0.71.0): klingend C5–D7
+for (let m = 72; m <= 98; m++) FILES.push(`./sounds/recorder-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 for (let m = 36; m <= 72; m++) FILES.push(`./sounds/acoustic_grand_piano-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 
 // Dateien immer frisch vom Server holen (cache: 'reload'). GitHub Pages erlaubt dem Browser,

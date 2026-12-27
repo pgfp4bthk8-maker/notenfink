@@ -213,7 +213,8 @@ function barSegments(p, bar48) {
 // Haltebogen geteilt. Ergebnis: { abc, map (je Eintrag [Anfang, Ende] im ABC-Text), bars, open (fehlende
 // Sechzehntel im letzten Takt), long (Namen zu langer Takte), loose (true, wenn eine Triole unvollständig ist),
 // manual (Taktstriche vom Nutzer), bad ([{ label, text, notes }] falsche Takte mit Erklärung und Noten-Indizes) }
-export function pieceAbc(piece) {
+// chordText: Akkorde anders schreiben (Editor: H/B wie eingestellt); gespeichert und geübt wird immer englisch
+export function pieceAbc(piece, { chordText = String } = {}) {
   const p = normalizePiece(piece);
   const key = keyById(p.key);
   const bar = barLength(p.meter);
@@ -257,7 +258,7 @@ export function pieceAbc(piece) {
   const noteText = (n, len, first, tieOut) => {
     let txt = '';
     if (first && pendDeco) { txt += pendDeco; pendDeco = ''; }
-    if (first && n.ch) txt += `"${String(n.ch).replace(/"/g, '')}"`;
+    if (first && n.ch) txt += `"${chordText(n.ch).replace(/"/g, '')}"`;
     if (n.m === null) return txt + 'z' + (len === 1 ? '' : len);
     const s = spell(n.m, p.key, n.sp);
     const k = `${s.L}:${Math.floor((n.m - s.a) / 12)}`;
