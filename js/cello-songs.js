@@ -9,6 +9,7 @@
 
 import { stageConfig, celloPitchStage } from './exercises.js';
 import { transposeAbc } from './concert.js';
+import { minorName } from './songs.js';
 import { noteName } from './pitch.js';
 
 export const CELLO_SHIFT = {
@@ -18,18 +19,21 @@ export const CELLO_SHIFT = {
   'ode-an-die-freude': -15, 'te-deum': -17, 'prince-of-denmark': -12, 'tochter-zion': -12,
   'kuckuck': -17, 'bruder-jakob': -15, 'alle-voegel': -10, 'fuchs-gans': -12, 'kommt-ein-vogel': -17, 'der-mond': -15,
   'gedanken-frei': -12, 'muss-i-denn': -8,
+  // seit 0.72.0
+  'amazing-grace': -12, 'auld-lang-syne': -17, 'kuckuck-esel': -10, 'paukenschlag': -12, 'bergkoenig': -12,
+  'fink-fanfare': -12, 'piratenlied': -17, 'raketen-rock': -12, 'fink-blues': -12, 'zirkusmarsch': -15,
 };
 export const hasCelloVersion = (song) => !!song && CELLO_SHIFT[song.id] != null;
 
 const KEY_NAME = { C: 'C-Dur', G: 'G-Dur', D: 'D-Dur', F: 'F-Dur', A: 'A-Dur' };
-const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)', 'A-Dur': '3 ♯ (fis, cis, gis)' };
+const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)', 'A-Dur': '3 ♯ (fis, cis, gis)', 'a-Moll': 'keine', 'e-Moll': '1 ♯ (fis)', 'h-Moll': '2 ♯ (fis, cis)', 'd-Moll': '1 ♭ (b)', 'fis-Moll': '3 ♯ (fis, cis, gis)' };
 // Tonart des Lieds auf dem Cello (aus der Trompeten-Tonart, ohne das ABC umzuschreiben – für die Startseite)
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, Bb: 10, Eb: 3 };
 const PC_NAME = { 0: 'C', 2: 'D', 5: 'F', 7: 'G', 9: 'A' };
 export function celloKey(song) {
   const k = (/^K:\s*([A-G]b?)/m.exec(song.abc) || [])[1];
   const pc = PC[k] != null ? (((PC[k] + CELLO_SHIFT[song.id]) % 12) + 12) % 12 : null;
-  return KEY_NAME[PC_NAME[pc]] || song.key;
+  return minorName(song, KEY_NAME[PC_NAME[pc]]) || song.key;
 }
 
 // Töne des Lieds auf dem Cello (MIDI, sortiert, ohne Doppelte) – einmal je Lied gelesen

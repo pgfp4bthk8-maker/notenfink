@@ -10,6 +10,7 @@
 
 import { guitarPitchStage, guitarKeyStage } from './exercises.js';
 import { transposeAbc } from './concert.js';
+import { minorName } from './songs.js';
 import { noteName } from './pitch.js';
 
 // Ergebnis: alle Lieder in C-Dur (G-Dur kommt erst in Stufe 11 – dann wären die Lieder später dran). Leise rieselt
@@ -21,18 +22,21 @@ export const GUITAR_SHIFT = {
   'ode-an-die-freude': 7, 'te-deum': 5, 'prince-of-denmark': 5, 'tochter-zion': 0,
   'kuckuck': 5, 'bruder-jakob': -5, 'alle-voegel': 0, 'fuchs-gans': -2, 'kommt-ein-vogel': -5, 'der-mond': -5,
   'gedanken-frei': 5, 'muss-i-denn': 2,
+  // seit 0.72.0
+  'amazing-grace': 5, 'auld-lang-syne': -5, 'kuckuck-esel': 0, 'paukenschlag': 0, 'bergkoenig': 0,
+  'fink-fanfare': 0, 'piratenlied': -5, 'raketen-rock': 0, 'fink-blues': 0, 'zirkusmarsch': 2,
 };
 export const hasGuitarVersion = (song) => !!song && GUITAR_SHIFT[song.id] != null;
 
 const KEY_NAME = { 0: 'C-Dur', 7: 'G-Dur', 2: 'D-Dur', 5: 'F-Dur', 9: 'A-Dur' };
 const KEY_ID = { 0: 'C', 7: 'G', 2: 'D', 5: 'F' };
-const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)', 'A-Dur': '3 ♯ (fis, cis, gis)' };
+const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)', 'A-Dur': '3 ♯ (fis, cis, gis)', 'a-Moll': 'keine', 'e-Moll': '1 ♯ (fis)', 'h-Moll': '2 ♯ (fis, cis)', 'd-Moll': '1 ♭ (b)', 'fis-Moll': '3 ♯ (fis, cis, gis)' };
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, Bb: 10, Eb: 3 };
 const keyPc = (song) => PC[(/^K:\s*([A-G]b?)/m.exec(song.abc) || [])[1]];
 /** Tonart des Lieds auf der Gitarre (ohne das ABC umzuschreiben – für die Startseite) */
 export function guitarKey(song, s = GUITAR_SHIFT[song.id]) {
   const pc = keyPc(song);
-  return pc != null ? KEY_NAME[(((pc + s) % 12) + 12) % 12] || song.key : song.key;
+  return pc != null ? minorName(song, KEY_NAME[(((pc + s) % 12) + 12) % 12]) || song.key : song.key;
 }
 
 // Töne des Lieds im Trompeten-Notenbild (MIDI, ohne Doppelte) – einmal je Lied gelesen
