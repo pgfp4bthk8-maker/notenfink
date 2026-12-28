@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.73.1 – 28.12.2026
+- **Eigene Stücke mit Haltebogen: richtiger Ton danach.** Ging ein Ton mit Vorzeichen (zum Beispiel fis) mit einem Haltebogen weiter und kam danach im selben Takt noch einmal, erwartete die App ihn einen Halbton falsch – beim Bewerten und beim Vorspielen. Jetzt stimmt der Ton, und das Vorzeichen steht noch einmal vor der Note. Du musst nichts neu eingeben. Die mitgelieferten Lieder und Übungen waren nie betroffen.
+
 ## 0.73.0 – 28.12.2026
 - **Eigene Stücke anhören, schon beim Abtippen:** Jede Taste klingt kurz, und mit „🔊 Anhören“ spielt die App das ganze Stück vor. So fallen Tippfehler sofort auf. Mit „🎵 Tasten klingen“ schaltest du die Tasten stumm.
 - **Notiz am markierten Stück:** Hast du ein Stück mit 📌 zum Üben markiert, kannst du dazuschreiben, worauf es ankommt, zum Beispiel „Takt 5 bis 8 langsam“. Die Notiz steht auf der Startseite und über den Noten.
