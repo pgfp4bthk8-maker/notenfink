@@ -844,3 +844,25 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
   .ch-confetti i { animation: none; opacity: .9; top: var(--y); }
   .ch-box, .ch-pic > svg { animation: none; }
 }
+
+/* Seit 0.73.0: Anhören und Kopie im Editor, Notiz am markierten Stück, Notenblatt drucken */
+.ed-listen { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 12px 0; }
+#ed-hear:disabled, #ed-copy:disabled { opacity: .4; }
+.btn.disabled { opacity: .4; pointer-events: none; }
+#ed-notes[hidden], #ed-playing[hidden] { display: none !important; }   /* abcjs setzt display selbst */
+.ed-copybox { margin-top: 14px; }
+.ed-copybox .btn-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.todo-text { font-size: 16px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.todo-note { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; background: var(--soft-blue); border-left: 5px solid var(--blue); border-radius: 10px; padding: 8px 14px; margin: 0 0 10px; font-size: 17px; }
+.todo-note[hidden] { display: none; }
+.todo-note span { overflow-wrap: anywhere; }
+.todo-note form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.todo-note input { flex: 1 1 260px; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 3px solid var(--line); background: var(--card); color: var(--ink); }
+.print-link { font-weight: 700; }
+.print-sheet .rp-sub { margin-bottom: 14px; }
+.print-sheet svg { display: block; }
+/* abcjs setzt inline-block und feste Höhen – damit würde das ganze Blatt als ein Block umbrechen und Zeilen zerschneiden */
+.print-sheet #pr-notes { display: block !important; overflow: visible !important; height: auto !important; padding: 0 !important; }
+.print-sheet #pr-notes > * { display: block !important; break-inside: avoid; page-break-inside: avoid; }
+.print-sheet h1, .print-sheet .rp-sub { break-after: avoid; }
+.pr-src { color: #666; font-size: 12px; margin: 14px 0 0; }

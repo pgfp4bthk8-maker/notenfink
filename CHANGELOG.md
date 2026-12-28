@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.73.0 – 28.12.2026
+- **Eigene Stücke anhören, schon beim Abtippen:** Jede Taste klingt kurz, und mit „🔊 Anhören“ spielt die App das ganze Stück vor. So fallen Tippfehler sofort auf. Mit „🎵 Tasten klingen“ schaltest du die Tasten stumm.
+- **Notiz am markierten Stück:** Hast du ein Stück mit 📌 zum Üben markiert, kannst du dazuschreiben, worauf es ankommt, zum Beispiel „Takt 5 bis 8 langsam“. Die Notiz steht auf der Startseite und über den Noten.
+- **Kopie in anderer Tonart:** Eigene Stücke lassen sich kopieren – auf Wunsch höher, tiefer oder im anderen Schlüssel. Akkorde ziehen mit um, das Original bleibt unverändert.
+- **Noten drucken:** Lieder und eigene Stücke gibt es jetzt als sauberes Notenblatt zum Ausdrucken oder als PDF, mit oder ohne Akkorde. Bei zweistimmigen Liedern wahlweise eine oder beide Stimmen.
+- **Euphonium und Posaune im Bassschlüssel: richtige Vorzeichen in eigenen Stücken.** Kam ein Ton in einem Takt erst mit Vorzeichen und danach ohne vor (zum Beispiel dis und dann d), fehlte manchmal das Auflösungszeichen oder ein anderes Vorzeichen. Der Ton war dann einen Halbton falsch. Jetzt stimmen die Noten. Du musst nichts neu eingeben.
+
 ## 0.72.0 – 28.12.2026
 - **Zehn neue Lieder**, alle auch zweistimmig:
   - Neuer Bereich **Notenfink-Stücke**, extra für die App geschrieben: Finken-Fanfare, Piraten auf dem Trockenen, Raketen-Rock, Der Fink hat den Blues und Zirkusmarsch. Sie üben punktierte Noten, Pausen und Vorzeichen.

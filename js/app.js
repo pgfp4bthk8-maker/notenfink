@@ -47,7 +47,7 @@ import {
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, setStageCap, stageProgress, checkUnlock,
   UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
-  todoList, isTodo, toggleTodo, setResultAlias,
+  todoList, isTodo, toggleTodo, todoNote, setTodoNote, TODO_NOTE_MAX, setResultAlias,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
 import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp.js';
@@ -66,10 +66,11 @@ import { ACC_STAGES, accState, accExerciseId, accProgress, ACC_UNLOCK_RUNS } fro
 import { chordSvg, shapeById } from './guitar-chords.js';
 import { createTapListener } from './tap.js';
 import { viewShare } from './share.js';
+import { viewPrint } from './print-view.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.72.0';
+export const APP_VERSION = '0.73.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -457,9 +458,11 @@ function todoHome(p, d) {
   if (!list.length) return '';
   const cards = list.map((id) => {
     const stars = songResult(d, p.id, id).stars || 0;
+    const note = todoNote(p, id);
     return `<a class="card todo" href="#/lied/${esc(id)}">
         <span class="card-title">${esc(titleOf(id))}</span>
         <span class="card-meta">${stars >= 3 ? '🎉 3 Sterne – geschafft!' : 'Zum Üben markiert'}</span>
+        ${note ? `<span class="todo-text">✏️ ${esc(note)}</span>` : ''}
         ${starsHtml(stars)}
       </a>`;
   }).join('');
@@ -1134,6 +1137,7 @@ function viewSong(id) {
       <span>🎧 <b>Ohne Kopfhörer hört die App nicht zu</b> – keine Farben, keine Sterne. Mit Kabel-Kopfhörer spielt sie ${celloVoice ? 'Stimme A und B' : `Stimme ${other}`} in den Kopfhörer und gibt Sterne.</span>
       <button class="chip on" id="phones-nudge" type="button">🎧 Kopfhörer einschalten</button>
     </div>` : ''}
+    <div class="todo-note" id="todo-note" hidden></div>
     <p class="note-msg" id="msg" hidden></p>
     ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
     ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
@@ -1145,6 +1149,7 @@ function viewSong(id) {
     ${hasChords && settings.chords ? `<p class="info hint">🎹 Die Akkorde stehen in der Tonart der Noten${mixed ? ' von Stimme A' : ''}. ${esc(pianoTransposeText(mixed ? pairInst.A : instrument))}${settings.listen ? ' Spielt das Klavier mit, hört das Mikrofon beide Instrumente – dann besser unter Einstellungen „Zuhören“ ausschalten.' : ''}</p>` : ''}
     ${mixed || bassView ? '' : `<p class="info hint">${esc(tapHint())}</p>`}
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
+    ${loop || ex || bassView ? '' : `<p class="info"><a class="print-link" href="#/noten/${esc(encodeURIComponent(id))}">🖨 Noten drucken oder als PDF sichern</a></p>`}
     <p class="info">${esc(info.key)} · Vorzeichen: ${esc(info.signs)} · Tonumfang ${esc(info.range)}
       · Zuhören: ${both ? 'aus (zwei Stimmen)' : settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(song.source)}</span></p>
@@ -1412,7 +1417,37 @@ function viewSong(id) {
     let on = false;
     try { await mutate((d) => { on = toggleTodo(d, pid, id, oldId ? [oldId] : []); }); } catch (err) { return; }
     setTodoChip(btn, on);
+    drawTodoNote();
   });
+  // Notiz am markierten Stück (seit 0.73.0): steht hier und auf der Startseite; ändern nur, wenn gerade nichts läuft
+  function drawTodoNote(edit = false) {
+    const box = $('#todo-note');
+    const p = profileById(pid);
+    if (!box || !p) return;
+    box.hidden = !(isTodo(p, id) || (!!oldId && isTodo(p, oldId)));
+    const text = todoNote(p, id);
+    if (box.hidden) return;
+    if (!edit) {
+      box.innerHTML = text ? `<span>📌 <b>${esc(text)}</b></span><button class="linkish" type="button">✏️ Ändern</button>`
+        : '<button class="linkish" type="button">✏️ Notiz dazu, z. B. „Takt 5 bis 8 langsam“</button>';
+      box.querySelector('button').addEventListener('click', () => {
+        if (player && (player.state === 'play' || player.state === 'loading')) return;
+        drawTodoNote(true);
+      });
+      return;
+    }
+    box.innerHTML = `<form><input type="text" maxlength="${TODO_NOTE_MAX}" value="${esc(text)}" placeholder="z. B. Takt 5 bis 8 langsam, 3-mal" aria-label="Notiz zum Üben" autocomplete="off">
+      <button class="chip on" type="submit">Speichern</button><button class="chip" type="button">Abbrechen</button></form>`;
+    const input = box.querySelector('input');
+    input.focus();
+    box.querySelector('button[type=button]').addEventListener('click', () => drawTodoNote());
+    box.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await mutate((d) => setTodoNote(d, pid, id, input.value)); } catch (err) { return; }   // Banner zeigt den Grund
+      if (box.isConnected) drawTodoNote();
+    });
+  }
+  if ($('#todo')) drawTodoNote();
   // Akkorde schnell ein- und ausschalten (Papa am Klavier): Einstellung merken, Ansicht neu zeichnen
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
@@ -2157,6 +2192,13 @@ async function route() {
     keepAwake(false);
     cleanup.push(viewShare(app, { only: new URLSearchParams(location.hash.split('?')[1] || '').get('stueck'),
       visible: pieceVisible, download: downloadText, canShare: canShareFiles() }));
+  }
+  else if (parts[0] === 'noten' && parts[1]) {   // Notenblatt drucken (seit 0.73.0)
+    keepAwake(false);
+    const id = canonId(decodeURIComponent(parts[1]));
+    const song = songFor(id);
+    if (!song || song.empty) { location.replace('#/'); return; }
+    cleanup.push(viewPrint(app, { id, song, hasChords: hasChordSyms(song.abc), instrumentName: instrument.name }));
   }
   else if (parts[0] === 'neu') { keepAwake(false); viewNews(); }
   else if (parts[0] === 'sterne') { keepAwake(false); cleanup.push(viewStars(app, { profile: currentProfile(), getState, titleOf })); }

@@ -4,15 +4,19 @@
 // Seit 0.64.0: Ein angetippter Taktstrich bekommt eine Leiste für Wiederholungen, Klammern und Sprünge (wie im Heft).
 // Gespeichert wird automatisch (kurz nach jeder Änderung und beim Verlassen), nur auf diesem Gerät.
 
-import { getState, mutate, updatePiece, deletePiece } from './store.js';
+import { getState, mutate, updatePiece, deletePiece, addPiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, keyRange, pickupChoices, normalizePiece, pieceAbc, durName, isBar, BAR_KINDS, jumpProblems,
+  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceSong, durName, isBar, BAR_KINDS, jumpProblems,
 } from './pieces.js';
 import { JUMPS } from './jumps.js';
 // Im Editor stehen die Namen so, wie geschrieben (rawNoteName): beim Euphonium-Profil verschiebt noteName() sonst
 import { rawNoteName as noteName } from './pitch.js';
 import { formatChord, chordFromInput, keyChords, sameChord, prefersFlats } from './chords.js';
-import { loadSettings, inst } from './settings.js';
+import { loadSettings, saveSettings, inst } from './settings.js';
+import { createTone } from './notehelp.js';
+import { createPlayer } from './player.js';
+import { startMetro } from './metronome.js';
+import { transposePiece, targetKeys, suggestedKey, copyTitle } from './transpose.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BLACK = new Set([1, 3, 6, 8, 10]);
@@ -96,7 +100,12 @@ export function viewEditor(root, id) {
         <label>Tempo ♩ = <input id="ed-qpm" type="number" min="30" max="200" step="1" value="${piece.qpm}" inputmode="numeric"></label>
         ${piece.clef === 'bass' && inst().id === 'cello' ? `<button class="chip${piece.pizz ? ' on' : ''}" id="ed-pizz" type="button" aria-pressed="${!!piece.pizz}" title="Gezupft (pizzicato): „pizz.“ über den Noten, die App bewertet nur Einsatz und Tonhöhe">✋ gezupft</button>` : ''}
       </section>
-      <div class="sheet ed-sheet"><div id="ed-notes"></div></div>
+      <div class="ed-listen">
+        <button class="demo" id="ed-hear" type="button">🔊 Anhören</button>
+        <button class="chip" id="ed-sound" type="button" title="Beim Antippen einer Taste klingt der Ton kurz"></button>
+      </div>
+      <div class="metro" id="ed-metro" hidden></div>
+      <div class="sheet ed-sheet"><div id="ed-notes"></div><div id="ed-playing" hidden></div></div>
       <p class="ed-status" id="ed-status"></p>
       <div class="ed-pad">
         <div class="ed-barops" id="ed-barops" hidden></div>
@@ -120,8 +129,11 @@ export function viewEditor(root, id) {
       <div class="ed-foot">
         <a class="play" id="ed-play" href="#/lied/st-${esc(id)}">▶ Üben</a>
         <a class="btn" href="#/teilen?stueck=${esc(id)}">📤 Teilen …</a>
+        <button class="btn" id="ed-copy" type="button" aria-expanded="false">📄 Kopie, andere Tonart …</button>
+        <a class="btn" id="ed-print" href="#/noten/st-${esc(id)}">🖨 Drucken …</a>
         <button class="btn danger" id="ed-delete" type="button">Stück löschen …</button>
       </div>
+      <section class="panel ed-copybox" id="ed-copybox" hidden></section>
       <p class="muted small ed-note">Wird automatisch gespeichert – nur auf diesem Gerät und in der Sicherung, nirgends sonst.
         Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
         Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.
@@ -176,6 +188,7 @@ export function viewEditor(root, id) {
   }
 
   function render() {
+    stopHear();
     const out = pieceAbc(piece, { chordText: showChord });
     map = out.map;
     const visual = window.ABCJS.renderAbc(notesEl, out.abc, {
@@ -247,7 +260,10 @@ export function viewEditor(root, id) {
     renderChords();
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
-    $('#ed-play').classList.toggle('disabled', !piece.notes.some((x) => !isBar(x) && x.m !== null));
+    const empty = !hasTones();
+    ['#ed-play', '#ed-print'].forEach((s) => $(s).classList.toggle('disabled', empty));
+    ['#ed-hear', '#ed-copy'].forEach((s) => { $(s).disabled = empty; });
+    if (!$('#ed-copybox').hidden) { if (empty) closeCopy(); else drawCopy(); }
   }
   // Akkord-Knöpfe (seit 0.70.0): übliche Akkorde der Tonart, dazu andere, die im Stück schon vorkommen
   function renderChords() {
@@ -354,6 +370,122 @@ export function viewEditor(root, id) {
     openBar(bar.startChar);
   }, true);
 
+  // ---------- Hören (seit 0.73.0, Issue #48) ----------
+  // Einzelton beim Antippen einer Taste (Geräte-Einstellung editorSound) und das ganze Stück mit „Anhören“.
+  // Im Editor übt niemand und das Mikrofon ist aus – Regel 2 (still beim Spielen) ist nicht berührt.
+  const hasTones = () => piece.notes.some((x) => !isBar(x) && x.m !== null);
+  const tone = createTone();
+  // Bassschlüssel-Stücke stehen klingend, Violinschlüssel-Stücke verschiebt das Instrument
+  const playTone = (m) => {
+    if (!loadSettings().editorSound) return;
+    tone.play(m + (piece.clef === 'bass' ? 0 : inst().transpose)).catch(() => false);
+  };
+  function showSound() {
+    const on = loadSettings().editorSound, b = $('#ed-sound');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? '🎵 Tasten klingen' : '🎵 Tasten stumm';
+  }
+  $('#ed-sound').addEventListener('click', () => { saveSettings({ editorSound: !loadSettings().editorSound }); tone.stop(); showSound(); });
+  let hear = null, hearMetro = null;   // Player zum Anhören (eigenes Notenbild mit Cursor statt der Vorschau)
+  function stopHear() {
+    if (hearMetro) { hearMetro(); hearMetro = null; }
+    if (!hear) return;
+    const h = hear;
+    hear = null;
+    h.destroy();
+    $('#ed-playing').innerHTML = '';
+    $('#ed-playing').hidden = true;
+    notesEl.hidden = false;
+    $('#ed-metro').hidden = true;
+    $('#ed-hear').textContent = '🔊 Anhören';
+  }
+  $('#ed-hear').addEventListener('click', async () => {
+    if (hear) { stopHear(); return; }
+    if (!hasTones()) return;
+    tone.stop();
+    $('#ed-playing').hidden = false;
+    notesEl.hidden = true;
+    let me = null;
+    me = createPlayer($('#ed-playing'), pieceSong({ ...piece, id }, { cello: inst().id === 'cello' }), {
+      onGrid(grid) {
+        if (hear !== me) return;
+        if (hearMetro) { hearMetro(); hearMetro = null; }
+        $('#ed-metro').hidden = !grid;
+        if (grid) hearMetro = startMetro($('#ed-metro'), grid, { keepRunning: true });
+      },
+      onState(s) {
+        if (hear !== me) return;
+        $('#ed-hear').textContent = s === 'loading' ? '⏳ Lädt …' : s === 'play' ? '■ Stopp' : '🔊 Anhören';
+        // Ende: erst nach dem laufenden Aufruf des Players abbauen
+        if (s === 'stop' || s === 'done') setTimeout(() => { if (hear === me) stopHear(); }, 0);
+      },
+    }, { transpose: inst().transpose });
+    hear = me;
+    if (!me) { stopHear(); $('#ed-playing').hidden = true; notesEl.hidden = false; return; }
+    try { await me.startDemo(100); } catch (e) {
+      if (hear !== me) return;
+      stopHear();
+      // Für jeden Ton braucht es eine Klangdatei – sehr tiefe und sehr hohe Töne haben keine
+      const up = piece.clef === 'bass' ? 0 : inst().transpose, [lo, hi] = inst().soundRange;
+      const far = [...new Set(piece.notes.filter((x) => !isBar(x) && x.m !== null && (x.m + up < lo || x.m + up > hi)).map((x) => noteName(x.m)))];
+      status.innerHTML = far.length
+        ? `<b>Anhören geht hier nicht:</b> Für ${esc(far.join(', '))} hat die App keinen Klang (${esc(inst().short)}). Üben kannst du das Stück trotzdem.`
+        : '<b>Anhören hat nicht geklappt.</b> Versuche es noch einmal.';
+    }
+  });
+
+  // ---------- Kopie, auf Wunsch in anderer Tonart, Lage oder anderem Schlüssel (seit 0.73.0, Issue #49) ----------
+  let copy = null;   // { clef, key, octave }
+  function closeCopy() {
+    copy = null;
+    $('#ed-copybox').hidden = true;
+    $('#ed-copybox').innerHTML = '';
+    $('#ed-copy').setAttribute('aria-expanded', 'false');
+  }
+  function drawCopy() {
+    const box = $('#ed-copybox');
+    if (!targetKeys(piece).some((k) => k.id === copy.key)) copy.key = suggestedKey(piece, copy.clef);   // Tonart des Stücks wurde geändert
+    const r = transposePiece(piece, copy);
+    const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
+    const own = piece.clef === 'bass' ? 'bass' : 'treble';
+    box.innerHTML = `
+      <h2>Kopie anlegen</h2>
+      <p class="muted">Das Stück hier bleibt, wie es ist. Die Kopie ist ein neues Stück ohne Sterne und Aufnahmen.</p>
+      <div class="ed-meta">
+        <label>Schlüssel <select id="cp-clef">${opt('treble', 'Violinschlüssel', copy.clef === 'treble')}${opt('bass', 'Bassschlüssel', copy.clef === 'bass')}</select></label>
+        <label>Tonart <select id="cp-key">${targetKeys(piece).map((k) => opt(k.id, `${k.name} · ${k.signs}`, k.id === copy.key)).join('')}</select></label>
+        <label>Lage <select id="cp-oct">${opt('1', 'eine Oktave höher', copy.octave === 1)}${opt('0', 'normal', copy.octave === 0)}${opt('-1', 'eine Oktave tiefer', copy.octave === -1)}</select></label>
+      </div>
+      <p>Tonumfang der Kopie: <b>${esc(noteName(r.low))} – ${esc(noteName(r.high))}</b>${r.fits ? '' : ' <span class="ed-err">Das passt nicht auf die Klaviatur. Wähle eine andere Lage oder Tonart.</span>'}</p>
+      ${copy.clef !== own ? `<p class="muted small">${copy.clef === 'bass' ? 'Aus B-Noten (Trompete, Klarinette) werden klingende Noten im Bassschlüssel. Solche Stücke siehst du nur mit Cello, Euphonium oder Posaune im Bassschlüssel.'
+    : 'Aus klingenden Noten im Bassschlüssel werden B-Noten für Trompete oder Klarinette.'} Mit der vorgeschlagenen Tonart passen beide Fassungen zusammen.</p>` : ''}
+      <div class="btn-row"><button class="play" id="cp-go" type="button"${r.fits ? '' : ' disabled'}>Kopie anlegen</button>
+        <button class="btn" id="cp-no" type="button">Abbrechen</button></div>`;
+    $('#cp-clef').addEventListener('change', (e) => { copy.clef = e.target.value; copy.key = suggestedKey(piece, copy.clef); copy.octave = 0; drawCopy(); });
+    $('#cp-key').addEventListener('change', (e) => { copy.key = e.target.value; drawCopy(); });
+    $('#cp-oct').addEventListener('change', (e) => { copy.octave = Number(e.target.value); drawCopy(); });
+    $('#cp-no').addEventListener('click', closeCopy);
+    $('#cp-go').addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;   // Doppeltipp legt sonst zwei Kopien an
+      if (dirty) await save();
+      const label = r.shift ? keyById(copy.key).name : 'Kopie';
+      let made = null;
+      try {
+        await mutate((d) => { made = addPiece(d, JSON.parse(JSON.stringify({ ...r.piece, title: copyTitle(piece.title, label, d.pieces.map((x) => x.title)) }))); });
+      } catch (err) { status.innerHTML = '<b>Speichern hat nicht geklappt.</b> Bitte die App schließen und neu öffnen.'; closeCopy(); return; }
+      location.hash = `#/stueck/${made.id}`;
+    });
+  }
+  $('#ed-copy').addEventListener('click', () => {
+    if (copy) { closeCopy(); return; }
+    copy = { clef: piece.clef === 'bass' ? 'bass' : 'treble', key: piece.key, octave: 0 };
+    $('#ed-copybox').hidden = false;
+    $('#ed-copy').setAttribute('aria-expanded', 'true');
+    drawCopy();
+    $('#ed-copybox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
   // Ton oder Pause eingeben: m = MIDI oder null
   function enter(m) {
     snapshot();
@@ -380,6 +512,7 @@ export function viewEditor(root, id) {
     e.preventDefault();
     k.classList.add('down');
     setTimeout(() => k.classList.remove('down'), 150);
+    playTone(Number(k.dataset.m));
     enter(Number(k.dataset.m));
   });
   root.querySelectorAll('#ed-dur button').forEach((b) => b.addEventListener('click', () => {
@@ -511,10 +644,10 @@ export function viewEditor(root, id) {
     e.target.value = piece.qpm;
     changed();
   });
-  $('#ed-play').addEventListener('click', (e) => {
-    if (!piece.notes.some((x) => !isBar(x) && x.m !== null)) { e.preventDefault(); return; }
+  ['#ed-play', '#ed-print'].forEach((s) => $(s).addEventListener('click', (e) => {
+    if (!hasTones()) { e.preventDefault(); return; }
     if (dirty) save();
-  });
+  }));
   // Löschen nur nach Rückfrage – die Noten sind danach weg (außer in einer Sicherung)
   $('#ed-delete').addEventListener('click', async () => {
     const name = piece.title.trim() || 'Ohne Titel';
@@ -525,13 +658,16 @@ export function viewEditor(root, id) {
   });
 
   // Beim Verlassen der App (iPad: Home-Taste) sofort speichern
-  const onHide = () => { if (dirty) save(); };
+  const onHide = () => { if (dirty) save(); if (document.hidden) stopHear(); };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', onHide);
 
   fillPickup();
+  showSound();
   render();
   return () => {
+    stopHear();
+    tone.close();
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', onHide);
     if (dirty) save();
