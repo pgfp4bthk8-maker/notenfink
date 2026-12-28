@@ -8,6 +8,7 @@
 
 import { songStage } from './exercises.js';
 import { transposeAbc } from './concert.js';
+import { minorName } from './songs.js';
 import { noteName } from './pitch.js';
 
 export const RECORDER_SHIFT = {
@@ -17,6 +18,9 @@ export const RECORDER_SHIFT = {
   'ode-an-die-freude': 2, 'te-deum': 0, 'prince-of-denmark': 5, 'tochter-zion': 5,
   'kuckuck': 0, 'bruder-jakob': 2, 'alle-voegel': 0, 'fuchs-gans': -2, 'kommt-ein-vogel': 0, 'der-mond': -5,
   'gedanken-frei': 5, 'muss-i-denn': 2,
+  // seit 0.72.0
+  'amazing-grace': 0, 'auld-lang-syne': 0, 'kuckuck-esel': 0, 'paukenschlag': 5, 'bergkoenig': 5,
+  'fink-fanfare': 5, 'piratenlied': 2, 'raketen-rock': 5, 'fink-blues': 7, 'zirkusmarsch': 2,
 };
 export const RECORDER_DUET_SHIFT = {
   'zw-bruder-jakob': 7, 'zw-o-tannenbaum': 7, 'zw-stille-nacht': 7, 'zw-ode-an-die-freude': 7, 'zw-geburtstag': 7,
@@ -25,18 +29,21 @@ export const RECORDER_DUET_SHIFT = {
   'zw-der-mond': 7, 'zw-gedanken-frei': 5, 'zw-morgen-weihnachtsmann': 7, 'zw-jingle-bells': 5,
   'zw-kommet-ihr-hirten': 7, 'zw-suesser-die-glocken': 7, 'zw-es-ist-ein-ros': 7, 'zw-morgen-kinder': 5,
   'zw-te-deum': 5, 'zw-prince-of-denmark': 5, 'zw-tochter-zion': 5, 'zw-fuchs-gans': 3, 'zw-muss-i-denn': 7,
+  // seit 0.72.0
+  'zw-amazing-grace': 5, 'zw-auld-lang-syne': 7, 'zw-kuckuck-esel': 5, 'zw-paukenschlag': 5, 'zw-bergkoenig': 5,
+  'zw-fink-fanfare': 5, 'zw-piratenlied': 7, 'zw-raketen-rock': 5, 'zw-fink-blues': 7, 'zw-zirkusmarsch': 7,
 };
 export const hasRecorderVersion = (song) => !!song && RECORDER_SHIFT[song.id] != null;
 export const hasRecorderDuet = (duet) => !!duet && RECORDER_DUET_SHIFT[duet.id] != null;
 
 const KEY_NAME = { 0: 'C-Dur', 2: 'D-Dur', 5: 'F-Dur', 7: 'G-Dur' };
-const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)' };
+const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)', 'a-Moll': 'keine', 'e-Moll': '1 ♯ (fis)', 'h-Moll': '2 ♯ (fis, cis)', 'd-Moll': '1 ♭ (b)', 'fis-Moll': '3 ♯ (fis, cis, gis)' };
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, Bb: 10, Eb: 3 };
 const shiftOf = (x) => (RECORDER_SHIFT[x.id] != null ? RECORDER_SHIFT[x.id] : RECORDER_DUET_SHIFT[x.id]);
 /** Tonart auf der Flöte, ohne das ABC umzuschreiben (für die Startseite); x = Lied oder Duett */
 export function recorderKey(x) {
   const pc = PC[(/^K:\s*([A-G]b?)/m.exec(x.abc) || [])[1]];
-  return (pc != null && KEY_NAME[(((pc + shiftOf(x)) % 12) + 12) % 12]) || x.key;
+  return (pc != null && minorName(x, KEY_NAME[(((pc + shiftOf(x)) % 12) + 12) % 12])) || x.key;
 }
 
 // Tonumfang eines einstimmigen ABC als Text

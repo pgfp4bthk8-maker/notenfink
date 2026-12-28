@@ -449,6 +449,194 @@ B,C | "Bb"D2 DF "F7"E2 EG | F2 FE "Bb"D2 D2 | F2 FE DD DF | "F7"E2 E2 C2 F2 |
 "Bb"D4 z2 B,D | "F7"C3 D E2 C2 | "Bb"D3 E F2 FF | "Eb"G2 G2 B2 "F7"AG | "Bb"F4 z2 B,D |
 F2 FG F2 FB | "F7"F2 FE "Bb"D4 | F2 FE D2 DF | "F7"E2 E2 C2 F2 | "Bb"D4 z2 |]`,
   },
+  // Neue Lieder seit 0.72.0 (Nutzer-Wunsch 28.12.2026): fünf alte Melodien, fünf selbst geschriebene Stücke.
+  // minor: Moll-Stück; K: nennt die Dur-Tonart mit denselben Vorzeichen (siehe minorName)
+  {
+    id: 'amazing-grace',
+    title: 'Amazing Grace',
+    group: 'volkslieder',
+    qpm: 76,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'd\' – d\'\'',
+    source: 'Melodie „New Britain“, USA 1829 (gemeinfrei)',
+    check: true,
+    abc: `X:1
+M:3/4
+L:1/8
+K:G
+D2 | "G"G4 BG | "G7"B4 A2 | "C"G4 E2 | "G"D4 D2 |
+"G"G4 BG | "Em"B4 A2 | "D"d6- | "D7"d4 B2 |
+"G"d3 B dB | "G7"G4 D2 | "C"E3 G GE | "G"D4 D2 |
+"Em"G4 BG | "D7"B4 A2 | "G"G6- | G4 |]`,
+  },
+  {
+    id: 'auld-lang-syne',
+    title: 'Auld Lang Syne (Nehmt Abschied, Brüder)',
+    group: 'volkslieder',
+    qpm: 84,
+    key: 'F-Dur', signs: '1 ♭ (b)', range: 'c\' – d\'\'',
+    source: 'Schottische Volksweise, 18. Jahrhundert (gemeinfrei)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:F
+C2 | "F"F3 F F2 A2 | "C7"G3 F G2 A2 | "F"F3 F "F7"A2 c2 | "Bb"d6 d2 |
+"F"c3 A A2 F2 | "C7"G3 F G2 A2 | "Dm"F3 D "Gm"D2 "C7"C2 | "F"F6 d2 |
+"F"c3 A A2 F2 | "C7"G3 F G2 d2 | "F"c3 A "F7"A2 c2 | "Bb"d6 d2 |
+"F"c3 A A2 F2 | "C7"G3 F G2 A2 | "Dm"F3 D "Gm"D2 "C7"C2 | "F"F6 |]`,
+  },
+  {
+    id: 'kuckuck-esel',
+    title: 'Der Kuckuck und der Esel',
+    group: 'volkslieder',
+    qpm: 108,
+    key: 'C-Dur', signs: 'keine', range: 'c\' – a\'',
+    source: 'Melodie: Carl Friedrich Zelter, 1810 (gemeinfrei), Original F-Dur',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+G2 | "C"E2 G2 E2 G2 | "Dm"F2 F2 z2 F2 | "G7"D2 F2 D2 F2 | "C"E4 z2 GF |
+E2 E2 E2 E2 | "Dm"F2 F2 z2 FE | "G7"D2 D2 D2 D2 | "C"E2 E2 z2 C2 |
+C2 D2 "Am"E2 F2 | "A7"G3 A "Dm"G2 F2 | "C"E2 E2 "G7"D2 D2 | "C"C4 z2 |]`,
+  },
+  {
+    id: 'paukenschlag',
+    title: 'Paukenschlag-Sinfonie (Haydn)',
+    group: 'klassiker',
+    qpm: 60,
+    key: 'C-Dur', signs: 'keine', range: 'g – c\'\'',
+    source: 'Joseph Haydn, Sinfonie Nr. 94, 2. Satz, 1791 (gemeinfrei), Anfang des Themas; Variation und Schluss von Notenfink',
+    check: true,
+    abc: `X:1
+M:2/4
+L:1/8
+K:C
+"C"C C E E | G G E2 | "G7"F F D D | B, B, G,2 |
+"C"C C E E | G G E2 | "D7"c c ^F F | "G"G2 z2 |
+"C"C C E E | G G E2 | "G7"F F D D | B, B, G,2 |
+"C"C C E E | G G E2 | "D7"c c ^F F | "G"G z "^Bumm!"G2 |
+"C"CC/C/ EE/E/ | GG/G/ E2 | "G7"FF/F/ DD/D/ | B,B,/B,/ G,2 |
+"C"CC/C/ EE/E/ | GG/G/ E2 | "D7"cB/A/ ^FA | "G"G2 z G |
+"C"EE/G/ c G | "F"A/G/F "C"E2 | "G7"D/E/F D B, | "C"C2 z2 |]`,
+  },
+  {
+    id: 'bergkoenig',
+    title: 'In der Halle des Bergkönigs (Grieg)',
+    group: 'klassiker',
+    qpm: 100,
+    key: 'a-Moll', signs: 'keine', minor: true, range: 'a – c\'\'',
+    source: 'Edvard Grieg, Peer Gynt, 1875 (gemeinfrei), Thema mit vereinfachtem Schluss, Original h-Moll',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
+"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
+"E"E^F ^GA B^G B2 | c^G c2 B^G B2 | E^F ^GA B^G B2 | c^G c2 B2 z2 |
+"E"E^F ^GA B^G B2 | c^G c2 B^G B2 | E^F ^GA B^G B2 | c^G c2 B2 z2 |
+"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
+"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE "Am"A,2 z2 |]`,
+  },
+  {
+    id: 'fink-fanfare',
+    title: 'Finken-Fanfare',
+    group: 'eigene',
+    qpm: 92,
+    key: 'C-Dur', signs: 'keine', range: 'h – d\'\'',
+    source: 'Selbst geschrieben für Notenfink, 2026',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+"C"G3 G G2 c2 | G2 E2 C4 | "F"A3 A A2 c2 | "G"G6 z2 |
+"C"G3 G G2 c2 | G2 E2 E4 | "Dm"F3 E "G7"D2 G2 | "C"C6 z2 |
+"F"A3 G F2 A2 | "C"G3 F E2 C2 | "G7"D3 E D2 B,2 | "C"C2 E2 G4 |
+"F"A3 G F2 A2 | "C"G2 c2 G2 E2 | "D7"^F3 E F2 A2 | "G"G4 z2 G2 |
+"C"G3 G G2 c2 | G2 E2 C4 | "F"A3 A A2 c2 | "G"B2 A2 G4 |
+"C"G3 G c2 G2 | "F"A2 c2 "G7"B2 d2 | "C"c3 G E2 G2 | c6 z2 |]`,
+  },
+  {
+    id: 'piratenlied',
+    title: 'Piraten auf dem Trockenen',
+    group: 'eigene',
+    qpm: 100,
+    key: 'd-Moll', signs: '1 ♭ (b)', minor: true, range: 'cis\' – d\'\'',
+    source: 'Selbst geschrieben für Notenfink, 2026',
+    check: true,
+    abc: `X:1
+M:6/8
+L:1/8
+K:F
+"Dm"D2 D DEF | "A7"E2 E E3 | "Dm"F2 F FGA | "Gm"G3 "A7"E3 |
+"Dm"A2 A AGF | "Gm"B2 A G3 | "A7"A2 G E^CE | "Dm"D6 |
+"F"c2 c cBA | "C"G2 G G3 | "Bb"B2 B BAG | "F"F2 F F3 |
+"Gm"G2 A B2 G | "Dm"A2 G F2 D | "A7"E2 F E2 ^C | "Dm"D3 A3 |
+"Dm"D2 D DEF | "A7"E2 E E3 | "Dm"F2 F FGA | "Gm"B3 "A7"A3 |
+"Dm"d2 A F2 A | "Gm"B2 A G2 F | "A7"E2 F E2 ^C | "Dm"D6 |]`,
+  },
+  {
+    id: 'raketen-rock',
+    title: 'Raketen-Rock',
+    group: 'eigene',
+    qpm: 104,
+    key: 'G-Dur', signs: '1 ♯ (fis)', range: 'd\' – d\'\'',
+    source: 'Selbst geschrieben für Notenfink, 2026',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:G
+"G"G2 G2 zG Bd | d2 B2 G4 | "F"=F2 F2 zF Ac | "C"c2 G2 E4 |
+"G"G2 G2 zG Bd | d2 B2 G4 | "D7"A2 A2 zA FA | "G"G6 z2 |
+"C"E2 G2 z2 G2 | E2 G2 c4 | "G"D2 G2 z2 G2 | D2 G2 B4 |
+"C"E2 G2 z2 G2 | "A7"E2 A2 ^c4 | "D7"d2 c2 A2 F2 | D4 z4 |
+"G"G2 G2 zG Bd | d2 B2 G4 | "F"=F2 F2 zF Ac | "C"c2 G2 E4 |
+"G"G2 G2 zG Bd | d2 B2 G4 | "D7"dc AF DE FA | "G"G2 z2 G2 z2 |]`,
+  },
+  {
+    id: 'fink-blues',
+    title: 'Der Fink hat den Blues',
+    group: 'eigene',
+    qpm: 88,
+    key: 'C-Dur', signs: 'keine', range: 'h – c\'\'',
+    source: 'Selbst geschrieben für Notenfink, 2026 (zwei Blues-Runden zu je zwölf Takten)',
+    check: true,
+    abc: `X:1
+M:4/4
+L:1/8
+K:C
+"C7"C>E G>A _B2 A2 | G>A G>E C2 z2 | C>E G>A _B2 A2 | G4 z4 |
+"F7"F>F A>F _E2 F2 | A>F c>F A2 z2 | "C7"G>A G>E C2 D2 | E4 z4 |
+"G7"D>D F>D B,2 D2 | "F7"C>C F>C _E2 C2 | "C7"E>G A>G E2 D2 | "C"C4 z4 |
+"C7"c2 z2 c>A G2 | _B>A G>E G4 | c2 z2 c>A G2 | _B>A G>E C4 |
+"F7"A2 z2 A>F _E2 | F>F A>F c4 | "C7"c2 z2 c>A G2 | E>G A>G E2 z2 |
+"G7"B>A G>F D2 F2 | "F7"A>G F>_E C2 E2 | "C7"E>G A>G _B>A G>E | "C"C2 G2 c2 z2 |]`,
+  },
+  {
+    id: 'zirkusmarsch',
+    title: 'Zirkusmarsch',
+    group: 'eigene',
+    qpm: 92,
+    key: 'B-Dur', signs: '2 ♭ (b, es)', range: 'c\' – d\'\'',
+    source: 'Selbst geschrieben für Notenfink, 2026',
+    check: true,
+    abc: `X:1
+M:2/4
+L:1/8
+K:Bb
+F | "Bb"B>A B>c | d2 B>F | "Eb"G>A B>G | "F7"F3 F |
+"Bb"B>A B>c | d2 B2 | "F7"c>B A>G | F3 F |
+"Bb"D>E F>G | F2 D2 | "F7"E>F G>A | G2 E2 |
+"Bb"D>E F>B | "Eb"B2 G2 | "F7"F>G A>c | "Bb"B4 |
+"Eb"G4 | "Bb"F4 | "F7"E>D C>D | "Bb"D4 |
+"Eb"G2 B2 | "Bb"F2 d2 | "C7"c>B G>=E | "F7"F3 F |
+"Bb"B>A B>c | d2 B>F | "Eb"G>A B>G | "F7"F3 F |
+"Bb"B>A B>c | "Gm"d2 B2 | "F7"c>d c>A | "Bb"B3 |]`,
+  },
   // Jagdsignale (seit 0.44.0): aus J. Rosner, „Jagd-Signale und Fanfaren“, 17. Auflage, Pless 1898 – gemeinfrei
   // (Rosner sammelte die Signale für Fürst Hans Heinrich XI. von Pless, † 1907; erste Ausgabe 1878). Nur die 1. Stimme,
   // von Claude Code aus einem Bibliotheks-Scan Note für Note selbst in ABC abgeschrieben (18.12.2026). Vorschläge
@@ -732,12 +920,17 @@ c2c2 e2e2 g4 g4 | g2e2 c2e2 g8 | e2c2 G2c2 e2c2 G4 | c16 |]`,
 ];
 
 export const GROUPS = [
+  { id: 'eigene', title: 'Notenfink-Stücke' },   // selbst geschrieben (seit 0.72.0)
   { id: 'weihnachten', title: 'Weihnachtslieder' },
   { id: 'klassiker', title: 'Trompeten-Klassiker' },
   { id: 'volkslieder', title: 'Volks- und Kinderlieder' },
   { id: 'jagdsignale', title: 'Jagdsignale (Pless 1898)', natural: true },   // nur beim Jagdhorn sichtbar (seit 0.44.0)
   { id: 'jagdhorn', title: 'Jagdhorn-Stücke (nur Naturtöne)', natural: true },   // nur beim Jagdhorn sichtbar (seit 0.43.0)
 ];
+
+// Moll-Tonart mit denselben Vorzeichen (seit 0.72.0, für Lieder mit minor: true)
+const MINOR = { 'C-Dur': 'a-Moll', 'G-Dur': 'e-Moll', 'D-Dur': 'h-Moll', 'A-Dur': 'fis-Moll', 'F-Dur': 'd-Moll', 'B-Dur': 'g-Moll', 'Es-Dur': 'c-Moll', 'As-Dur': 'f-Moll' };
+export const minorName = (song, key) => (song && song.minor && MINOR[key]) || key;
 
 export const songById = (id) => SONGS.find((s) => s.id === id);
 

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.72.0 – 28.12.2026
+- **Zehn neue Lieder**, alle auch zweistimmig:
+  - Neuer Bereich **Notenfink-Stücke**, extra für die App geschrieben: Finken-Fanfare, Piraten auf dem Trockenen, Raketen-Rock, Der Fink hat den Blues und Zirkusmarsch. Sie üben punktierte Noten, Pausen und Vorzeichen.
+  - Trompeten-Klassiker: In der Halle des Bergkönigs (Grieg) und die Paukenschlag-Sinfonie (Haydn).
+  - Volks- und Kinderlieder: Amazing Grace, Auld Lang Syne und Der Kuckuck und der Esel.
+- Die Lieder gibt es für alle Instrumente außer dem Jagdhorn. Beim Cello, bei der Gitarre und der Blockflöte stehen sie in einer passenden Tonart.
+
 ## 0.71.1 – 27.12.2026
 - **Blockflöte und Klarinette: mehr Spielraum bei der Tonhöhe.** Gerade am Anfang, und bei einfachen Instrumenten, klingen einzelne Töne leicht zu hoch oder zu tief. Mit der Strenge „locker“ zählen sie jetzt trotzdem als richtig:
   - Das gilt für Lieder und Übungen, den Warte-Modus, den Noten-Blitz und das Nachspielen.
