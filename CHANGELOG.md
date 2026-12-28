@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.73.2 – 28.12.2026
+- **Cursor und Metronom-Ball laufen jetzt genau zusammen.** Bei vielen Tempo-Einstellungen lief der Cursor – und mit ihm die Bewertung – ein kleines bisschen langsamer als der Ball und die Begleitung. In langen Liedern machte das am Ende bis zu anderthalb Sekunden aus. Wer genau mit dem Ball spielte, bekam dadurch manchmal zu Unrecht „zu früh“. Jetzt stimmt es vom ersten bis zum letzten Ton.
+
 ## 0.73.1 – 28.12.2026
 - **Eigene Stücke mit Haltebogen: richtiger Ton danach.** Ging ein Ton mit Vorzeichen (zum Beispiel fis) mit einem Haltebogen weiter und kam danach im selben Takt noch einmal, erwartete die App ihn einen Halbton falsch – beim Bewerten und beim Vorspielen. Jetzt stimmt der Ton, und das Vorzeichen steht noch einmal vor der Note. Du musst nichts neu eingeben. Die mitgelieferten Lieder und Übungen waren nie betroffen.
 

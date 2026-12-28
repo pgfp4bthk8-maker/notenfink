@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notenfink – Schnelltest</title>
+<!--
+  Schnelltest (nur zum Entwickeln, gehört nicht zur App): spielt alle Lieder ohne Ton und viel schneller als in Echtzeit
+  durch die echte Bewertung. Öffnen über den Testserver (node tools/server.js): http://127.0.0.1:8000/tools/schnelltest.html
+
+  Wie es geht: Die Seite ersetzt die Uhr des Browsers (performance.now, setTimeout, requestAnimationFrame) durch eine
+  künstliche, die sofort zum nächsten Ereignis springt. Der unveränderte Player (js/player.js) läuft darauf wie sonst:
+  einzählen, Cursor, mitlaufende Bewertung, Ergebnis. Statt des Mikrofons liefert ein Ersatz berechnete Messpunkte
+  (60 je Sekunde) aus demselben Plan wie die Simulation der App (?sim, ?sim=fehler).
+
+  Nicht geprüft: Mikrofon, Tonerkennung (yin), Klang, echte Zeitschwankungen, Zählzeiten und Aussehen.
+  Dafür weiterhin ein bis zwei Lieder mit ?sim in Echtzeit durchspielen.
+
+  Aus einem Skript (only = nur ein Lied, tempo in Prozent, green = grüne Noten): await schnelltest({ choice: 'trompete', level: 'streng', errors: false }) → { runs, notes, bad, ms }
+-->
+<style>
+  body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 900px; padding: 20px; background: #fff; color: #222; }
+  button, select { font: inherit; padding: 8px 14px; margin: 4px 6px 4px 0; }
+  table { border-collapse: collapse; margin-top: 14px; width: 100%; }
+  td, th { border-bottom: 1px solid #ccc; padding: 5px 8px; text-align: left; vertical-align: top; }
+  .good { color: #1b7a2f; font-weight: 700; } .badx { color: #b3261e; font-weight: 700; }
+  #notes { position: fixed; left: -3000px; top: 0; width: 800px; }
+</style>
+</head>
+<body>
+<h1>Schnelltest</h1>
+<p>Alle Lieder ohne Ton durch die echte Bewertung. „Fehlerfrei“: jede Note muss grün sein. „Mit Fehlern“: genau die absichtlich falschen Noten dürfen nicht grün sein.</p>
+<p>
+  <label>Instrument <select id="inst"><option value="alle">alle</option></select></label>
+  <label>Strenge <select id="level"><option>streng</option><option>normal</option><option>locker</option></select></label>
+  <button id="go" disabled>Test starten</button>
+</p>
+<p id="state" role="status">Wird geladen …</p>
+<table id="out" hidden><thead><tr><th>Instrument</th><th>Durchgang</th><th>Lieder</th><th>Noten</th><th>Ergebnis</th></tr></thead><tbody></tbody></table>
+<div id="notes" aria-hidden="true"></div>
+
+<script>
+// ---------- Künstliche Uhr (vor allen anderen Skripten, damit auch abcjs sie benutzt) ----------
+(function () {
+  const FRAME = 1000 / 60;
+  let now = 1000, seq = 1, timers = new Map(), rafs = new Map();
+  performance.now = () => now;
+  window.setTimeout = (fn, ms, ...a) => { const id = seq++; timers.set(id, { at: now + Math.max(0, Number(ms) || 0), fn: () => fn(...a) }); return id; };
+  window.clearTimeout = (id) => { timers.delete(id); };
+  window.requestAnimationFrame = (fn) => { const id = seq++; rafs.set(id, fn); return id; };
+  window.cancelAnimationFrame = (id) => { rafs.delete(id); };
+  window.scrollTo = () => {};
+  window.fakeClock = {
+    // springt von Ereignis zu Ereignis, bis done() wahr ist oder maxMs künstliche Zeit vorbei sind
+    run(done, maxMs) {
+      const end = now + maxMs;
+      let frame = now + FRAME;
+      while (!done()) {
+        let id = null, at = Infinity;
+        timers.forEach((t, k) => { if (t.at < at) { at = t.at; id = k; } });
+        if (Math.min(at, frame) > end) return false;
+        if (at <= frame) { const t = timers.get(id); timers.delete(id); now = Math.max(now, at); t.fn(); }
+        else { now = frame; frame += FRAME; const list = [...rafs.values()]; rafs.clear(); list.forEach((fn) => fn(now)); }
+      }
+      return true;
+    },
+    reset() { timers.clear(); rafs.clear(); },
+  };
+})();
+</script>
+<script src="../lib/abcjs-basic-min.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const wallNow = () => Date.now();
+// Bildschirm zwischendurch aktualisieren; MessageChannel statt setTimeout, weil die Uhr ersetzt ist
+const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+
+async function prepare() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) throw new Error('Der Schnelltest läuft nur auf dem eigenen Testserver.');
+  // Der Service Worker der App liefert sonst alte Dateien aus dem Zwischenspeicher (Übe-Daten bleiben unberührt)
+  if (navigator.serviceWorker) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    if (regs.length) {
+      for (const r of regs) await r.unregister();
+      for (const k of await caches.keys()) await caches.delete(k);
+      location.reload();
+      await new Promise(() => {});
+    }
+  }
+}
+
+let M;
+async function load() {
+  const names = ['settings', 'player', 'songs', 'duets', 'exercises', 'cello-songs', 'guitar-songs', 'recorder-songs'];
+  const mods = await Promise.all(names.map((n) => import(`../js/${n}.js`)));
+  M = Object.assign({}, ...mods);
+  // live gebundene Werte (STAGES, TYPES) nicht kopieren, sondern jedes Mal frisch lesen
+  M.ex = mods[4];
+}
+
+const EXERCISE_SEED = 7;   // fest, damit jeder Lauf dieselben Übungen prüft
+/** Alles, was dieses Instrument in der App üben kann: Lieder, Duett-Stimmen und je Stufe und Art eine Übung */
+function songsFor() {
+  const { ex } = M, list = [];
+  M.SONGS.forEach((s) => {
+    const jagd = /^(js|jh)-/.test(s.id);
+    if (jagd !== ex.isNatural()) return;
+    if (ex.isCello()) { if (M.hasCelloVersion(s)) list.push(M.celloSong(s, 1), M.celloSong(s, ex.MAX_STAGE)); }   // gezupft und mit Bogen
+    else if (ex.isGuitar()) { if (M.hasGuitarVersion(s)) list.push(M.guitarSong(s)); }
+    else if (ex.isRecorder()) { if (M.hasRecorderVersion(s)) list.push(M.recorderSong(s)); }
+    else list.push(s);
+  });
+  if (!ex.isGuitar()) M.DUETS.forEach((d) => {
+    if (!!d.natural !== ex.isNatural() || (ex.isRecorder() && !M.hasRecorderDuet(d))) return;
+    const voices = ex.isCello() ? ['C'] : M.playsBass() ? ['A', 'B', 'C'] : ['A', 'B'];
+    voices.forEach((v) => { const s = M.duetSong(M.voiceId(d, v)); if (s) list.push(s); });
+  });
+  for (let n = 1; n <= ex.MAX_STAGE; n++) ex.TYPES.forEach((t) => list.push(ex.makeExercise(ex.exerciseId(n, t.id), EXERCISE_SEED)));
+  return list;
+}
+
+// ---------- Ersatz für das Mikrofon ----------
+// Wie listen.js: Jeder Messpunkt sieht die letzten 43 ms. Es gilt der Ton, der darin am längsten klingt, wenn er
+// mindestens die Hälfte füllt. Abgesetzt wird nach 90 % der Note (wie createSim), gezupfte Töne klingen aus.
+const WINDOW = 43, LATENCY = 22;
+function fakeListener(guitar) {
+  const subs = new Set();
+  let plan = [], from = 0, gate = 0.008, on = true;
+  const tick = () => {
+    if (!on) return;
+    const t = performance.now();
+    while (from < plan.length && plan[from].off < t - WINDOW) from++;
+    let best = null, most = 0, sum = 0;
+    for (let i = from; i < plan.length && plan[i].at <= t; i++) {
+      const n = plan[i];
+      const part = Math.max(0, Math.min(t, n.off) - Math.max(t - WINDOW, n.at)) / WINDOW;
+      if (part > most) { most = part; best = n; }
+      sum += part * (n.pizz ? Math.exp(-Math.max(0, t - n.at - 30) / (guitar ? 450 : 180)) : 1);
+    }
+    const rms = 0.0002 + 0.08 * Math.min(1, sum);
+    const f = { t, rms, hz: null, midi: best && most >= 0.5 && rms >= gate ? best.midi : null };
+    subs.forEach((fn) => fn(f));
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return {
+    sim: {
+      play(list) { plan = list.filter((n) => n.midi != null && n.dur > 0).map((n) => ({ ...n, off: n.at + n.dur * 0.9 })).sort((a, b) => a.at - b.at); from = 0; },
+      cancel() { plan = []; from = 0; },
+    },
+    onFrame(fn) { subs.add(fn); return () => subs.delete(fn); },
+    setNoiseFloor(v) { gate = Math.min(0.05, Math.max(0.0025, v * 3)); },
+    get gate() { return gate; },
+    close() { on = false; subs.clear(); },
+  };
+}
+
+// Welche Noten simPlan() in player.js absichtlich falsch spielt (dort ändern → hier mitziehen)
+const spoiled = (i) => (i % 5 === 4 ? 'einen Halbton zu hoch' : i % 7 === 6 ? '300 ms zu spät' : i % 11 === 10 ? 'ausgelassen' : '');
+
+// Zwei absichtliche Fehler hintereinander können sich aufheben: Klingt die falsche Note davor schon wie die nächste
+// (einen Halbton zu hoch) oder kommt sie zu spät und die nächste ist derselbe Ton, hört die App zu Recht den richtigen
+// Ton. Diese Noten sind nicht eindeutig und zählen nicht (steht vor dem Durchgang fest, hängt nicht vom Ergebnis ab).
+const unclear = (list, i) => {
+  const p = list[i - 1];
+  if (!p || p.midi == null || !spoiled(i - 1)) return false;
+  return (/Halbton/.test(spoiled(i - 1)) ? p.midi + 1 : p.midi) === list[i].midi;
+};
+
+// Die Simulation spielt immer das, was die App erwartet – eine falsche Erwartung (falscher Ton, falsches Tempo) fiele
+// dabei nicht auf. Deshalb unabhängig vom Player aus dem Notentext rechnen: Tonhöhe und Beginn jeder Note (ms).
+// Klingend notierte Stimmen (clef= im ABC, Bass der Duette) erwartet die App bei Euphonium/Posaune Bass in B-Notation.
+function fromText(song, tempo) {
+  const tune = ABCJS.renderAbc('*', song.abc)[0];
+  tune.setUpAudio({ chordsOff: true });
+  const up = /clef=/.test(song.abc) ? -M.instShift() : 0;
+  const out = [];
+  tune.lines.forEach((l) => (l.staff || []).forEach((st) => st.voices[0].forEach((e) => {
+    if (e.midiPitches && e.midiPitches.length) { const p = e.midiPitches[e.midiPitches.length - 1]; out.push({ midi: p.pitch + up, at: p.start * 4 * 60000 / (song.qpm * tempo / 100) }); }
+  })));
+  return out;
+}
+
+/** Ein Lied durchspielen → { notes, skipped, wrong: [Text], near } */
+function playSong(song, level, errors, tempo) {
+  const box = $('notes');
+  let result = null;
+  const listener = fakeListener(M.ex.isGuitar());
+  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; } }, { transpose: M.inst().transpose });
+  try {
+    player.start(tempo, { listener, level, latencyMs: LATENCY, simErrors: errors });
+    if (!window.fakeClock.run(() => result, 15 * 60000)) return { notes: 0, skipped: 0, wrong: ['kein Ergebnis'] };
+    const wrong = [], near = [];   // near = Noten rundherum, zum Nachsehen
+    let notes = 0, skipped = 0;
+    result.diag.notes.forEach((n, i) => {
+      if (n.midi == null) return;
+      notes++;
+      if (errors && unclear(result.diag.notes, i)) { skipped++; return; }
+      const want = !(errors && spoiled(i));
+      if (n.ok !== want) wrong.push(`Note ${notes}: ${want ? n.reason : `Fehler nicht erkannt (${spoiled(i)})`}`);
+      if (n.ok !== want) near.push(result.diag.notes.slice(Math.max(0, i - 2), i + 2).map((x, k) => ({ ...x, played: errors && x.midi != null ? spoiled(Math.max(0, i - 2) + k) : '' })));
+    });
+    const text = fromText(song, tempo), heard = result.diag.notes.filter((n) => n.midi != null);
+    if (text.length !== heard.length) wrong.push(`${heard.length} Noten erwartet, im Notentext stehen ${text.length}`);
+    else {
+      const tone = heard.findIndex((n, i) => n.midi !== text[i].midi), time = heard.findIndex((n, i) => !(Math.abs(n.start - text[i].at) <= 3));
+      if (tone >= 0) wrong.push(`Note ${tone + 1}: App erwartet Ton ${heard[tone].midi}, im Notentext ${text[tone].midi}`);
+      if (time >= 0) wrong.push(`Note ${time + 1}: App erwartet sie bei ${heard[time].start} ms, nach dem Notentext bei ${Math.round(text[time].at)} ms`);
+    }
+    if (!notes) wrong.push('keine Noten');
+    return { notes, skipped, wrong, near, green: result.okStrict };
+  } finally {
+    player.destroy();
+    listener.close();
+    window.fakeClock.reset();
+    box.textContent = '';
+  }
+}
+
+/** Alle Lieder eines Instruments (choice wie INST_CHOICES, z. B. 'posaune:bass') */
+async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', onProgress } = {}) {
+  if (errors && level === 'locker') level = 'normal';   // locker läuft mit verspäteten Noten mit (followLag) – dort gibt es kein klares Richtig
+  const c = M.choiceFields(choice);
+  M.setInstrument(c.instrument, c.clef);
+  M.ex.syncStages();
+  const t0 = wallNow(), songs = songsFor().filter((s) => !only || s.id === only), bad = [];
+  let notes = 0, skipped = 0, green = 0;
+  for (let i = 0; i < songs.length; i++) {
+    let r;
+    try { r = playSong(songs[i], level, errors, tempo); } catch (e) { r = { notes: 0, skipped: 0, wrong: [String(e && e.message || e)] }; }
+    notes += r.notes;
+    skipped += r.skipped;
+    green += r.green || 0;
+    if (r.wrong.length) bad.push({ id: songs[i].id, wrong: r.wrong, near: r.near });
+    if (i % 10 === 9) { if (onProgress) onProgress(i + 1, songs.length); await breathe(); }
+  }
+  return { choice, level, errors, runs: songs.length, notes, skipped, green, bad, ms: wallNow() - t0 };
+}
+window.schnelltest = schnelltest;
+
+function addRow(r) {
+  const tr = $('out').tBodies[0].insertRow();
+  [r.choice, `${r.errors ? 'mit Fehlern' : 'fehlerfrei'} (${r.level})`, r.runs, r.skipped ? `${r.notes}, davon ${r.skipped} nicht eindeutig` : r.notes].forEach((v) => { tr.insertCell().textContent = v; });
+  const td = tr.insertCell();
+  td.className = r.bad.length ? 'badx' : 'good';
+  td.textContent = r.bad.length ? `${r.bad.length} Lieder auffällig: ` + r.bad.slice(0, 8).map((b) => `${b.id} (${b.wrong.length}× – ${b.wrong[0]})`).join(', ') + (r.bad.length > 8 ? ' …' : '') : 'alles richtig';
+}
+
+$('go').addEventListener('click', async () => {
+  $('go').disabled = true;
+  $('out').hidden = false;
+  $('out').tBodies[0].textContent = '';
+  const t0 = wallNow(), level = $('level').value;
+  const choices = $('inst').value === 'alle' ? M.INST_CHOICES : [$('inst').value];
+  let bad = 0, runs = 0;
+  for (const choice of choices) for (const errors of [false, true]) {
+    const r = await schnelltest({ choice, level, errors, onProgress: (n, all) => { $('state').textContent = `${choice}: ${n} von ${all} …`; } });
+    addRow(r); bad += r.bad.length; runs += r.runs;
+  }
+  $('state').textContent = `Fertig: ${runs} Durchgänge in ${Math.round((wallNow() - t0) / 1000)} s, ${bad ? `${bad} auffällig` : 'alles richtig'}.`;
+  $('go').disabled = false;
+});
+
+try {
+  await prepare();
+  await load();
+  M.INST_CHOICES.forEach((c) => $('inst').add(new Option(c, c)));
+  $('state').textContent = 'Bereit.';
+  $('go').disabled = false;
+} catch (e) { $('state').textContent = `Geht nicht: ${e.message || e}`; }
+</script>
+</body>
+</html>

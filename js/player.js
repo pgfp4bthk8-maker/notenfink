@@ -399,7 +399,14 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // (Fehler von 0.4.0 bis 0.13.0, gefunden mit Messdaten am 03.12.2026).
     if (!synth || phones) audioSetup();
     // abcjs zählt das Tempo in seinem eigenen Schlag (beats.tick) – bei 3/8 eine punktierte Viertel statt einer Achtel
-    timer = timing(new ABCJS.TimingCallbacks(visual, { qpm: song.qpm * percent / 100 / (beats.tick || beats.len), eventCallback: onEvent }));
+    const qpm = song.qpm * percent / 100 / (beats.tick || beats.len);
+    timer = new ABCJS.TimingCallbacks(visual, { qpm, eventCallback: onEvent });
+    // abcjs 6.7.3 schneidet qpm auf eine ganze Zahl ab (parseInt: 43,35 → 43). Cursor und Bewertung liefen dadurch
+    // langsamer als Ball und Begleitung (Stille Nacht bei 85 %: am Ende 1,6 s, bis 0.73.1). Deshalb das genaue Tempo
+    // einsetzen und den Zeitplan neu rechnen lassen – vor timing(), das ihn für Sprünge umsortiert.
+    timer.qpm = qpm;
+    timer.replaceTarget(visual);
+    timer = timing(timer);
     setState('play');
 
     // Zeitplan am Startzeitpunkt ausrichten, damit sich kleine Verzögerungen nicht aufsummieren
