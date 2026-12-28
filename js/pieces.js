@@ -235,6 +235,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
   let barLen = (p.pickup || bar) * 3, pos = 0, bars = 0, acc = new Map(), prev = null, inGroup = 0;
   let lastBar = -1;                       // Stelle des letzten '|' im Text
   let pendDeco = '';                      // 𝄋 / Coda für die nächste Note (seit 0.64.0)
+  let tied = null;                        // Haltebogen von der vorigen Note: deren Ton „Buchstabe:Oktave:Vorzeichen“ (seit 0.73.1)
   let lastNote = null;                    // { at (Textstelle), idx } der letzten geschriebenen Note
   const endBar = () => {
     bars++;
@@ -259,16 +260,22 @@ export function pieceAbc(piece, { chordText = String } = {}) {
     let txt = '';
     if (first && pendDeco) { txt += pendDeco; pendDeco = ''; }
     if (first && n.ch) txt += `"${chordText(n.ch).replace(/"/g, '')}"`;
+    const before = tied;
+    tied = null;
     if (n.m === null) return txt + 'z' + (len === 1 ? '' : len);
     const s = spell(n.m, p.key, n.sp);
     const k = `${s.L}:${Math.floor((n.m - s.a) / 12)}`;
     const cur = acc.has(k) ? acc.get(k) : (key.sig[s.L] || 0);
+    const held = before === `${k}:${s.a}`;   // Ende eines Haltebogens: derselbe Ton klingt weiter
     // Vorzeichen schreiben, wenn es vom gerade geltenden abweicht – bei übergebundenen Noten im neuen Takt erneut,
     // damit abcjs die Tonhöhe sicher richtig rechnet
-    if (s.a !== cur || (!first && s.a !== (key.sig[s.L] || 0))) {
+    if (held && acc.has(k)) { /* Bogen innerhalb des Takts: braucht kein Vorzeichen */ } else if (s.a !== cur || (!first && s.a !== (key.sig[s.L] || 0))) {
       txt += s.a === 1 ? '^' : s.a === -1 ? '_' : '=';
-      acc.set(k, s.a);
+      // Am Ende eines Haltebogens gilt das Vorzeichen in abcjs nur für diese Note, nicht für den
+      // Rest des Takts (seit 0.73.1 beachtet) – dann bekommt die nächste Note auf dieser Stufe wieder eins (null = immer).
+      acc.set(k, held ? null : s.a);
     }
+    if (tieOut) tied = `${k}:${s.a}`;
     return txt + abcLetter(n.m, s) + (len === 1 ? '' : len) + (tieOut ? '-' : '');
   };
   let lastIdx = -1;

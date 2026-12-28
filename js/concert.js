@@ -66,7 +66,7 @@ function keyAccs(txt) {
 function walkNotes(abc, visit) {
   const voices = new Map();
   let headKey = {}, cur = null, pos = 0;
-  const voice = (id) => { if (!voices.has(id)) voices.set(id, { key: headKey, bar: {} }); cur = voices.get(id); };
+  const voice = (id) => { if (!voices.has(id)) voices.set(id, { key: headKey, bar: {}, tie: null }); cur = voices.get(id); };
   const field = (f, txt) => {
     if (f === 'V') voice(txt.trim().split(/\s/)[0]);
     else if (f === 'K') { if (cur) cur.key = keyAccs(txt); else headKey = keyAccs(txt); }   // im Kopf: für alle Stimmen
@@ -77,7 +77,7 @@ function walkNotes(abc, visit) {
     const head = /^([A-Za-z]):(.*)$/.exec(line);
     if (head) { field(head[1], head[2]); return; }
     // Überspringen: Beschriftungen "…", Zeichen !…!, Kommentare. Felder [K:…] gelten, Taktstriche löschen die Vorzeichen.
-    const re = /"[^"]*"|![^!]*!|%.*|\[([A-Za-z]):([^\]]*)\]|(\||::)|([_^=]*)([A-Ga-g])([,']*)/g;
+    const re = /"[^"]*"|![^!]*!|%.*|\[([A-Za-z]):([^\]]*)\]|(\||::)|([_^=]*)([A-Ga-g])([,']*)[\d/]*(-?)/g;
     let m;
     while ((m = re.exec(line))) {
       if (m[1]) { field(m[1], m[2]); continue; }
@@ -87,10 +87,13 @@ function walkNotes(abc, visit) {
       const L = m[5].toUpperCase();
       const oct = (m[5] === L ? 5 : 6) + m[6].split("'").length - m[6].split(',').length;
       const base = oct * 12 + LETTER_STEP[L];
-      if (m[4]) cur.bar[base] = ACC[m[4]] || 0;
-      const acc = base in cur.bar ? cur.bar[base] : cur.key[L] || 0;
+      // Ende eines Haltebogens: Ein Vorzeichen gilt in abcjs nur für diese Note (seit 0.73.1)
+      const only = cur.tie === base;
+      cur.tie = m[7] ? base : null;
+      if (m[4] && !only) cur.bar[base] = ACC[m[4]] || 0;
+      const acc = only && m[4] ? ACC[m[4]] || 0 : base in cur.bar ? cur.bar[base] : cur.key[L] || 0;
       const set = visit({ at: start + m.index, len: m[4].length, base, acc });
-      if (set != null) cur.bar[base] = set;
+      if (set != null && !only) cur.bar[base] = set;
     }
   });
 }
