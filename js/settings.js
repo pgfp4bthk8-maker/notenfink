@@ -11,6 +11,7 @@ export const DEFAULTS = {
   countClick: false,   // hörbarer Klick beim Einzählen, nur vor dem ersten Ton (seit 0.16.0)
   beatMarks: true,     // Zählzeiten unter jedem Takt, leuchten im Takt (seit 0.17.0)
   cheerSound: true,    // Jubel-Pfiff des Finks im Feier-Fenster nach einem Meilenstein (seit 0.68.0)
+  editorSound: true,   // Editor: beim Antippen einer Taste klingt der Ton kurz (seit 0.73.0)
   level: 'locker',     // Strenge der Bewertung: 'locker' | 'normal' | 'streng'
   a4: 440,             // Kammerton in Hz (440 oder 442) – gilt für Bewertung und Anzeige
   latencyMs: 80,       // Verzögerung des Mikrofons (eingemessen), in Millisekunden
@@ -61,6 +62,7 @@ export function loadSettings() {
     if (typeof raw.countClick === 'boolean') s.countClick = raw.countClick;
     if (typeof raw.beatMarks === 'boolean') s.beatMarks = raw.beatMarks;
     if (typeof raw.cheerSound === 'boolean') s.cheerSound = raw.cheerSound;
+    if (typeof raw.editorSound === 'boolean') s.editorSound = raw.editorSound;
     if (['', 'griff', 'name', 'beide'].includes(raw.noteMarks)) s.noteMarks = raw.noteMarks;
     if (typeof raw.record === 'boolean') s.record = raw.record;
     if (typeof raw.recBackup === 'boolean') s.recBackup = raw.recBackup;

@@ -33,8 +33,81 @@ export function transposeAbc(abc, s, clef, chords = false) {
   // Akkorde vor strTranspose schützen (als Beschriftung „^§…“): sie sind schon transponiert
   const prot = chords ? abc : abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
     : line.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : `"^§${t}"`)))).join('\n');
-  const out = ABCJS.strTranspose(prot, ABCJS.renderAbc(document.createElement('div'), prot), s);
+  const out = fixAccidentals(prot, ABCJS.strTranspose(prot, ABCJS.renderAbc(document.createElement('div'), prot), s), s);
   return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"'), clef);
+}
+
+// ---------- Vorzeichen nach strTranspose nachprüfen (seit 0.73.0) ----------
+// abcjs 6.7.3 merkt sich beim Umschreiben die Vorzeichen eines Takts nur je Buchstabe statt je Oktave und findet sie
+// außerhalb von c bis h' gar nicht wieder: Aus „^D2 =D2“ (um -14) wird dort „^C,2 C,2“ – das Auflösungszeichen fehlt,
+// der Ton wäre einen Halbton zu hoch. Beim Zeichnen und Abspielen gilt ein Vorzeichen in seiner Oktave bis zum
+// Taktstrich. Deshalb: jeden Ton nachrechnen und nur dort das Vorzeichen setzen, wo die Tonhöhe sonst nicht stimmt.
+const LETTER_STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const FIFTHS = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
+const MODE = { mix: -1, dor: -2, m: -3, min: -3, aeo: -3, phr: -4, loc: -5, lyd: 1 };
+const ACC = { '__': -2, _: -1, '=': 0, '^': 1, '^^': 2 };
+const accText = (n) => Object.keys(ACC).find((k) => ACC[k] === n);
+
+/** Vorzeichen einer Tonart aus dem K:-Text, z. B. „D“ → { F: 1, C: 1 } */
+function keyAccs(txt) {
+  const m = /^\s*([A-G])([#b]?)\s*([A-Za-z]*)/.exec(txt);
+  const out = {};
+  if (!m) return out;
+  const n = FIFTHS[m[1]] + (m[2] === '#' ? 7 : m[2] ? -7 : 0) + (MODE[m[3].toLowerCase().slice(0, 3)] || 0);
+  const order = n > 0 ? 'FCGDAEB' : 'BEADGCF';
+  for (let i = 0; i < Math.min(7, Math.abs(n)); i++) out[order[i]] = Math.sign(n);
+  return out;
+}
+
+/**
+ * Alle Töne eines ABC der Reihe nach: visit({ at, len (Stelle und Länge des Vorzeichens im Text), base (MIDI des
+ * Stammtons), acc (geltendes Vorzeichen) }). Gibt visit eine Zahl zurück, gilt sie ab hier als Vorzeichen.
+ */
+function walkNotes(abc, visit) {
+  const voices = new Map();
+  let headKey = {}, cur = null, pos = 0;
+  const voice = (id) => { if (!voices.has(id)) voices.set(id, { key: headKey, bar: {} }); cur = voices.get(id); };
+  const field = (f, txt) => {
+    if (f === 'V') voice(txt.trim().split(/\s/)[0]);
+    else if (f === 'K') { if (cur) cur.key = keyAccs(txt); else headKey = keyAccs(txt); }   // im Kopf: für alle Stimmen
+  };
+  abc.split('\n').forEach((line) => {
+    const start = pos;
+    pos += line.length + 1;
+    const head = /^([A-Za-z]):(.*)$/.exec(line);
+    if (head) { field(head[1], head[2]); return; }
+    // Überspringen: Beschriftungen "…", Zeichen !…!, Kommentare. Felder [K:…] gelten, Taktstriche löschen die Vorzeichen.
+    const re = /"[^"]*"|![^!]*!|%.*|\[([A-Za-z]):([^\]]*)\]|(\||::)|([_^=]*)([A-Ga-g])([,']*)/g;
+    let m;
+    while ((m = re.exec(line))) {
+      if (m[1]) { field(m[1], m[2]); continue; }
+      if (!m[3] && !m[5]) continue;
+      if (!cur) voice('1');
+      if (m[3]) { cur.bar = {}; continue; }
+      const L = m[5].toUpperCase();
+      const oct = (m[5] === L ? 5 : 6) + m[6].split("'").length - m[6].split(',').length;
+      const base = oct * 12 + LETTER_STEP[L];
+      if (m[4]) cur.bar[base] = ACC[m[4]] || 0;
+      const acc = base in cur.bar ? cur.bar[base] : cur.key[L] || 0;
+      const set = visit({ at: start + m.index, len: m[4].length, base, acc });
+      if (set != null) cur.bar[base] = set;
+    }
+  });
+}
+
+/** out = src, von abcjs um s Halbtöne umgeschrieben: falsche Töne berichtigen, sonst bleibt der Text Zeichen für Zeichen */
+function fixAccidentals(src, out, s) {
+  const want = [], fixes = [];
+  walkNotes(src, (n) => { want.push(n.base + n.acc + s); });
+  let i = 0;
+  walkNotes(out, (n) => {
+    const need = want[i++] - n.base;
+    if (need === n.acc || !(Math.abs(need) <= 2)) return null;
+    fixes.push({ ...n, txt: accText(need) });
+    return need;
+  });
+  if (i !== want.length) return out;   // sollte nie vorkommen: abcjs tauscht nur Noten aus
+  return fixes.reduceRight((abc, f) => abc.slice(0, f.at) + f.txt + abc.slice(f.at + f.len), out);
 }
 
 // Tonarten eine None (= einen Ganzton) tiefer, mit Vorzeichen – nur für shift -14 (das einzige, was es gibt)

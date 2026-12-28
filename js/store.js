@@ -227,6 +227,22 @@ export function toggleTodo(d, profileId, id, also = []) {
   return on;
 }
 
+// Notiz am markierten Stück (seit 0.73.0, Issue #44): „Takt 5 bis 8 langsam“. Je Profil todoNotes = { Lied-Id: Text },
+// darf fehlen. Bleibt beim Entfernen der Markierung gespeichert (nichts geht durch einen falschen Tipp verloren).
+export const TODO_NOTE_MAX = 120;
+export function todoNote(p, id) {
+  const all = p && p.todoNotes && typeof p.todoNotes === 'object' ? p.todoNotes : {};
+  return Object.prototype.hasOwnProperty.call(all, id) && typeof all[id] === 'string' ? all[id].slice(0, TODO_NOTE_MAX) : '';
+}
+export function setTodoNote(d, profileId, id, text) {
+  const p = d.profiles.find((x) => x.id === profileId);
+  if (!p || typeof id !== 'string' || !id) return;
+  const all = p.todoNotes && typeof p.todoNotes === 'object' && !Array.isArray(p.todoNotes) ? p.todoNotes : {};
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, TODO_NOTE_MAX);
+  if (t) all[id] = t; else delete all[id];
+  p.todoNotes = all;
+}
+
 // ---------- Gehör mit dem Fink (seit 0.13.0) ----------
 // Je Profil: ear = { nach: { level, top }, quiz: {…}, rhythmus: {…} } – level = woran geübt wird, top = höchste
 // freigeschaltete Stufe. Darf fehlen (ältere Stände, Sicherungen) – dann Stufe 1. Ergebnisse laufen über
@@ -278,6 +294,7 @@ export function updatePiece(d, id, patch) {
 export function deletePiece(d, id) {
   d.pieces = d.pieces.filter((x) => x.id !== id);
   Object.values(d.results).forEach((r) => { delete r[`st-${id}`]; });
+  d.profiles.forEach((p) => { if (p.todoNotes && typeof p.todoNotes === 'object') delete p.todoNotes[`st-${id}`]; });
 }
 
 // ---------- Sterne, Übe-Verlauf, Serie ----------
