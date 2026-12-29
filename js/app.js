@@ -70,7 +70,7 @@ import { viewPrint } from './print-view.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.73.2';
+export const APP_VERSION = '0.74.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -86,7 +86,7 @@ function pianoTransposeText(i = instrument) {
   if (!t) return 'Das Klavier spielt ohne Transponieren mit.';
   const how = { '-2': 'einen Ganzton tiefer', '2': 'einen Ganzton höher', '-1': 'einen Halbton tiefer', '1': 'einen Halbton höher' }[t]
     || `${Math.abs(t)} Halbtöne ${t < 0 ? 'tiefer' : 'höher'}`;
-  return `Am Klavier „Transpose ${t > 0 ? '+' : '−'}${Math.abs(t)}“ einstellen (${how}), dann passt es zur ${i.name}.`;
+  return `Am Klavier „Transpose ${t > 0 ? '+' : '−'}${Math.abs(t)}“ einstellen (${how}), dann passt es ${i.neuter ? 'zum' : 'zur'} ${i.name}.`;
 }
 
 // ---------- Profil ----------
@@ -728,7 +728,7 @@ async function viewStage(n) {
 // Seit 0.52.0 Kacheln mit Icon (inst-icons.js) statt Aufklappliste; der gewählte Wert steht in einem versteckten Feld
 // mit der alten id, damit pickedInst() und die Formulare unverändert bleiben. wireInstPickers() nach jedem Aufbau.
 const INST_SUB = { trompete: 'in B', posaune: 'Violinschlüssel', 'posaune:bass': 'Bassschlüssel', klarinette: 'in B',
-  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', gitarre: 'Konzertgitarre', blockfloete: 'Sopran' };
+  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', tenorhorn: 'Violinschlüssel', gitarre: 'Konzertgitarre', blockfloete: 'Sopran' };
 const instTile = (k, sel, size, name, sub) => `<button type="button" class="inst-tile${k === sel ? ' on' : ''}" role="radio" aria-checked="${k === sel}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
     ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name)}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
 const instSelect = (id, sel) => `<div class="inst-pick" role="radiogroup" aria-label="Instrument" data-for="${id}">${INST_CHOICES.map((k) => {
@@ -866,11 +866,12 @@ function viewProfiles() {
           der Trompete bzw. Zugpositionen. Das Cello hat einen eigenen Lernpfad im Bassschlüssel. Sonst gilt:
           Die Noten stehen im Violinschlüssel in B. Die Posaune klingt eine None tiefer
           (eine Oktave und einen Ganzton) – die App hört entsprechend tiefer zu und zeigt Zugpositionen statt Ventilen.
+          Das Tenorhorn in B klingt genauso tief wie die Posaune und hat dieselben Noten und Griffe wie die Trompete.
           Die Klarinette liest dieselben Noten wie die Trompete; Griffe zeigt die App bei ihr nicht, nur Notennamen.
           Das Jagdhorn in B (Fürst-Pless-Horn) hat keine Ventile: Es bekommt einen eigenen Lernpfad nur mit den Naturtönen
           c' g' c'' e'' g'' und eigene Stücke statt der Lieder.
           Die Sopranblockflöte hat einen eigenen Lernpfad ab h' a' g'; die Lieder stehen für sie in passenden Tonarten.
-          Sterne und Verlauf bleiben beim Wechseln erhalten. Posaune, Klarinette und Jagdhorn sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
+          Sterne und Verlauf bleiben beim Wechseln erhalten. Instrumente mit „Test“ auf der Kachel sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
         <form id="inst-form" class="new-profile">
           ${instSelect('inst-sel', choiceOf(cur))}
           <button class="btn" type="submit">Übernehmen</button>
