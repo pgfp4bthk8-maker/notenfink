@@ -160,7 +160,7 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
   // Obertöne: Trompete mit schwachem Grundton, Posaune mit kräftigerem Grundton und weniger hohen Obertönen
   // Klarinette (seit 0.39.0): kräftige ungerade Obertöne, gerade fast weg (zylindrisches Rohr)
   // Cello (seit 0.45.0): gestrichene Saite, alle Obertöne, langsam schwächer (wie ein Sägezahn)
-  const amps = opts.timbre === 'posaune' ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04]
+  const amps = opts.timbre === 'posaune' || opts.timbre === 'tenorhorn' ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04]
     : opts.timbre === 'cello' ? [1, 0.7, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.08]
     // Gitarre (seit 0.53.0): gezupfte Nylonsaite, kräftiger Grundton, Obertöne fallen schnell ab
     : opts.timbre === 'gitarre' ? [1, 0.6, 0.35, 0.25, 0.15, 0.1, 0.06, 0.04, 0.02, 0.01]

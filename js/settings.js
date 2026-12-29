@@ -156,6 +156,9 @@ export const INSTRUMENTS = {
   // None tiefer in klingende Bassschlüssel-Noten um (shift -14, showAbc in js/concert.js). Aus Trompete C-Dur wird B-Dur.
   // Klang: die Posaunen-MP3 (General MIDI hat kein Euphonium).
   euphonium: { id: 'euphonium', name: 'Euphonium in C', short: 'Euphonium', transpose: -14, shift: -14, clef: 'bass', program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', neuter: true, whistle: 24, minHz: 65, test: true },
+  // Tenorhorn in B (seit 0.74.0, Nutzer-Wunsch 29.12.2026): Violinschlüssel in B, gleiches Notenbild und gleiche Griffe
+  // wie die Trompete, klingt eine None tiefer (wie die Posaune in B). Klang: die Posaunen-MP3 (General MIDI hat keins).
+  tenorhorn: { id: 'tenorhorn', name: 'Tenorhorn in B', short: 'Tenorhorn', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', neuter: true, whistle: 24, minHz: 65, test: true },
   // Gitarre (seit 0.53.0, Konzertgitarre mit Nylonsaiten; Plan in docs/plan-gitarre.md): Violinschlüssel, klingt eine
   // Oktave tiefer als notiert (transpose -12), grip 'gitarre' = Saite + Bund in der 1. Lage (guitarGrip in exercises.js),
   // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
@@ -199,7 +202,7 @@ export const inst = () => currentInst;
 /** Um wie viele Halbtöne die Noten beim Anzeigen verschoben werden (Euphonium, Posaune im Bassschlüssel: -14) */
 export const instShift = () => currentInst.shift || 0;
 export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');
-// Artikel für Sätze: Trompete, Posaune, Klarinette, Gitarre und Blockflöte sind weiblich, Jagdhorn, Cello und Euphonium sächlich
+// Artikel für Sätze: Trompete, Posaune, Klarinette, Gitarre und Blockflöte sind weiblich, Jagdhorn, Cello, Euphonium und Tenorhorn sächlich
 export const instDie = () => (currentInst.neuter ? 'das' : 'die');       // Nominativ/Akkusativ: „die Trompete“, „das Jagdhorn“
 export const instDer = () => (currentInst.neuter ? 'dem' : 'der');       // Dativ: „auf der Trompete“, „auf dem Jagdhorn“
 export const instDeine = () => (currentInst.neuter ? 'Dein' : 'Deine');  // „Deine Trompete“, „Dein Jagdhorn“

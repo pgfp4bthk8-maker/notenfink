@@ -1,7 +1,7 @@
 // Instrumenten-Icons (seit 0.52.0, Wunsch des Nutzers 18.12.2026: bunt im Stil des Finks). Eigene SVG-Zeichnungen,
 // Raster 0–100 wie finch.js, feste Farben (gleich in allen drei Aussehen), pastellfarbener Kreis dahinter.
 // instIcon(choice, size): choice = Auswahl aus INST_CHOICES ('trompete', 'posaune', 'posaune:bass', 'klarinette',
-// 'jagdhorn', 'cello', 'euphonium', 'gitarre', 'blockfloete'); Unbekanntes → Trompete.
+// 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete'); Unbekanntes → Trompete.
 
 const B = '#f2b705', BD = '#8a6200', BR = '#d99a06', BH = '#ffe27a';   // Messing: Fläche, Umriss, Rand, Glanz
 const tube = (d, w) => `<path d="${d}" stroke="${BD}" stroke-width="${w + 3}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -108,6 +108,23 @@ const DRAW = {
       ${valve(33, 38, 22)}${valve(42, 38, 22)}${valve(51, 38, 22)}
       ${tube('M57 50 L61 50', 3)}`,
   },
+  // Tenorhorn (seit 0.74.0): ovale Form mit Drehventilen (Hebel statt Drücker), Schallstück schräg nach oben rechts
+  tenorhorn: {
+    bg: '#d8f0ee',
+    svg: `<g transform="rotate(14 50 50)">
+      ${tube('M64 44 L64 64 Q64 91 45 91 Q25 91 25 64 L25 48 Q25 32 38 32', 7.5)}
+      ${tube('M56 74 Q56 82 46 82 Q35 82 35 72 L35 66', 4)}
+      ${tube('M38 32 Q46 32 46 40 L46 46', 4.4)}
+      ${tube('M36 42 Q18 40 13 27', 3.2)}
+      <g transform="rotate(62 11 22)">${mouthpiece(5, 22)}</g>
+      ${brass('M47 7 L85 7 Q74 15 70 30 L68 56 L60 56 L60 30 Q58 15 47 7 Z')}
+      <path d="M62.5 30 Q61.5 17 54 11" stroke="${BH}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="66" cy="7" rx="19" ry="4.4" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+      ${[47, 56, 65].map((y) => `<path d="M42 ${y} L23 ${y - 5}" stroke="${BD}" stroke-width="2.4" stroke-linecap="round"/>
+        <ellipse cx="21" cy="${y - 5.5}" rx="4.6" ry="2.6" fill="#fff" stroke="${BD}" stroke-width="1.2"/>
+        <circle cx="46" cy="${y}" r="5.2" fill="${BR}" stroke="${BD}" stroke-width="1.5"/><circle cx="46" cy="${y}" r="1.8" fill="${BH}"/>`).join('')}
+    </g>`,
+  },
   // Gitarre (seit 0.53.0): Konzertgitarre, schräg gestellt – heller Boden aus Fichte, Schallloch mit Rosette, sechs Saiten
   gitarre: {
     bg: '#fde2d6',
@@ -151,7 +168,7 @@ const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b
   <circle cx="73.9" cy="77.6" r="3.5" fill="#2b2b2b"/>
   <circle cx="91" cy="74.4" r="1.7" fill="#2b2b2b"/><circle cx="91" cy="81.4" r="1.7" fill="#2b2b2b"/>`;
 
-export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'gitarre', 'blockfloete'];
+export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete'];
 
 export function instIcon(choice, size = 64) {
   const bass = choice === 'posaune:bass';

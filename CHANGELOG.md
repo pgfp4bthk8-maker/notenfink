@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.74.0 – 29.12.2026
+- **Neues Instrument: Tenorhorn in B.** Es liest im Violinschlüssel dieselben Noten wie die Trompete und hat dieselben Griffe, klingt aber eine Oktave und einen Ganzton tiefer. Alle Lieder, zweistimmigen Stücke, Übungen und der Lernpfad sind sofort dabei. Auswählen unter „Wer übt?“ beim Instrument. Es ist noch im Test – Rückmeldungen helfen, die Tonerkennung einzustellen.
+- **Zusammenspielen:** Bei zweistimmigen Stücken lässt sich das Tenorhorn auch als Partner wählen.
+- Beim Stimmen von Euphonium und Tenorhorn steht jetzt richtig, welcher Bogen der Stimmzug ist.
+
 ## 0.73.2 – 28.12.2026
 - **Cursor und Metronom-Ball laufen jetzt genau zusammen.** Bei vielen Tempo-Einstellungen lief der Cursor – und mit ihm die Bewertung – ein kleines bisschen langsamer als der Ball und die Begleitung. In langen Liedern machte das am Ende bis zu anderthalb Sekunden aus. Wer genau mit dem Ball spielte, bekam dadurch manchmal zu Unrecht „zu früh“. Jetzt stimmt es vom ersten bis zum letzten Ton.
 

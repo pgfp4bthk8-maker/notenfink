@@ -27,6 +27,8 @@ const slideWhere = () => (isRecorder()
   ? 'Der <b>Stimmzug</b> ist das kurze Rohr am Horn, das sich herausziehen lässt. Hat dein Jagdhorn keinen, das Mundstück höchstens ein kleines Stück herausziehen (macht tiefer) – oder einfach so spielen.'
   : usesSlide()
   ? 'Der <b>Stimmzug</b> ist der Bogen hinten am Schallstück (bei manchen Posaunen sitzt er im Zug). Den Zug beim Stimmen ganz drin lassen (Zug 1).'
+  : inst().neuter   // Euphonium, Tenorhorn (seit 0.74.0; vorher stand hier auch bei ihnen „vorne an der Trompete“)
+  ? 'Der <b>Hauptstimmzug</b> ist der größte Bogen, den man herausziehen kann – nicht die kleinen Bögen an den Ventilen.'
   : 'Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete.');
 import { finchSvg } from './finch.js';
 
