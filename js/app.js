@@ -21,9 +21,9 @@ import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument,
   instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES,
   TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
 import { shownInfo } from './concert.js';
-import { hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
-import { hasRecorderVersion, hasRecorderDuet, recorderSong, recorderStage, recorderDuetStage, recorderKey } from './recorder-songs.js';
-import { hasGuitarVersion, guitarSong, guitarStage, guitarKey } from './guitar-songs.js';
+import { CELLO_SHIFT, hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
+import { RECORDER_SHIFT, RECORDER_DUET_SHIFT, hasRecorderVersion, hasRecorderDuet, recorderSong, recorderStage, recorderDuetStage, recorderKey } from './recorder-songs.js';
+import { GUITAR_SHIFT, hasGuitarVersion, guitarSong, guitarStage, guitarKey } from './guitar-songs.js';
 import { BASS_KEY } from './cello-bass.js';
 import { loadNews, recentNews, newsHtml } from './news.js';
 import { LEVELS, REASON_TEXT, findOnsets, centsFor } from './judge.js';
@@ -73,7 +73,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.79.1';
+export const APP_VERSION = '0.80.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -408,6 +408,7 @@ function celloSongsHome(p, d) {
       <a class="card" href="#/lied/${esc(x.s.id)}">
         <span class="card-title">${esc(x.s.title)}</span>
         <span class="card-meta">${esc(celloKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        ${orchTag(x.s.id)}
         ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
       </a>`;
   const now = list.filter(fits);
@@ -463,6 +464,7 @@ function guitarSongsHome(p, d) {
       <a class="card" href="#/lied/${esc(x.s.id)}">
         <span class="card-title">${esc(x.s.title)}</span>
         <span class="card-meta">${esc(guitarKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        ${orchTag(x.s.id)}
         ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
       </a>`;
   const now = list.filter(fits);
@@ -488,12 +490,14 @@ function recorderSongsHome(p, d) {
       <a class="card" href="#/lied/${esc(x.s.id)}">
         <span class="card-title">${esc(x.s.title)}</span>
         <span class="card-meta">${meta(x)}</span>
+        ${orchTag(x.s.id)}
         ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
       </a>`;
   const duo = (x) => `
       <a class="card" href="#/lied/${esc(voiceId(x.s, 'A'))}">
         <span class="card-title">${esc(x.s.title)}</span>
         <span class="card-meta">${meta(x)}</span>
+        ${orchTag(voiceId(x.s, 'A'))}
         ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x.s, v)).stars || 0)}`).join(' ')}</span>` : ''}
       </a>`;
   const list = SONGS.filter(hasRecorderVersion).map((s) => ({ s, st: recorderStage(s) })).sort(byStage);
@@ -536,10 +540,24 @@ function todoHome(p, d) {
       <p class="muted">Diese Stücke sind zum Üben markiert. Die Markierung entfernst du auf der Übe-Seite mit „📌 Zum Üben ✓“.</p>
       <div class="cards">${cards}</div></section>`;
 }
+// Orchester zu einem Lied (Duett-Id 'zw-…') oder null: Stimme A eines Duetts – seit 0.80.0 auch die einstimmigen Lieder,
+// die Cello, Gitarre und Blockflöte in eigenen Tonarten haben
+function orchIdOf(id) {
+  const x = duetOf(id);
+  const own = isCello() ? hasCelloVersion : isGuitar() ? hasGuitarVersion : isRecorder() ? hasRecorderVersion : null;
+  const orchId = x ? (x.voice === 'A' && !isCello() && !isGuitar() ? x.duet.id : null) : own && own(songById(id)) ? `zw-${id}` : null;
+  return orchId && orchestraFor(orchId) ? orchId : null;
+}
+// Tonart der Partitur und Weg zum klingenden Ton des Kindes (js/orchestra.js); null = Bläser, das Orchester bleibt, wie es ist
+function orchSource(id) {
+  if (!isCello() && !isGuitar() && !isRecorder()) return null;
+  const x = duetOf(id);
+  const shift = x ? RECORDER_DUET_SHIFT[x.duet.id] : (isCello() ? CELLO_SHIFT : isGuitar() ? GUITAR_SHIFT : RECORDER_SHIFT)[id];
+  return { key: /^K:.*$/m.exec((x ? x.duet : songById(id)).abc)[0], shift: shift + inst().transpose };
+}
 // Kennzeichen „Mit Orchester“ auf den Liedkarten (seit 0.76.0, Nutzer-Wunsch 30.12.2026); id = Lied-Id der Stimme A
 function orchTag(id) {
-  const x = duetOf(id);
-  return x && x.voice === 'A' && !isCello() && !isGuitar() && !isRecorder() && orchestraFor(x.duet.id) ? '<span class="orch-tag">🎻 Mit Orchester</span>' : '';
+  return orchIdOf(id) ? '<span class="orch-tag">🎻 Mit Orchester</span>' : '';
 }
 // Rahmen um markierte Stücke in den Listen darunter
 function markTodoCards(p) {
@@ -1079,9 +1097,12 @@ function viewSong(id) {
   const bmap = loop ? measureMap(base.abc) : null;
   // Mit Orchester (seit 0.75.0, js/orchestra.js): Das Kind ist Solist (Stimme A), angezeigt wird nur seine Stimme mit den
   // Pausentakten des Vorspiels. Mit 🎧 hört die App zu (Sterne), ohne spielt das Orchester über den Lautsprecher ohne Bewertung.
-  const orchOk = !!base.duet && base.duet.voice === 'A' && !isCello() && !isGuitar() && !isRecorder() ? orchestraFor(base.duet.id) : null;
-  const orch = !loop && orchOk && duetModeOf.get(base.duet.id) === 'orchester' ? orchOk : null;
-  const song = orch ? { ...base, abc: introAbc(base.abc, orch) } : loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
+  const orchId = orchIdOf(id);   // seit 0.80.0 auch bei den Liedern für Cello, Gitarre und Blockflöte (ohne zweite Stimme)
+  const orchOk = orchId ? orchestraFor(orchId) : null;
+  const orchFrom = orchOk ? orchSource(id) : null;
+  const orchKey = base.duet ? base.duet.id : id;   // Übe-Art merken: bei Duetten je Stück, sonst je Lied
+  const orch = !loop && orchOk && duetModeOf.get(orchKey) === 'orchester' ? orchOk : null;
+  const song = orch ? { ...base, abc: introAbc(base.abc, orch, isGuitar() && loadSettings().guitarTab) } : loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
   const simQ = simMode() ? `&sim${simMode() === 'ok' ? '' : `=${simMode()}`}` : '';
   const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
   // Zweistimmig (seit 0.39.0): „Allein“ = nur die eigene Stimme, wie jedes Lied (Zuhören, Sterne, Stelle üben …).
@@ -1128,7 +1149,7 @@ function viewSong(id) {
   const trioSet = !!duet && !!duet.bass && (celloVoice || loadSettings().duetCello);   // Bass dabei, falls mehrere spielen
   const playLabel = () => (orch ? '▶ Los mit Orchester' : dmode === 'mit' ? '▶ Los mit der App' : dmode === 'zusammen' ? (trio ? '▶ Los (zu dritt)' : '▶ Los (zu zweit)') : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
   const demoLabel = () => (orch ? '🔊 Alles anhören' : trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');
-  const duetTip = !duet ? '' : orch
+  const duetTip = !duet && !orch ? '' : orch
     ? `🎻 <b>Mit Orchester:</b> Du bist Solist! Zuerst spielt das Orchester ${orch.bars} Takte allein – zähle die Pausen mit dem Ball mit, dann kommst du.${orch.twice ? ' Das Stück kommt zweimal: erst mit kleinem, dann mit großem Orchester.' : ''} ${orchLoud ? 'Die App nimmt auf, bewertet aber nicht.' : 'Das Orchester spielt im Kopfhörer, die App hört dir zu – mit Farben und Sternen.'}`
     : phonesMit
     ? `🎧 <b>Mit der App, mit Kopfhörer:</b> Die App spielt ${others} in den Kopfhörer, du spielst Stimme ${duet.voice} – die App hört zu, mit Farben und Sternen wie bei „Allein“.`
@@ -1201,6 +1222,10 @@ function viewSong(id) {
         ${PARTNER_CHOICES.filter((c) => c !== myChoice).map((c) => instTile(c, partner, 30, choiceInst(c).short, c === 'posaune:bass' ? 'Bass' : '')).join('')}
       </div>` : ''}
     </div>` : ''}
+    ${!duet && orchOk && !loop ? `<div class="duet-bar">
+      <span class="duet-label">So üben</span>
+      ${[{ id: 'allein', label: '🎯 Allein', sub: () => 'nur du' }, ORCH_MODE].map((m) => { const on = (m === ORCH_MODE) === !!orch; return `<button class="chip dmode${on ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${on}">${m.label}<small>${esc(m.sub())}</small></button>`; }).join('')}
+    </div>` : ''}
     ${settings.phones && dmode !== 'zusammen' && !bassView ? `<div class="phones-bar" id="phones-bar">
       <span class="duet-label">🎧 Im Kopfhörer:</span>
       <span class="phones-what">${esc(phonesWhat)}</span>
@@ -1220,7 +1245,7 @@ function viewSong(id) {
     </div>` : ''}
     <div class="todo-note" id="todo-note" hidden></div>
     <p class="note-msg" id="msg" hidden></p>
-    ${duet && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
+    ${duetTip && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
     ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
     ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
     <div class="metro" id="metro" hidden></div>
@@ -1636,7 +1661,7 @@ function viewSong(id) {
   });
   app.querySelectorAll('[data-dmode]').forEach((b) => b.addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
-    duetModeOf.set(duet.id, b.dataset.dmode);
+    duetModeOf.set(orchKey, b.dataset.dmode);
     route();
   }));
   $('#skip').addEventListener('click', () => player.skipWait());
@@ -1753,10 +1778,10 @@ function viewSong(id) {
   // dazukommen kann – bei Duetten die andere Stimme (Cello-Profil: A und B) und der Cello-Bass, sonst das Klavier.
   // Nur Aufnahmen mit Gleichlauf-Angaben (sync); ältere spielen wie bisher im Abspieler des Browsers.
   // Aufnahme-Schlüssel für „Mit der App“ und „Zu zweit“ (seit 0.63.0): je Stück und Art, getrennt von „Allein“
-  function duetRecId() { return `${duet.id}-${orch ? 'orchester' : dmode === 'zusammen' ? 'zu-zweit' : 'mit-app'}`; }
+  function duetRecId() { return `${orchKey}-${orch ? 'orchester' : dmode === 'zusammen' ? 'zu-zweit' : 'mit-app'}`; }
   function plainMix(entry) {
     if (!entry || !entry.blob) return null;
-    return { entry, choices: [], planFor: () => null, title: `${duet.title} ${orch ? 'mit Orchester' : dmode === 'zusammen' ? (trio ? 'zu dritt' : 'zu zweit') : 'mit der App'}`,
+    return { entry, choices: [], planFor: () => null, title: `${duet ? duet.title : base.title} ${orch ? 'mit Orchester' : dmode === 'zusammen' ? (trio ? 'zu dritt' : 'zu zweit') : 'mit der App'}`,
       minHz: instrument.minHz, maxHz: instrument.maxHz, program: instrument.program };
   }
 
@@ -1797,7 +1822,7 @@ function viewSong(id) {
 
   // Orchester (seit 0.75.0): Noten zum Abspielen; die Melodie des Kindes (Stimme 0) ist darin stumm
   function orchPlan(volume) {
-    return { abc: orchestraAbc(base.abc, orchOk, instrument), voicesOff: [0], midiTranspose: 0, volume, pan: orchestraPan(orchOk), hall: true };
+    return { abc: orchestraAbc(base.abc, orchOk, instrument, orchFrom), voicesOff: [0], midiTranspose: 0, volume, pan: orchestraPan(orchOk), hall: true };
   }
 
   // Kopfhörer-Modus (seit 0.56.0): Was die App in den Kopfhörer spielt – null = nichts (nur Klick oder ganz still)

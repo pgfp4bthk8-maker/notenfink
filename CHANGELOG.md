@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.80.0 – 31.12.2026
+- **🎻 Mit Orchester jetzt auch für Cello, Gitarre und Blockflöte:** Alle zehn Orchesterstücke gibt es nun auch für diese Instrumente. Das Orchester spielt dabei in der Tonart, in der du das Stück liest.
+- Die Stücke erkennst du in der Liederliste am Schild „🎻 Mit Orchester“. Auf der Übe-Seite wählst du dann bei „So üben“ das Orchester aus.
+
 ## 0.79.1 – 30.12.2026
 - **„Ich prüfe das Mikrofon“ bleibt nicht mehr hängen:** Antwortet das iPad nicht, hört die App nach ein paar Sekunden auf zu warten und zeigt eine Meldung mit der Technik-Zeile.
 
