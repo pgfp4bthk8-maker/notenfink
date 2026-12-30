@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.79.0 – 30.12.2026
+- **Große Silvester-Show im Vollbild:** „Große Show starten“ füllt jetzt den ganzen Bildschirm, mit Titel, Countdown und viel mehr Himmel. Am schönsten im Hochformat.
+- Danach kannst du im Vollbild selbst weiter Raketen steigen lassen oder die Show noch einmal ansehen. „✕ Zurück“ bringt dich zur Seite zurück.
+
 ## 0.78.1 – 30.12.2026
 - **Mikrofon bleibt stumm:** Kommt auf dem iPad nichts vom Mikrofon an, probiert die App jetzt mehrere Wege, auch andere eingebaute Mikrofone. Das kann ein paar Sekunden dauern.
 - Hilft das alles nicht, steht unter der Meldung eine Technik-Zeile. Ein Bildschirmfoto davon hilft, die Ursache zu finden.

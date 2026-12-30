@@ -11,6 +11,8 @@ import { finchSvg, finchWear } from './finch.js';
 import { starsFor, dayKey, wholeStars } from './store.js';
 import { loadSettings, saveSettings } from './settings.js';
 
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 const START_MIN = 3, DAY_MAX = 3, PLAIN_MS = 30000;
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -137,7 +139,7 @@ const sparkler = `<g transform="translate(23.5 2)"><path d="M-6 8 L0 0" stroke="
   .map((a, i) => `<path transform="rotate(${a})" d="M0 -1.2 V-${i % 2 ? 4.2 : 6}" stroke="${i % 2 ? '#fff3b0' : '#ffd23f'}" stroke-width=".6" stroke-linecap="round"/>`).join('')}<circle r="1.2" fill="#fff"/></g></g>`;
 
 export function sceneSvg(got) {
-  const r = rnd(11), fest = got.has('fest');
+  const r = rnd(11), q = rnd(29), fest = got.has('fest');
   let stars = '';
   for (let i = 0; i < 70; i++) stars += `<circle ${i % 5 ? '' : `class="sv-twinkle" style="animation-delay:-${i % 7}s" `}cx="${f1(r() * 160)}" cy="${f1(r() * 58)}" r="${f1(0.2 + r() * 0.4)}" fill="#fff" opacity="${f1(0.3 + r() * 0.6)}"/>`;
   const H = [[4, 76, 15, 14, 7, '#4a5a8c'], [21, 76, 11, 20, 6, '#56669a'], [34, 76, 16, 12, 7, '#445385'], [66, 75, 12, 16, 7, '#56669a'], [80, 75, 16, 11, 6, '#4a5a8c'], [98, 76, 11, 19, 7, '#445385'], [124, 76, 16, 13, 7, '#56669a'], [142, 76, 12, 18, 6, '#4a5a8c']];
@@ -149,6 +151,7 @@ export function sceneSvg(got) {
     <defs><linearGradient id="svg-night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1130"/><stop offset=".6" stop-color="#1c2a5e"/><stop offset="1" stop-color="#3a4a86"/></linearGradient>
     <linearGradient id="svg-ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22326b"/><stop offset="1" stop-color="#5b76b8"/></linearGradient>
     <linearGradient id="svg-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f7ff"/><stop offset="1" stop-color="#c3d2f0"/></linearGradient></defs>
+    <rect y="-400" width="160" height="401" fill="#0a1130"/>${Array.from({ length: 110 }, (_, i) => `<circle ${i % 6 ? '' : `class="sv-twinkle" style="animation-delay:-${i % 7}s" `}cx="${f1(q() * 160)}" cy="${f1(-q() * 240)}" r="${f1(0.2 + (i % 4) * 0.12)}" fill="#fff" opacity="${f1(0.4 + (i % 5) * 0.12)}"/>`).join('')}
     <rect width="160" height="116" fill="url(#svg-night)"/>${stars}
     <circle cx="141" cy="15" r="12" fill="#fff4cf" opacity=".08"/><circle cx="141" cy="15" r="7" fill="#fff4cf"/><circle cx="139" cy="13" r="1.3" fill="#e8d9a4" opacity=".6"/><circle cx="143.5" cy="17.5" r="1.8" fill="#e8d9a4" opacity=".6"/><circle cx="144" cy="12" r=".8" fill="#e8d9a4" opacity=".6"/>
     ${got.has('laternen') ? [[18, 34, 1, 0], [38, 22, .7, 2], [82, 30, .8, 4], [118, 38, 1, 1], [104, 16, .6, 3]].map((a) => lantern(...a)).join('') : ''}
@@ -248,12 +251,18 @@ function createSound() {
 function createSky(canvas, sound) {
   const g = canvas.getContext('2d');
   const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  let W = 1, H = 1, raf = 0, items = [], timers = [];
+  // Das Bild (160 × 116) steht immer unten in voller Breite: R = seine Höhe, Y0 = sein oberer Rand auf der Fläche. Im Vollbild
+  // (seit 0.79.0) ist darüber mehr Himmel (Y0 > 0) oder etwas weniger (Y0 < 0). SKY = Maß für Höhen am Himmel, S = für Größen.
+  // Auf der Seite ist Y0 = 0 und R = SKY = S = H.
+  let W = 1, H = 1, R = 1, Y0 = 0, SKY = 1, S = 1, raf = 0, items = [], timers = [];
   let onBurst = () => {};
   const fit = () => {
-    const b = canvas.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const b = canvas.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1.7e6 / Math.max(1, b.width * b.height)));   // große Fläche: gröber, damit es flüssig bleibt
     if (!b.width) return;
     W = canvas.width = Math.round(b.width * dpr); H = canvas.height = Math.round(b.height * dpr);
+    R = W * 116 / 160; Y0 = H - R;
+    if (Math.abs(Y0) < 3) { R = H; Y0 = 0; }
+    SKY = (Y0 + R * 0.66) / 0.66; S = Math.min(SKY, W * 0.85);
   };
   const dots = () => items.reduce((n, x) => n + (x.pts ? x.pts.length : 1), 0);
   function explode(x, y, o) {
@@ -264,18 +273,18 @@ function createSky(canvas, sound) {
     const pts = (base || Array.from({ length: n }, () => { const a = Math.random() * 6.2832, q = Math.sqrt(Math.random()) * 0.55 + 0.45; return [Math.cos(a) * q, Math.sin(a) * q]; }))
       .map(([px, py], i) => ({ x: px, y: py, c: base ? o.colors[i % 4 ? 0 : 1] : o.colors[i % o.colors.length], tw: Math.random() * 6 }));
     const rain = o.shape === 'regen';
-    items.push({ kind: 'burst', x, y, pts, t0: performance.now(), life: o.life ? o.life : o.text ? 4200 : rain ? 2900 : base ? 2300 : 1700, r: H * (o.r || (o.big ? 0.34 : base ? 0.18 : 0.2)), g: H * (o.text ? 0.02 : rain ? 0.34 : base ? 0.05 : 0.12), size: Math.max(1.6, H / 330) * (o.big || o.text ? 1.35 : 1) });
-    items.push({ kind: 'glow', x, y, c: o.colors[0], t0: performance.now(), life: 420, r: H * (o.big || o.text ? 0.6 : 0.36) });
+    items.push({ kind: 'burst', x, y, pts, t0: performance.now(), life: o.life ? o.life : o.text ? 4200 : rain ? 2900 : base ? 2300 : 1700, r: S * (o.r || (o.big ? 0.34 : base ? 0.18 : 0.2)), g: S * (o.text ? 0.02 : rain ? 0.34 : base ? 0.05 : 0.12), size: Math.max(1.6, S / 330) * (o.big || o.text ? 1.35 : 1) });
+    items.push({ kind: 'glow', x, y, c: o.colors[0], t0: performance.now(), life: 420, r: S * (o.big || o.text ? 0.6 : 0.36) });
     if (!o.soft) sound.pop(o.big || o.text);
     onBurst(o);
     if (rain) sound.crackle();
   }
-  // x, y als Anteil der Fläche
+  // x = Anteil der Breite, y = Höhe am Himmel (0 oben, 0,66 am Horizont)
   function launch(x, y, o) {
-    const go = () => { explode(x * W, y * H, o); run(); };
+    const go = () => { explode(x * W, y * SKY, o); run(); };
     if (calm) { go(); return; }
     if (!o.soft) sound.whoosh();
-    items.push({ kind: 'rocket', x0: (x + (0.5 - x) * 0.25) * W, y0: H * 0.72, x1: x * W, y1: y * H, t0: performance.now(), life: o.rise || 650 + 350 * (0.8 - y), c: o.colors[0], done: go });
+    items.push({ kind: 'rocket', x0: (x + (0.5 - x) * 0.25) * W, y0: Y0 + R * 0.72, x1: x * W, y1: y * SKY, t0: performance.now(), life: o.rise || 650 + 350 * (0.8 - y), c: o.colors[0], done: go });
     run();
   }
   function frame(now) {
@@ -292,7 +301,7 @@ function createSky(canvas, sound) {
         if (t >= 1) { ended.push(it.done); return false; }
         const e = 1 - (1 - t) * (1 - t);
         g.globalAlpha = 1; g.fillStyle = '#ffe9b0';
-        g.fillRect(it.x0 + (it.x1 - it.x0) * e - 1.5, it.y0 + (it.y1 - it.y0) * e, 3, H / 60);
+        g.fillRect(it.x0 + (it.x1 - it.x0) * e - 1.5, it.y0 + (it.y1 - it.y0) * e, 3, S / 60);
         return true;
       }
       if (t >= 1) return false;
@@ -300,7 +309,7 @@ function createSky(canvas, sound) {
         const s = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, it.r);
         s.addColorStop(0, it.c); s.addColorStop(1, 'rgba(0,0,0,0)');
         g.globalAlpha = (1 - t) * 0.1; g.fillStyle = s; g.fillRect(it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
-        g.globalAlpha = (1 - t) * 0.03; g.fillStyle = it.c; g.fillRect(0, H * 0.69, W, H * 0.31);
+        g.globalAlpha = (1 - t) * 0.03; g.fillStyle = it.c; g.fillRect(0, Y0 + R * 0.69, W, R * 0.31);
         return true;
       }
       const e = calm ? 1 : 1 - Math.exp(-4.2 * t), fall = it.g * t * t, fade = t < 0.55 ? 1 : (1 - t) / 0.45;
@@ -314,10 +323,10 @@ function createSky(canvas, sound) {
     });
     // Spiegelung im See: der Himmel auf dem Kopf, flach gedrückt
     g.save();
-    g.beginPath(); g.ellipse(W * 98 / 160, H * 108.4 / 116, W * 40 / 160, H * 5.6 / 116, 0, 0, 7); g.clip();
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, H * 0.88, W, H * 0.12);
-    g.globalAlpha = 0.55; g.translate(0, H * 114.2 / 116); g.scale(1, -1);
-    g.drawImage(canvas, W * 0.2, 0, W * 0.7, H * 0.64, W * 0.36, 0, W * 0.5, H * 11.6 / 116);
+    g.beginPath(); g.ellipse(W * 98 / 160, Y0 + R * 108.4 / 116, W * 40 / 160, R * 5.6 / 116, 0, 0, 7); g.clip();
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, Y0 + R * 0.88, W, R * 0.12);
+    g.globalAlpha = 0.55; g.translate(0, Y0 + R * 114.2 / 116); g.scale(1, -1);
+    g.drawImage(canvas, W * 0.2, 0, W * 0.7, SKY * 0.64, W * 0.36, 0, W * 0.5, R * 11.6 / 116);
     g.restore();
     g.globalAlpha = 1;
     ended.forEach((fn) => fn());
@@ -327,7 +336,7 @@ function createSky(canvas, sound) {
   const stop = () => { timers.forEach(clearTimeout); timers = []; };
   fit();
   window.addEventListener('resize', fit);
-  return { launch, explode: (x, y, o) => { explode(x * W, y * H, o); run(); }, later: (ms, fn) => timers.push(setTimeout(fn, ms)), stop, onBurst: (fn) => { onBurst = fn; }, running: () => items.length,
+  return { launch, fit, yAt: (part) => part * H / SKY, explode: (x, y, o) => { explode(x * W, y * SKY, o); run(); }, later: (ms, fn) => timers.push(setTimeout(fn, ms)), stop, onBurst: (fn) => { onBurst = fn; }, running: () => items.length,
     destroy() { stop(); items = []; if (raf) cancelAnimationFrame(raf); raf = 0; window.removeEventListener('resize', fit); } };
 }
 
@@ -362,7 +371,9 @@ export function viewSilvester(root, env) {
       <h1 class="bar-title">🎆 Silvester-Feuerwerk</h1>
     </header>
     <main class="ear sv">
-      <div class="sv-sky" id="sv-sky">${sceneSvg(st.got)}<div class="sv-snowfall" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-duration:${9 + (i * 7) % 8}s;animation-delay:-${(i * 5) % 16}s;--s:${2 + i % 3}px"></i>`).join('')}</div><canvas id="sv-canvas" aria-hidden="true"></canvas><div class="sv-bubble" id="sv-bubble" aria-live="polite" hidden></div></div>
+      <div class="sv-sky" id="sv-sky">${sceneSvg(st.got)}<div class="sv-snowfall" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-duration:${9 + (i * 7) % 8}s;animation-delay:-${(i * 5) % 16}s;--s:${2 + i % 3}px"></i>`).join('')}</div><canvas id="sv-canvas" aria-hidden="true"></canvas><div class="sv-bubble" id="sv-bubble" aria-live="polite" hidden></div>
+        <div class="sv-title" id="sv-title" hidden></div>
+        <div class="sv-bar"><button type="button" id="sv-again" hidden>🎆 Nochmal</button><button type="button" id="sv-close">✕ Zurück</button></div></div>
       <p class="sv-tip muted">Tippe in den Himmel – dort platzt deine Rakete. Tippe auch mal deinen Fink und seine Freunde an!</p>
       <div class="sv-row">
         <button class="play" id="sv-show" type="button">🎆 Große Show starten</button>
@@ -405,6 +416,7 @@ export function viewSilvester(root, env) {
     $('#sv-add').disabled = show || own.length >= OWN_MAX;
     $('#sv-play').disabled = show || !own.length;
     $('#sv-clear').hidden = !own.length;
+    $('#sv-again').hidden = show;
   };
   // Sprechblase über einer Figur, Hüpfen
   let bubbleTimer = 0, cheerAt = 0;
@@ -434,7 +446,32 @@ export function viewSilvester(root, env) {
   $('#sv-add').addEventListener('click', () => { if (own.length < OWN_MAX) setOwn(own.concat([[shape, color]])); });
   $('#sv-clear').addEventListener('click', () => setOwn([]));
   $('#sv-own').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && !show) setOwn(own.filter((_, i) => i !== Number(b.dataset.i))); });
-  $('#sv-sky').addEventListener('pointerdown', (e) => {
+  // Vollbild für die große Show (seit 0.79.0): Das Bild füllt den ganzen Bildschirm, unten die Stadt, darüber so viel
+  // Himmel, wie Platz ist. Liegt als feste Fläche über der Seite – das geht auch in der Web-App vom Home-Bildschirm.
+  let full = false;
+  const box = $('#sv-sky'), scene = box.querySelector('.sv-scene');
+  const layout = () => {
+    const b = box.getBoundingClientRect(), h = full && b.width ? 160 * b.height / b.width : 116;
+    scene.setAttribute('viewBox', `0 ${(116 - h).toFixed(2)} 160 ${h.toFixed(2)}`);
+    sky.fit();
+  };
+  const setFull = (on) => {
+    if (full === on) return;
+    full = on;
+    box.classList.toggle('sv-full', on);
+    document.documentElement.classList.toggle('sv-noscroll', on);
+    $('#sv-bubble').hidden = true;
+    layout();
+    if (on) $('#sv-close').focus({ preventScroll: true }); else { $('#sv-title').hidden = true; showBtn.focus({ preventScroll: true }); }
+  };
+  window.addEventListener('resize', layout);
+  const leave = () => { if (show) endShow(); setFull(false); };
+  const onKey = (e) => { if (e.key === 'Escape' && full) leave(); };
+  document.addEventListener('keydown', onKey);
+  $('#sv-close').addEventListener('click', leave);
+  $('#sv-again').addEventListener('click', () => { if (!show) bigShow(); });
+  box.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('button')) return;
     sound.unlock();
     const w = e.target.closest && e.target.closest('[data-who]');
     if (w) {
@@ -445,12 +482,12 @@ export function viewSilvester(root, env) {
     }
     if (sky.running() > 24) return;
     const b = $('#sv-canvas').getBoundingClientRect();
-    sky.launch(Math.min(0.96, Math.max(0.04, (e.clientX - b.left) / b.width)), Math.min(0.56, Math.max(0.08, (e.clientY - b.top) / b.height)), { shape, colors: colorOf(color) });
+    sky.launch(Math.min(0.96, Math.max(0.04, (e.clientX - b.left) / b.width)), Math.min(0.56, Math.max(0.08, sky.yAt((e.clientY - b.top) / b.height))), { shape, colors: colorOf(color) });
   });
 
   // Große Show: alle Raketen, je mehr, desto dichter; die goldenen und die Jahreszahl zum Schluss
-  const endShow = () => { show = false; sky.stop(); clock(-30, -60); paint(); };
-  const begin = () => { sound.unlock(); show = true; paint(); $('#sv-sky').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  const endShow = () => { show = false; sky.stop(); clock(-30, -60); $('#sv-title').hidden = true; paint(); };
+  const begin = () => { sound.unlock(); show = true; paint(); if (!full) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   root.querySelectorAll('[data-tune]').forEach((b) => b.addEventListener('click', () => {
     const t = TUNES.find((x) => x.id === b.dataset.tune), sum = t.notes.reduce((a, n) => a + n[1], 0), RISE = 600;
     const low = Math.min(...t.notes.map((n) => n[0])), high = Math.max(...t.notes.map((n) => n[0]));
@@ -471,10 +508,19 @@ export function viewSilvester(root, env) {
   });
   showBtn.addEventListener('click', () => {
     if (show) { endShow(); return; }
+    bigShow();
+  });
+  function bigShow() {
+    setFull(true);
     begin();
+    // Vorhang auf: kurz dunkel mit dem Titel, dann wird es hell über der Stadt
+    const title = $('#sv-title'), OPEN = 2600;
+    title.innerHTML = `<span>🎆</span><b>Das große Feuerwerk</b><i>von ${esc(p.name)}</i>`;
+    title.hidden = false;
+    sky.later(OPEN - 100, () => { title.hidden = true; });
     // Countdown: Die Kirchturmuhr läuft auf Mitternacht zu, bei jeder Zahl schlägt die Glocke
-    const COUNT = 5000;
-    [5, 4, 3, 2, 1].forEach((k, i) => sky.later(i * 1000, () => { clock(-6 * (k - 1), -12 * (k - 1)); sound.bell(); sky.explode(0.5, 0.3, { text: String(k), r: 0.15, life: 950, soft: true, colors: ['#ffffff', '#bfe2ff'] }); }));
+    const COUNT = OPEN + 5000;
+    [5, 4, 3, 2, 1].forEach((k, i) => sky.later(OPEN + i * 1000, () => { clock(-6 * (k - 1), -12 * (k - 1)); sound.bell(); sky.explode(0.5, 0.3, { text: String(k), r: 0.15, life: 950, soft: true, colors: ['#ffffff', '#bfe2ff'] }); }));
     sky.later(COUNT - 100, () => say('fink', 'Los geht’s!'));
     const n = Math.min(160, st.rockets), len = Math.min(38000, 1500 + n * 620), pool = shapes.map((x) => x[0]);
     for (let i = 0; i < n; i++) {
@@ -486,10 +532,10 @@ export function viewSilvester(root, env) {
     if (st.got.has('finale')) { for (let i = 0; i < 14; i++) sky.later(at + i * 140, () => sky.launch(0.05 + (i % 7) * 0.15, 0.12 + (i % 3) * 0.12, { big: i % 3 === 0, colors: colorOf('bunt') })); at += 2600; }
     sky.later(at + 700, () => sky.explode(0.5, 0.3, { text: String(year), r: 0.19, colors: ['#ffd23f', '#fff6cf', '#ffffff'] }));
     sky.later(at + 1500, () => say('fink', `Frohes neues Jahr, ${p.name}!`, 4500));
-    sky.later(at + 5200, endShow);
-  });
+    sky.later(at + 5200, () => { endShow(); say('fink', 'Tippe in den Himmel – jetzt bist du dran!', 4000); });
+  }
   const hide = () => { if (document.hidden && show) endShow(); };
   document.addEventListener('visibilitychange', hide);
   paint();
-  return () => { clearTimeout(bubbleTimer); document.removeEventListener('visibilitychange', hide); sky.destroy(); sound.close(); };
+  return () => { clearTimeout(bubbleTimer); document.removeEventListener('visibilitychange', hide); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', layout); document.documentElement.classList.remove('sv-noscroll'); sky.destroy(); sound.close(); };
 }
