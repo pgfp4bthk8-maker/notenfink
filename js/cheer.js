@@ -12,6 +12,7 @@ import { wholeStars, goalProgress, mutate, getState } from './store.js';
 import { earnItems, finchLook, toggleWear, setFeather, featherColors, finchState } from './album.js';
 import { xmasSeason, treeBalls, treeSvg, MAX_BALLS, EXTRAS, giftCount } from './xmas.js';
 import { silvesterSeason, eventStars, silvesterCrossed } from './silvester.js';
+import { reiseAfter, ortSvg } from './reise.js';
 import { finchSvg, setFinchWear } from './finch.js';
 import { createWhistle } from './ear.js';
 import { loadSettings } from './settings.js';
@@ -69,6 +70,14 @@ export function cheerAfter(before, d, pid, { stage = null } = {}) {
       text: `Für ${u.need} neue Sterne seit Weihnachten.`, pic: `<div class="ch-signed">${finchSvg(230, 'happy', look)}<span class="ch-sign">${u.icon}</span></div>`,
       link: { href: '#/silvester', label: 'Zum Feuerwerk ›' } }));
   }
+  // Finken-Reise (seit 0.78.0): Ankunft an einem neuen Ort, goldener Stempel, Glücksfeder
+  const trip = reiseAfter(d, pid);
+  trip.gold.forEach((o) => cards.push({ kicker: '🏅 Goldener Stempel!', title: o.name, text: `${o.friend} klatscht für dich!`,
+    pic: `<div class="ch-tree">${ortSvg(o)}</div>`, link: { href: '#/reise', label: 'Zur Landkarte ›' } }));
+  trip.arrived.forEach((o) => cards.push({ kicker: '🗺️ Dein Fink ist angekommen!', title: o.name, text: `${o.friend} wartet schon. Auf der Karte liegt eine Postkarte für dich.`,
+    pic: `<div class="ch-tree">${ortSvg(o)}</div>`, link: { href: '#/reise', label: 'Zur Postkarte ›' } }));
+  if (trip.feathers) cards.push({ kicker: '🪶 Glücksfeder gefunden!', title: trip.feathers === 1 ? 'Eine Glücksfeder vom Mond' : `${trip.feathers} Glücksfedern vom Mond`, text: 'Dein Fink fliegt immer weiter.',
+    pic: `<div class="ch-signed">${finchSvg(230, 'happy', look)}<span class="ch-sign">🪶</span></div>`, link: { href: '#/reise', label: 'Zur Landkarte ›' } });
   if (xmasSeason()) {
     const tree = () => `<div class="ch-tree">${treeBallsSvg(p, stars, before.stars)}</div>`;
     // Winterwelt-Stufen (Baum voll, Schneemann …) und Geschenke ab 110 Sternen
