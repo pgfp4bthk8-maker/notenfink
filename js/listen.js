@@ -40,10 +40,22 @@ const GATE_MIN = 0.0025;   // kleinste Schwelle „da spielt jemand“ (Effektiv
 // way = { session: Ton-Sitzung auf „aufnehmen und abspielen“ stellen, micFirst: erst Mikrofon, dann Ton-Kanal,
 //         deviceId: bestimmtes Mikrofon, voice: mit der Sprach-Verarbeitung des Geräts (letzter Ausweg, verfälscht etwas) }
 function setSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* kennt der Browser nicht */ } }
+/** Auf eine Antwort des Geräts höchstens ms warten, sonst Fehler „keine-antwort“ (seit 0.79.1); late = kommt sie doch noch */
+export function within(promise, ms, late) {
+  return new Promise((resolve, reject) => {
+    let over = false;
+    const timer = setTimeout(() => { over = true; reject(new Error('keine-antwort')); }, ms);
+    promise.then((x) => { if (over) { if (late) late(x); } else { clearTimeout(timer); resolve(x); } }, (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+// Hat das Mikrofon in dieser Sitzung schon einmal geantwortet, fragt das iPad nicht mehr nach der Erlaubnis: kurz warten.
+// Sonst muss erst jemand auf „Erlauben“ tippen können.
+const ANSWER_MS = 5000, ASK_MS = 30000;
+let answered = false;
 /** Mikrofone des Geräts (Namen erst nach der Erlaubnis bekannt) → [{ id, label }] */
 export async function listMics() {
   try {
-    return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId)
+    return (await within(navigator.mediaDevices.enumerateDevices(), 2000)).filter((d) => d.kind === 'audioinput' && d.deviceId)
       .map((d) => ({ id: d.deviceId, label: d.label || '?' }));
   } catch (e) { return []; }
 }
@@ -52,9 +64,12 @@ async function openMic(way) {
   const on = !!way.voice;
   try {
     // Ohne Echo-Unterdrückung und automatische Lautstärke – die verfälschen Tonhöhe und Einsätze
-    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: on, noiseSuppression: false, autoGainControl: false,
-      ...(way.deviceId ? { deviceId: { exact: way.deviceId } } : {}) } });
-  } catch (e) { throw new Error('mikrofon-verweigert'); }
+    const s = await within(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: on, noiseSuppression: false, autoGainControl: false,
+      ...(way.deviceId ? { deviceId: { exact: way.deviceId } } : {}) } }), answered ? ANSWER_MS : ASK_MS,
+    (late) => late.getTracks().forEach((t) => t.stop()));   // zu spät: nicht offen liegen lassen
+    answered = true;
+    return s;
+  } catch (e) { throw new Error(e && e.message === 'keine-antwort' ? 'keine-antwort' : 'mikrofon-verweigert'); }
 }
 
 export async function createListener(opts = {}) {

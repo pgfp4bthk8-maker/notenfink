@@ -212,7 +212,11 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     if (!ABCJS.synth || !ABCJS.synth.supportsAudio()) throw new Error('kein-audio');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!audioCtx) audioCtx = new AC();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    // Nach einem Anruf o. Ä. ist der Ton-Kanal „interrupted“ und resume() antwortet manchmal nie: höchstens 4 s warten (seit 0.79.1)
+    if (audioCtx.state !== 'running') {
+      await Promise.race([audioCtx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+      if (audioCtx.state !== 'running') { audioCtx.close().catch(() => {}); audioCtx = null; throw new Error('kein-ton'); }
+    }
     const beatMs = 60000 / (song.qpm * percent / 100 / beats.len);
     const synth = new ABCJS.synth.CreateSynth();
     await synth.init({

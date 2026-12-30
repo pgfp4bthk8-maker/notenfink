@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.79.1 – 30.12.2026
+- **„Ich prüfe das Mikrofon“ bleibt nicht mehr hängen:** Antwortet das iPad nicht, hört die App nach ein paar Sekunden auf zu warten und zeigt eine Meldung mit der Technik-Zeile.
+
 ## 0.79.0 – 30.12.2026
 - **Große Silvester-Show im Vollbild:** „Große Show starten“ füllt jetzt den ganzen Bildschirm, mit Titel, Countdown und viel mehr Himmel. Am schönsten im Hochformat.
 - Danach kannst du im Vollbild selbst weiter Raketen steigen lassen oder die Show noch einmal ansehen. „✕ Zurück“ bringt dich zur Seite zurück.

@@ -73,7 +73,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.79.0';
+export const APP_VERSION = '0.79.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -258,20 +258,22 @@ async function getListener() {
   // alle Noten rot). Sonst einmal ganz neu öffnen; bleibt es stumm → Fehler „mikrofon-stumm“ statt falscher Bewertung.
   if (listener && await listener.alive()) return listener;
   // Seit 0.78.1 der Reihe nach auf verschiedenen Wegen öffnen; der erste, auf dem etwas ankommt, wird zuerst wieder genommen
+  // Seit 0.79.1 mit Zeitgrenze: Das iPad antwortete beim erneuten Öffnen gar nicht mehr, die Prüfung lief endlos.
   const log = [], failed = new Set();
-  let refused = null;
+  let refused = null, hangs = 0, until = Infinity;
   if (listener) log.push(`0: ${listener.info()}`);
   const attempt = async (way) => {
     const key = JSON.stringify(way);
-    if (failed.has(key)) return null;
+    if (failed.has(key) || hangs > 1 || performance.now() > until) return null;
     failed.add(key);
-    closeListener();
+    if (listener) { closeListener(); await new Promise((r) => setTimeout(r, 400)); }   // dem Gerät Zeit lassen, das Mikrofon freizugeben
     try {
       const l = await openListener(way);
       if (await l.alive(1800)) { micWay = way; return l; }
       log.push(`${log.length + 1}: ${l.info()}`);
       way.used = l.deviceId;
     } catch (e) {
+      if (e && e.message === 'keine-antwort') { hangs++; log.push(`${log.length + 1}: keine Antwort`); return null; }
       if (e && e.message !== 'mikrofon-verweigert') throw e;
       refused = refused || e;
       log.push(`${log.length + 1}: verweigert`);
@@ -280,6 +282,7 @@ async function getListener() {
   };
   const first = { ...micWay };
   let l = await attempt(first);
+  until = performance.now() + 15000;
   if (l) return l;
   if (refused && !micWay.deviceId) { closeListener(); throw refused; }   // Mikrofon nicht erlaubt: nicht weiter nachfragen
   quietCheer();   // eigener Ton-Kanal des Jubel-Pfiffs könnte im Weg sein
@@ -1661,7 +1664,7 @@ function viewSong(id) {
     if (starting) return;
     starting = true;
     playBtn.disabled = true;
-    const slow = setTimeout(() => { msg.textContent = '🎤 Ich prüfe das Mikrofon …'; msg.hidden = false; }, 700);
+    const slow = setTimeout(() => { msg.textContent = '🎤 Ich prüfe das Mikrofon … Fragt das Gerät nach dem Mikrofon, bitte erlauben.'; msg.hidden = false; }, 700);
     try { await begin(() => clearTimeout(slow)); } finally {
       clearTimeout(slow);
       starting = false;
