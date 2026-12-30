@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.77.1 – 30.12.2026
+- **Stummes Mikrofon wird erkannt.** Auf dem iPad kam es vor, dass vom Mikrofon gar nichts ankam: Alle Noten waren rot und die Aufnahme leer. Die App prüft jetzt vor jedem „Los“, ob das Mikrofon wirklich etwas hört, und schaltet es sonst neu ein.
+- Fällt das Mikrofon mitten im Stück aus, hält die App an und sagt Bescheid. Der Durchgang zählt dann nicht, statt alles rot zu werten.
+
 ## 0.77.0 – 30.12.2026
 - **Neu: Das Silvester-Feuerwerk!** Bis zum 6. Januar sammelst du mit jedem Stern eine Rakete für deine eigene große Show über der verschneiten Stadt – mit Countdown, Kirchenglocke und der neuen Jahreszahl am Himmel.
 - **Startgeschenk:** Für je 10 Sterne, die du schon hast, bekommst du sofort eine Rakete. Deine Sterne bleiben dir natürlich.
