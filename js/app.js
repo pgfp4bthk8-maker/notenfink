@@ -9,6 +9,7 @@
 
 import { SONGS, GROUPS, songById } from './songs.js';
 import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass, voiceAbc, playsBass, bassName } from './duets.js';
+import { orchestraFor, introAbc, orchestraAbc, orchestraPan } from './orchestra.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear, finchWear } from './finch.js';
 import { instIcon } from './inst-icons.js';
@@ -70,7 +71,7 @@ import { viewPrint } from './print-view.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.74.0';
+export const APP_VERSION = '0.75.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -211,6 +212,8 @@ const DUET_MODES = [
   { id: 'mit', label: '🎶 Mit der App', sub: (o) => `die App spielt ${o.length > 1 ? 'Stimmen' : 'Stimme'} ${o} dazu` },
   { id: 'zusammen', label: (trio) => (trio ? '👫 Zu dritt' : '👫 Zu zweit'), sub: (o, trio) => (trio ? 'drei spielen live' : 'zwei Kinder spielen live') },
 ];
+const ORCH_MODE = { id: 'orchester', label: '🎻 Mit Orchester', sub: () => 'du bist Solist' };   // nur bei Stücken aus js/orchestra.js
+const ORCH_VOL = 0.3;   // Lautstärke-Faktor: viele Stimmen zusammen dürfen nicht übersteuern
 // Warte-Modus je Lied an/aus (seit 0.22.0). Seit 0.30.1 auf dem Gerät gemerkt (Einstellung waitSongs):
 // Das iPad beendet Web-Apps oft im Hintergrund – danach war der Warte-Modus aus und „Los“ lief im Tempo durch.
 const waitOf = {
@@ -1005,7 +1008,11 @@ function viewSong(id) {
   const part = sm ? excerptAbc(base.abc, Number(sm[1]) - 1, Number(sm[2]) - 1) : null;
   const loop = part ? { a: Number(sm[1]), b: Number(sm[2]) } : null;
   const bmap = loop ? measureMap(base.abc) : null;
-  const song = loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
+  // Mit Orchester (seit 0.75.0, js/orchestra.js): Das Kind ist Solist (Stimme A), angezeigt wird nur seine Stimme mit den
+  // Pausentakten des Vorspiels. Mit 🎧 hört die App zu (Sterne), ohne spielt das Orchester über den Lautsprecher ohne Bewertung.
+  const orchOk = !!base.duet && base.duet.voice === 'A' && !isCello() && !isGuitar() && !isRecorder() ? orchestraFor(base.duet.id) : null;
+  const orch = !loop && orchOk && duetModeOf.get(base.duet.id) === 'orchester' ? orchOk : null;
+  const song = orch ? { ...base, abc: introAbc(base.abc, orch) } : loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
   const simQ = simMode() ? `&sim${simMode() === 'ok' ? '' : `=${simMode()}`}` : '';
   const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
   // Zweistimmig (seit 0.39.0): „Allein“ = nur die eigene Stimme, wie jedes Lied (Zuhören, Sterne, Stelle üben …).
@@ -1017,12 +1024,14 @@ function viewSong(id) {
   const bassVoice = !!duet && duet.voice === 'C';
   const bassPlay = bassVoice && playsBass();
   const bassView = bassVoice && !bassPlay;
-  const dmode = duet ? (loop || bassView ? 'allein' : duetModeOf.get(duet.id) || 'allein') : null;
+  const dmode = duet ? (loop || bassView ? 'allein' : (duetModeOf.get(duet.id) === 'orchester' && !orch ? '' : duetModeOf.get(duet.id)) || 'allein') : null;
   // Kopfhörer-Modus (seit 0.56.0): „Mitspielen“ mit 🎧 = die anderen Stimmen im Kopfhörer, angezeigt und bewertet
   // wird nur die eigene Stimme (wie „Allein“, mit Sternen). withOthers = andere Stimmen spielen mit (Partner, Trio).
   const withOthers = dmode === 'mit' || dmode === 'zusammen';
   const phonesMit = dmode === 'mit' && loadSettings().phones;
   const both = withOthers && !phonesMit;   // beide Stimmen werden angezeigt
+  const orchLoud = !!orch && !loadSettings().phones;   // Orchester über den Lautsprecher: keine Bewertung, nur Aufnahme
+  const unheard = both || orchLoud;   // Durchgang ohne Zuhören
   const info = shownInfo(song);
   // Eigene Stücke im Bassschlüssel (seit 0.67.0) stehen klingend: Klavier-Begleitung ohne Verschiebung
   const songTr = song.clef === 'bass' ? 0 : instrument.transpose;   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
@@ -1048,9 +1057,11 @@ function viewSong(id) {
   const others = !duet ? '' : celloVoice ? `Stimme A (${esc(duet.sounds.A)}) und Stimme B (${esc(duet.sounds.B)})`
     : `Stimme ${other} (klingt wie ${partnerInst ? esc(partnerInst.short) : esc(duet.sounds[other])})${trio ? ` und den ${bassName('Cello')}` : ''}`;
   const trioSet = !!duet && !!duet.bass && (celloVoice || loadSettings().duetCello);   // Bass dabei, falls mehrere spielen
-  const playLabel = () => (dmode === 'mit' ? '▶ Los mit der App' : dmode === 'zusammen' ? (trio ? '▶ Los (zu dritt)' : '▶ Los (zu zweit)') : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
-  const demoLabel = () => (trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');
-  const duetTip = !duet ? '' : phonesMit
+  const playLabel = () => (orch ? '▶ Los mit Orchester' : dmode === 'mit' ? '▶ Los mit der App' : dmode === 'zusammen' ? (trio ? '▶ Los (zu dritt)' : '▶ Los (zu zweit)') : waitOf.get(id) ? '▶ Los (Warte-Modus)' : '▶ Los');
+  const demoLabel = () => (orch ? '🔊 Alles anhören' : trio ? '🔊 Alle anhören' : both ? '🔊 Beide anhören' : '🔊 Vorspielen');
+  const duetTip = !duet ? '' : orch
+    ? `🎻 <b>Mit Orchester:</b> Du bist Solist! Zuerst spielt das Orchester ${orch.bars} Takte allein – zähle die Pausen mit dem Ball mit, dann kommst du.${orch.twice ? ' Das Stück kommt zweimal: erst mit kleinem, dann mit großem Orchester.' : ''} ${orchLoud ? 'Die App nimmt auf, bewertet aber nicht.' : 'Das Orchester spielt im Kopfhörer, die App hört dir zu – mit Farben und Sternen.'}`
+    : phonesMit
     ? `🎧 <b>Mit der App, mit Kopfhörer:</b> Die App spielt ${others} in den Kopfhörer, du spielst Stimme ${duet.voice} – die App hört zu, mit Farben und Sternen wie bei „Allein“.`
     : dmode === 'mit'
     ? `🎶 <b>Mit der App:</b> Die App spielt ${others} über den Lautsprecher, du spielst Stimme ${duet.voice} dazu. Die App nimmt auf, bewertet aber nicht.`
@@ -1073,10 +1084,10 @@ function viewSong(id) {
   // Was im Kopfhörer klingt (seit 0.56.0); bei „Zusammen“ (mehrere Spieler) gibt es keinen Kopfhörer-Modus
   const phonesOn = (s) => !!s.phones && dmode !== 'zusammen';
   // Lieder mit Akkorden: liegende Klavier-Akkorde im Kopfhörer (js/piano-accomp.js)
-  const pianoOk = !phonesMit && !ex && hasChordSyms(song.abc);
-  const phonesWhat = [phonesMit ? (celloVoice ? 'Stimme A und B' : trio ? `Stimme ${other} und Bass` : `Stimme ${other}`) : pianoOk ? 'Klavier-Akkorde' : '',
+  const pianoOk = !phonesMit && !orch && !ex && hasChordSyms(song.abc);
+  const phonesWhat = [orch ? 'Orchester' : phonesMit ? (celloVoice ? 'Stimme A und B' : trio ? `Stimme ${other} und Bass` : `Stimme ${other}`) : pianoOk ? 'Klavier-Akkorde' : '',
     settings.phonesClick ? 'Klick' : '', settings.phonesOwn ? 'deine Stimme leise' : ''].filter(Boolean).join(' · ') || 'noch nichts – Klick oder deine Stimme zuschalten';
-  if (both || bassView) tapOf.set(id, false);
+  if (both || bassView || orch) tapOf.set(id, false);
 
   app.innerHTML = `
     <header class="bar">
@@ -1091,10 +1102,10 @@ function viewSong(id) {
       ${profile && !loop && !bassView ? todoChip(isTodo(profile, id) || (!!oldId && isTodo(profile, oldId))) : ''}
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
-      <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton"${both || bassView ? ' hidden' : ''}>🐢 Warte-Modus</button>
+      <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton"${both || bassView || orch ? ' hidden' : ''}>🐢 Warte-Modus</button>
       <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
-      ${loop || both || bassView ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
-      <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen"${both || bassView ? ' hidden' : ''}>👆 Tippen</button>
+      ${loop || both || bassView || orch ? '' : '<button class="chip" id="pick" type="button" title="Eine schwierige Stelle immer wieder üben">🔁 Stelle üben</button>'}
+      <button class="chip${tapOf.get(id) ? ' on' : ''}" id="tapmode" type="button" aria-pressed="${!!tapOf.get(id)}" title="Rhythmus auf dem Bildschirm tippen statt spielen"${both || bassView || orch ? ' hidden' : ''}>👆 Tippen</button>
       ${(ex && ex.type === 'ton') || both || bassView ? '' : `<button class="chip${shownMarks ? ' on' : ''}" id="marks" type="button" title="${esc(markWord())} oder Notennamen unter den Noten">${markIcon()} ${esc(markLabel(shownMarks))}</button>`}
       ${isGuitar() && !both ? `<button class="chip${settings.guitarTab ? ' on' : ''}" id="tab" type="button" aria-pressed="${settings.guitarTab}" title="Tabulatur unter den Noten: Saite und Bund">🎼 Tabulatur</button>` : ''}
       ${song.own ? `<a class="chip" href="#/stueck/${esc(song.own)}">✏️ Noten bearbeiten</a>` : ''}
@@ -1113,7 +1124,7 @@ function viewSong(id) {
       <span class="duet-label">Stimme</span>
       ${(isCello() ? ['C'] : VOICES.concat(duet.bass ? ['C'] : [])).map((v) => `<a class="chip${v === duet.voice ? ' on' : ''}" href="#/lied/${esc(duet.id)}-${v.toLowerCase()}${simQ ? `?${simQ.slice(1)}` : ''}" aria-current="${v === duet.voice}">${v === 'C' ? 'Bass' : v}</a>`).join('')}
       ${bassView ? '' : `<span class="duet-label">So üben</span>
-      ${DUET_MODES.map((m) => `<button class="chip dmode${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${typeof m.label === 'function' ? m.label(trioSet) : m.label}<small>${esc(m.sub(celloVoice ? 'A und B' : other, trioSet))}</small></button>`).join('')}`}
+      ${DUET_MODES.concat(orchOk ? [ORCH_MODE] : []).map((m) => `<button class="chip dmode${m.id === dmode ? ' on' : ''}" type="button" data-dmode="${m.id}" aria-pressed="${m.id === dmode}">${typeof m.label === 'function' ? m.label(trioSet) : m.label}<small>${esc(m.sub(celloVoice ? 'A und B' : other, trioSet))}</small></button>`).join('')}`}
       ${canPair && withOthers && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme dazu: den Bass (lange Töne, klingt wie ein Cello)">🎻 + Bass</button>` : ''}
       ${canPair && withOthers ? `<span class="duet-label" id="partner-lbl">Stimme ${other} für</span>
       <div class="inst-pick small duet-partner" id="partner" role="radiogroup" aria-labelledby="partner-lbl">
@@ -1134,8 +1145,8 @@ function viewSong(id) {
         <b class="phones-vol-val" id="ph-vol-val">${settings.phonesVol} %</b>
       </div>
     </div>` : ''}
-    ${dmode === 'mit' && !settings.phones ? `<div class="phones-nudge">
-      <span>🎧 <b>Ohne Kopfhörer hört die App nicht zu</b> – keine Farben, keine Sterne. Mit Kabel-Kopfhörer spielt sie ${celloVoice ? 'Stimme A und B' : `Stimme ${other}`} in den Kopfhörer und gibt Sterne.</span>
+    ${(dmode === 'mit' || orch) && !settings.phones ? `<div class="phones-nudge">
+      <span>🎧 <b>Ohne Kopfhörer hört die App nicht zu</b> – keine Farben, keine Sterne. Mit Kabel-Kopfhörer spielt ${orch ? 'das Orchester' : `sie ${celloVoice ? 'Stimme A und B' : `Stimme ${other}`}`} in den Kopfhörer und gibt Sterne.</span>
       <button class="chip on" id="phones-nudge" type="button">🎧 Kopfhörer einschalten</button>
     </div>` : ''}
     <div class="todo-note" id="todo-note" hidden></div>
@@ -1152,7 +1163,7 @@ function viewSong(id) {
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen.</p>
     ${loop || ex || bassView ? '' : `<p class="info"><a class="print-link" href="#/noten/${esc(encodeURIComponent(id))}">🖨 Noten drucken oder als PDF sichern</a></p>`}
     <p class="info">${esc(info.key)} · Vorzeichen: ${esc(info.signs)} · Tonumfang ${esc(info.range)}
-      · Zuhören: ${both ? 'aus (zwei Stimmen)' : settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
+      · Zuhören: ${orchLoud ? 'aus (Orchester im Lautsprecher)' : both ? 'aus (zwei Stimmen)' : settings.listen ? `an (${esc(LEVELS[pr.level].name)})` : 'aus'}${simMode() ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(song.source)}</span></p>
     <div class="done" id="done" hidden>
       <div class="done-box">
@@ -1190,7 +1201,7 @@ function viewSong(id) {
     const lat = Number(r.diag.latencyMs) || 0;
     const f = (r.diag.frames || []).find((x) => x[1] != null && x[0] > -400);
     return { clock: Math.round(runGrid.musicAt + lat - recStartAt), first: f ? f[0] : null, gate: r.diag.gate || null,
-      qpm: Math.round(song.qpm * Number(tempo.value)) / 100 };
+      qpm: Math.round(song.qpm * Number(tempo.value)) / 100, ...(orch ? { orch: true } : {}) };   // orch: mit Vorspiel gespielt
   };
   let tapL = null;            // Rhythmus tippen: „Mikrofon“ aus der Tipp-Fläche (seit 0.27.0)
   let tapRun = false;         // läuft/lief der Durchgang mit Tippen?
@@ -1204,9 +1215,9 @@ function viewSong(id) {
     if (!profile || loop || bassView) return;
     try {
       // Mit der App (ohne Kopfhörer) / Zu zweit (seit 0.63.0): eigene Aufnahme des Duetts, die Begleitung ist schon drin
-      const [key, mf, title] = both ? [duetRecId(), plainMix, dmode === 'zusammen' ? `👫 ${trio ? 'Zu dritt' : 'Zu zweit'} – letzte Aufnahme` : '🎶 Mit der App – letzte Aufnahme']
+      const [key, mf, title] = unheard ? [duetRecId(), plainMix, orch ? '🎻 Mit Orchester – letzte Aufnahme' : dmode === 'zusammen' ? `👫 ${trio ? 'Zu dritt' : 'Zu zweit'} – letzte Aufnahme` : '🎶 Mit der App – letzte Aufnahme']
         : [song.id, mixFor, ''];
-      const old = !both && oldId && !OTHER_NOTES.includes(oldId) ? oldId : undefined;   // Aufnahmen der einstimmigen Fassung (seit 0.65.0)
+      const old = !unheard && oldId && !OTHER_NOTES.includes(oldId) ? oldId : undefined;   // Aufnahmen der einstimmigen Fassung (seit 0.65.0)
       recCleanup.push(await showRecordings($('#recs'), profile.id, key, mf, title, old));
       recCleanup.push(await showRecordings($('#done-rec'), profile.id, key, mf, title, old));
     } catch (e) { /* ohne Aufnahmen weiter */ }
@@ -1286,8 +1297,9 @@ function viewSong(id) {
     if (!result || !result.total) {
       finch.innerHTML = finchSvg(120, 'happy'); text.textContent = 'Geschafft!';
       // Warum keine Sterne? (seit 0.63.0 je Art erklärt)
-      if (both) {
-        detail.innerHTML = dmode === 'zusammen'
+      if (unheard) {
+        detail.innerHTML = orch ? '<span class="muted">Ohne Kopfhörer hört die App nicht zu, weil das Mikrofon sonst das Orchester mithört. Die Übe-Zeit zählt.<br>Sterne gibt es mit 🎧 Kopfhörer oder bei „🎯 Allein“.</span>'
+          : dmode === 'zusammen'
           ? `<span class="muted">${trio ? 'Zu dritt' : 'Zu zweit'} hört die App nicht zu – mehrere Instrumente gleichzeitig kann sie nicht bewerten. Die Übe-Zeit zählt, eure Aufnahme steht unten.</span>`
           : '<span class="muted">Ohne Kopfhörer hört die App nicht zu – deshalb keine Farben und keine Sterne. Die Übe-Zeit zählt.<br>Sterne gibt es bei „🎯 Allein“ oder mit 🎧 Kopfhörer bei „🎶 Mit der App“.</span>';
         return;
@@ -1350,7 +1362,7 @@ function viewSong(id) {
       if (busy) { pauseAll(app); $('#recs').hidden = true; }
       else if ($('#recs').innerHTML) $('#recs').hidden = false;
       if (s === 'stop' && rec) { rec.cancel(); rec = null; }
-      if (s === 'done' && rec && both) { keepDuetRec(rec.stop(), performance.now() - (playStart || performance.now())); rec = null; }
+      if (s === 'done' && rec && unheard) { keepDuetRec(rec.stop(), performance.now() - (playStart || performance.now())); rec = null; }
       if (s === 'done' && rec) { recPending = rec.stop(); rec = null; }
       if (s === 'play' && mode !== 'demo') { result = null; earned = null; unlockedNow = null; playStart = performance.now(); }
       // Abgebrochen: Übe-Zeit zählt trotzdem, wenn schon eine Weile gespielt wurde (ohne Sterne)
@@ -1584,7 +1596,7 @@ function viewSong(id) {
     if (s.countClick || phonesOn(s)) clicker.unlock();   // Ton-Kanal im Fingertipp holen (Safari)
     helpRun = false;
     // Zweistimmig: ohne Mikrofon. Mitspielen = App spielt die andere Stimme (eigene stumm), Zusammen = nur Ball und Cursor
-    if (both) {
+    if (unheard) {
       expectResult = false; tapRun = false; msg.hidden = true;
       // Aufnahme ohne Bewertung (seit 0.63.0): Das Mikrofon hört beide Kinder bzw. Kind und Lautsprecher
       if (rec) { rec.cancel(); rec = null; }
@@ -1597,8 +1609,11 @@ function viewSong(id) {
         } catch (e) { rec = null; /* ohne Mikrofon: spielen geht trotzdem, nur ohne Aufnahme */ }
       }
       if (dmode === 'zusammen') { player.start(Number(tempo.value), null); return; }
-      try { await player.startDemo(Number(tempo.value), { voicesOff: [duet.index], accomp: true }); } catch (e) {
-        msg.textContent = '„Mit der App“ geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
+      try {
+        if (orch) await player.startPhones(Number(tempo.value), null, orchPlan(ORCH_VOL));
+        else await player.startDemo(Number(tempo.value), { voicesOff: [duet.index], accomp: true });
+      } catch (e) {
+        msg.textContent = `„${orch ? 'Mit Orchester' : 'Mit der App'}“ geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.`;
         msg.hidden = false;
       }
       return;
@@ -1629,10 +1644,11 @@ function viewSong(id) {
     expectResult = !!listen;
     // Aufnahme (seit 0.25.0): nur im Tempo, nicht beim Üben einer Stelle; Einstellung „Aufnehmen“
     if (rec) { rec.cancel(); rec = null; }
-    if (listen && !loop && !waitOf.get(id) && profile && loadSettings().record) rec = listen.listener.startRecording();
+    const waiting = waitOf.get(id) && !orch;
+    if (listen && !loop && !waiting && profile && loadSettings().record) rec = listen.listener.startRecording();
     recStartAt = rec ? performance.now() : null;
     runGrid = null;
-    if (waitOf.get(id)) {
+    if (waiting) {
       if (!listen) { msg.textContent = s.listen ? msg.textContent : 'Der Warte-Modus braucht das Mikrofon: unter Einstellungen „Zuhören“ einschalten.'; msg.hidden = false; return; }
       player.startWait({ listener: listen.listener, cents: centsFor(pr.level), simErrors: listen.simErrors === 'fehler' || listen.simErrors === 'spaet' });
       return;
@@ -1644,10 +1660,10 @@ function viewSong(id) {
   // dazukommen kann – bei Duetten die andere Stimme (Cello-Profil: A und B) und der Cello-Bass, sonst das Klavier.
   // Nur Aufnahmen mit Gleichlauf-Angaben (sync); ältere spielen wie bisher im Abspieler des Browsers.
   // Aufnahme-Schlüssel für „Mit der App“ und „Zu zweit“ (seit 0.63.0): je Stück und Art, getrennt von „Allein“
-  function duetRecId() { return `${duet.id}-${dmode === 'zusammen' ? 'zu-zweit' : 'mit-app'}`; }
+  function duetRecId() { return `${duet.id}-${orch ? 'orchester' : dmode === 'zusammen' ? 'zu-zweit' : 'mit-app'}`; }
   function plainMix(entry) {
     if (!entry || !entry.blob) return null;
-    return { entry, choices: [], planFor: () => null, title: `${duet.title} ${dmode === 'zusammen' ? (trio ? 'zu dritt' : 'zu zweit') : 'mit der App'}`,
+    return { entry, choices: [], planFor: () => null, title: `${duet.title} ${orch ? 'mit Orchester' : dmode === 'zusammen' ? (trio ? 'zu dritt' : 'zu zweit') : 'mit der App'}`,
       minHz: instrument.minHz, maxHz: instrument.maxHz, program: instrument.program };
   }
 
@@ -1655,7 +1671,11 @@ function viewSong(id) {
     if (!entry || !entry.sync || !(entry.sync.qpm > 0) || loop || !window.ABCJS || !ABCJS.synth) return null;
     const s = loadSettings();
     const choices = [];
-    if (duet) {
+    // Mit Orchester aufgenommen: Die Aufnahme enthält das Vorspiel – dazu passt nur das Orchester
+    if (entry.sync.orch) {
+      if (!orchOk) return null;
+      choices.push({ id: 'orch', label: '🎻 + Orchester', on: true });
+    } else if (duet) {
       choices.push({ id: 'voice', label: celloVoice ? '🎶 + Stimme A und B' : `🎶 + Stimme ${other}`, on: true });
       if (duet.bass && !celloVoice) choices.push({ id: 'cello', label: '🎻 + Bass', on: !!s.duetCello });
     } else if (!ex && hasChordSyms(song.abc)) choices.push({ id: 'piano', label: '🎹 Klavier', on: true });
@@ -1664,6 +1684,7 @@ function viewSong(id) {
   }
   function mixPlan(sel) {
     const s = loadSettings();
+    if ('orch' in sel) return sel.orch ? orchPlan(ORCH_VOL) : null;
     if (!duet) return sel.piano ? { abc: pianoAbc(unrollAbc(song.abc), songTr), voicesOff: [0], midiTranspose: songTr } : null;
     const plain = (abc) => chordsForDisplay(abc, { show: false, steps: 0, notation: s.notation });
     if (celloVoice) {
@@ -1681,11 +1702,17 @@ function viewSong(id) {
     return { abc: plain(duet.abc), voicesOff: off, midiTranspose: instrument.transpose };
   }
 
+  // Orchester (seit 0.75.0): Noten zum Abspielen; die Melodie des Kindes (Stimme 0) ist darin stumm
+  function orchPlan(volume) {
+    return { abc: orchestraAbc(base.abc, orchOk, instrument), voicesOff: [0], midiTranspose: 0, volume, pan: orchestraPan(orchOk), hall: true };
+  }
+
   // Kopfhörer-Modus (seit 0.56.0): Was die App in den Kopfhörer spielt – null = nichts (nur Klick oder ganz still)
   function phonesPlan() {
     const s = loadSettings();
     if (!phonesOn(s)) return null;
     const vol = s.phonesVol / 100;
+    if (orch) return { ...orchPlan(vol * ORCH_VOL), own: s.phonesOwn ? vol * PHONES_OWN : 0 };
     let abc = null, voicesOff = null, midiTranspose = songTr;
     if (phonesMit) {
       // die anderen Stimmen wie beim Mitspielen; die eigene klingt nicht (oder leise über own)
@@ -1707,7 +1734,7 @@ function viewSong(id) {
     const s = loadSettings();
     runPhones = phonesOn(s) ? {
       click: s.phonesClick, own: s.phonesOwn, vol: s.phonesVol,
-      plays: !plan || !plan.abc ? 'nichts' : phonesMit ? `stimmen${partnerInst ? `:${partner}` : ''}${trio ? '+cello' : ''}` : 'klavier',
+      plays: !plan || !plan.abc ? 'nichts' : orch ? 'orchester' : phonesMit ? `stimmen${partnerInst ? `:${partner}` : ''}${trio ? '+cello' : ''}` : 'klavier',
     } : null;
     if (!plan) { player.start(Number(tempo.value), listen); return; }
     helpRun = !!plan.own;
@@ -1760,7 +1787,7 @@ function viewSong(id) {
     msg.hidden = true;
     window.scrollTo({ top: 0 });
     if (loadSettings().countClick) clicker.unlock();
-    try { await player.startDemo(Number(tempo.value)); } catch (e) {
+    try { await player.startDemo(Number(tempo.value), orch ? { ...orchPlan(ORCH_VOL * 0.7), own: 0.75 } : {}); } catch (e) {
       msg.textContent = 'Vorspielen geht gerade nicht: Der Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
       msg.hidden = false;
     }

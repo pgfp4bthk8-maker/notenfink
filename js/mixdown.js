@@ -10,6 +10,7 @@
 import { yin, rms } from './pitch.js';
 import { SYNTH_OPTIONS } from './player.js';
 import { meterBeats } from './songs.js';
+import { concertHall } from './orchestra.js';
 
 const WIN = 2048;           // Fenster wie beim Zuhören (listen.js, fftSize 2048)
 const HOP = 256;
@@ -80,9 +81,11 @@ export async function renderAccompaniment(ctx, plan, qpm) {
   const synth = new ABCJS.synth.CreateSynth();
   await synth.init({ visualObj, audioContext: ctx, millisecondsPerMeasure: beatMs * beats.count,
     options: { ...SYNTH_OPTIONS, program: plan.program != null ? plan.program : SYNTH_OPTIONS.program,
-      midiTranspose: plan.midiTranspose || 0, ...(plan.voicesOff ? { voicesOff: plan.voicesOff } : {}) } });
+      midiTranspose: plan.midiTranspose || 0, ...(plan.volume != null ? { soundFontVolumeMultiplier: SYNTH_OPTIONS.soundFontVolumeMultiplier * plan.volume } : {}),
+      ...(plan.pan ? { pan: plan.pan } : {}), ...(plan.voicesOff ? { voicesOff: plan.voicesOff } : {}) } });
   await synth.prime();
-  return synth.getAudioBuffer();
+  const buf = synth.getAudioBuffer();
+  return plan.hall && buf ? concertHall(buf) : buf;
 }
 
 const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

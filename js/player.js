@@ -9,6 +9,7 @@ import { buildTargets, judgeNote, followLag, averageLag, LEVELS, centsFor } from
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
 import { withNoteMarks, smallMarks, HOLES_FONT } from './notemarks.js';
 import { createCatcher } from './blitz.js';
+import { concertHall } from './orchestra.js';
 import { jumpPlan, patchTimer, unrollAbc } from './jumps.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -191,6 +192,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   let aheadTimer = null, aheadMs = 0, leftTop = null;   // früher scrollen (followAhead)
   let run = null;   // Zuhören in diesem Durchgang: { listener, level, latency, targets, frames, next, results, musicStart, unsub }
   let demo = null;  // Vorspielen in diesem Durchgang: abcjs-Synth, der zu musicAt startet
+  let ringing = null;   // Hall des letzten Durchgangs, klingt noch aus
   let accomp = false;   // Mitspielen (seit 0.39.0): Die App spielt die andere Stimme, das Kind spielt dazu – ohne Bewertung
   let phones = false;   // Kopfhörer-Modus (seit 0.56.0): Die App spielt in den Kopfhörer UND hört zu
   let wait = null;  // Warte-Modus (seit 0.22.0): { listener, targets, idx, catcher, unsub, results, timers }
@@ -221,10 +223,13 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
         midiTranspose: extra.midiTranspose != null ? extra.midiTranspose : opts.mixed ? 0 : (opts.transpose || 0) - shift,
         ...(extra.volume != null ? { soundFontVolumeMultiplier: SYNTH_OPTIONS.soundFontVolumeMultiplier * extra.volume } : {}),
         ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}),
+        ...(extra.pan ? { pan: extra.pan } : {}),   // Orchester (seit 0.75.0): Instrumente links und rechts verteilt
         // Gitarre begleiten (seit 0.55.0): beim Vorspielen die Akkorde mitspielen (Klang aus %%MIDI chordprog im ABC)
         ...(extra.chords ? { chordsOff: false } : {}) },
     });
     await synth.prime();
+    // Orchester (seit 0.75.0): Konzertsaal-Hall einrechnen; tail = darf nach dem letzten Ton ausklingen
+    if (extra.hall && synth.audioBuffers[0]) { synth.audioBuffers = [await concertHall(synth.audioBuffers[0])]; synth.tail = true; }
     return synth;
   }
 
@@ -324,7 +329,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     cursor.style.display = 'none';
     stopBeats();
     // Ton ausklingen lassen; Mitspielen endet wie ein Durchgang („Geschafft“), Vorspielen nur mit Stopp
-    if (demo && !run) { const s = demo, acc = accomp; setTimeout(() => { if (demo === s) { stopTimer(); setState(acc ? 'done' : 'stop'); } }, 600); return; }
+    if (demo && !run) { const s = demo, acc = accomp; setTimeout(() => { if (demo === s) { stopTimer(false, true); setState(acc ? 'done' : 'stop'); } }, 600); return; }
     if (!run) { stopTimer(); setState('done'); return; }
     // noch kurz weiter zuhören, damit die letzte Note fertig bewertet werden kann
     const L = LEVELS[run.level];
@@ -354,17 +359,20 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
         }),
         frames: run.frames.map((f) => [Math.round(scoreTime(f.t)), r2(f.midi, 100), r2(f.rms, 10000)]),
       };
-      stopTimer(true);
+      stopTimer(true, true);
       setState('done');
       if (hooks.onResult) hooks.onResult(summary);
     }, run.latency + (L.follow ? run.lag : 0) + L.onsetMs + 120);
   }
 
-  function stopTimer(keepMarks) {
+  // ring: am Ende des Stücks – ein Klang mit Hall darf ausklingen, bis etwas Neues startet
+  function stopTimer(keepMarks, ring) {
+    if (ringing) { try { ringing.stop(); } catch (e) { /* schon aus */ } ringing = null; }
     clearTimeout(countTimeout);
     countTimeout = null;
     if (timer) { timer.stop(); timer = null; }
     if (run) { if (run.unsub) run.unsub(); if (run.listener.sim) run.listener.sim.cancel(); run = null; }
+    if (demo && ring && demo.tail) { ringing = demo; demo = null; }
     if (demo) { try { demo.stop(); } catch (e) { /* schon aus */ } demo = null; }
     if (wait) { wait.unsub(); wait.timers.forEach(clearTimeout); if (wait.listener.sim) wait.listener.sim.cancel(); wait = null; }
     cursor.style.display = 'none';
@@ -470,6 +478,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     go();
   }
 
+  // mehrere Klänge gemeinsam starten und anhalten
+  const together = (parts) => ({ tail: parts.some((p) => p.tail), start() { parts.forEach((p) => p.start()); }, stop() { parts.forEach((p) => { try { p.stop(); } catch (e) { /* schon aus */ } }); } });
+
   // Vorspielen: erst Klänge laden, dann wie beim Üben einzählen und mit Cursor und Metronom abspielen
   // extra: { voicesOff, accomp } – accomp = Mitspielen: zählt als Durchgang des Kindes (Zustand 'play', am Ende 'done')
   async function startDemo(percent, extra = {}) {
@@ -477,14 +488,19 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     mode = extra.accomp ? 'play' : 'demo';
     setState('loading');
     let synth;
-    try { synth = await prepareDemo(percent, extra); } catch (e) { setState('stop'); throw e; }
+    // extra.abc + extra.own (seit 0.75.0): Orchester (nicht angezeigt) und dazu deutlich hörbar die angezeigte Melodie
+    try {
+      synth = extra.abc ? together([await prepareDemo(percent, { ...extra, visualObj: ABCJS.renderAbc('*', extra.abc)[0] }), await prepareDemo(percent, { volume: extra.own, hall: extra.hall })])
+        : await prepareDemo(percent, extra);
+    } catch (e) { setState('stop'); throw e; }
     if (state !== 'loading') return;   // inzwischen abgebrochen
     start(percent, null, synth, !!extra.accomp);
   }
 
   // Kopfhörer-Modus (seit 0.56.0): Begleitung in den Kopfhörer und gleichzeitig zuhören wie bei „Los“.
   // listen: wie bei start(); plan: { abc (Begleitung, ABC wie im Lied – nicht angezeigt), voicesOff, midiTranspose,
-  //   volume (0–1), own (eigene Stimme leise dazu: Lautstärke-Faktor oder 0) }
+  //   volume (0–1), own (eigene Stimme leise dazu: Lautstärke-Faktor oder 0), pan (Verteilung links/rechts) }
+  // listen = null (Orchester über den Lautsprecher, seit 0.75.0): spielt genauso, hört aber nicht zu
   async function startPhones(percent, listen, plan) {
     stopTimer();
     mode = 'play';
@@ -493,16 +509,14 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     try {
       if (plan.abc) {
         const other = ABCJS.renderAbc('*', plan.abc)[0];
-        parts.push(await prepareDemo(percent, { visualObj: other, midiTranspose: plan.midiTranspose, volume: plan.volume,
+        parts.push(await prepareDemo(percent, { visualObj: other, midiTranspose: plan.midiTranspose, volume: plan.volume, ...(plan.pan ? { pan: plan.pan } : {}), hall: plan.hall,
           ...(plan.voicesOff ? { voicesOff: plan.voicesOff } : {}), ...(plan.chords ? { chords: true } : {}) }));
       }
       if (plan.own) parts.push(await prepareDemo(percent, { volume: plan.own }));
     } catch (e) { setState('stop'); throw e; }
     if (state !== 'loading') return;   // inzwischen abgebrochen
     if (!parts.length) { start(percent, listen); return; }
-    // mehrere Klänge gemeinsam starten und anhalten
-    const both = { start() { parts.forEach((p) => p.start()); }, stop() { parts.forEach((p) => { try { p.stop(); } catch (e) { /* schon aus */ } }); } };
-    start(percent, listen, both, true, true);
+    start(percent, listen, together(parts), true, true);
   }
 
   // ---------- Warte-Modus (seit 0.22.0, aus der Marktrecherche: Tomplay/flowkey) ----------

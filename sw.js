@@ -2,11 +2,11 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.74.0';
+const CACHE = 'notenfink-v0.75.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
-  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/guitar-songs.js', './js/recorder-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js', './js/share.js', './js/transpose.js', './js/print-view.js',
+  './js/pitch.js', './js/listen.js', './js/judge.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/orchestra.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/guitar-songs.js', './js/recorder-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js', './js/share.js', './js/transpose.js', './js/print-view.js',
   './lib/abcjs-basic-min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/qr-notenfink.svg',
 ];
@@ -26,22 +26,50 @@ for (let m = 40; m <= 79; m++) FILES.push(`./sounds/acoustic_guitar_nylon-mp3/${
 for (let m = 72; m <= 98; m++) FILES.push(`./sounds/recorder-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 for (let m = 36; m <= 72; m++) FILES.push(`./sounds/acoustic_grand_piano-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 
+// Orchester (seit 0.75.0): zusammen etwa 8 MB. Diese Klänge ändern sich nie und liegen deshalb in einem eigenen
+// Zwischenspeicher, der bei einer neuen Version bleibt. Kommen Töne dazu: hier eintragen, geladen wird nur, was fehlt.
+// Geht dabei etwas schief, kommt die neue Version trotzdem – fehlende Töne holt die App beim Abspielen.
+const SOUND_CACHE = 'notenfink-orchester';
+const SOUNDS = [];
+[['string_ensemble_1', 43, 88], ['french_horn', 41, 77], ['flute', 60, 91], ['timpani', 36, 60], ['oboe', 58, 86], ['bassoon', 34, 67],
+  ['tuba', 28, 55], ['contrabass', 28, 55], ['orchestral_harp', 36, 88], ['percussion', 36, 36], ['percussion', 38, 38], ['percussion', 49, 49], ['percussion', 57, 57], ['percussion', 81, 81]].forEach(([dir, lo, hi]) => {
+  for (let m = lo; m <= hi; m++) SOUNDS.push(`./sounds/${dir}-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
+});
+const soundUrls = new Set(SOUNDS.map((f) => new URL(f, location.href).pathname));
+async function loadSounds() {
+  const c = await caches.open(SOUND_CACHE);
+  const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname));
+  const missing = SOUNDS.filter((f) => !have.has(new URL(f, location.href).pathname));
+  await Promise.all(missing.map((f) => c.add(f).catch(() => {})));
+}
+
 // Dateien immer frisch vom Server holen (cache: 'reload'). GitHub Pages erlaubt dem Browser,
 // Dateien 10 Minuten zwischenzuspeichern – ohne 'reload' könnte eine alte Datei im neuen Cache landen.
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
     .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => loadSounds().catch(() => {}))
     .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SOUND_CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 // Erst aus dem Cache (schnell & offline), dann im Hintergrund aktualisieren.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (soundUrls.has(new URL(e.request.url).pathname)) {
+    e.respondWith(caches.open(SOUND_CACHE).then(async (c) => {
+      const hit = await c.match(e.request, { ignoreSearch: true });
+      if (hit) return hit;
+      const r = await fetch(e.request.url);
+      if (r.ok) c.put(e.request, r.clone());
+      return r;
+    }));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const hit = await c.match(e.request, { ignoreSearch: true });
     const net = fetch(e.request.url, { cache: 'no-cache' }).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => null);

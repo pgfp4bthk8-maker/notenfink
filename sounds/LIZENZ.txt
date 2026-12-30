@@ -116,3 +116,28 @@ Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
 
 Umfang:    27 Töne, klingend C5 bis D7 (MIDI 72–98). Unverändert übernommen.
            Die Sopranblockflöte klingt eine Oktave höher als notiert: das entspricht notiert c' bis d'''.
+
+
+Orchesterklänge (seit 0.75.0)
+=============================
+
+Quelle:    Fluid R3 GM SoundFont, als einzelne MP3-Töne aus dem Projekt "midi-js-soundfonts" von
+           Benjamin Gleitzman, https://github.com/gleitz/midi-js-soundfonts
+           geladen am 29.12.2026 von der Kopie, die abcjs verwendet:
+           https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/<Ordner>/
+
+Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
+           https://creativecommons.org/licenses/by/3.0/
+           Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
+
+Umfang:    312 Orchestertöne und 5 Schlagzeugklänge, unverändert übernommen (klingend, MIDI-Nummern):
+           string_ensemble_1-mp3   Streicher    43–88
+           french_horn-mp3         Horn         41–77
+           flute-mp3               Flöte        60–91
+           timpani-mp3             Pauken       36–60
+           oboe-mp3                Oboe         58–86
+           bassoon-mp3             Fagott       34–67
+           tuba-mp3                Tuba         28–55
+           contrabass-mp3          Kontrabass   28–55
+           orchestral_harp-mp3     Harfe        36–88
+           percussion-mp3          Schlagzeug   36, 38 (Trommeln), 49, 57 (Becken), 81 (Triangel)

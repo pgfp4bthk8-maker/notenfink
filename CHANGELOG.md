@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.75.0 – 30.12.2026
+- **Neu: Spielen mit Orchester!** Bei drei Stücken gibt es jetzt den Knopf „🎻 Mit Orchester“: In der Halle des Bergkönigs, Ode an die Freude und Te Deum. Du bist Solist, die App spielt ein ganzes Orchester dazu – mit Streichern, Bläsern, Harfe, Pauken, Trommeln und Becken.
+- Zuerst spielt das Orchester vier Takte allein. Zähle die Pausen mit dem Ball mit, dann kommst du.
+- Mit 🎧 Kabel-Kopfhörer hört die App dir zu und gibt Sterne. Deine Aufnahme kannst du danach mit dem Orchester zusammen anhören und verschicken. Ohne Kopfhörer spielt das Orchester über den Lautsprecher, dann ohne Sterne.
+- „🔊 Alles anhören“ spielt dir das Stück mit Melodie und Orchester vor.
+- Das gibt es für Trompete, Klarinette, Posaune, Euphonium und Tenorhorn. Beim ersten Start nach dem Update lädt die App die neuen Klänge (etwa 8 MB), am besten im WLAN.
+
 ## 0.74.0 – 29.12.2026
 - **Neues Instrument: Tenorhorn in B.** Es liest im Violinschlüssel dieselben Noten wie die Trompete und hat dieselben Griffe, klingt aber eine Oktave und einen Ganzton tiefer. Alle Lieder, zweistimmigen Stücke, Übungen und der Lernpfad sind sofort dabei. Auswählen unter „Wer übt?“ beim Instrument. Es ist noch im Test – Rückmeldungen helfen, die Tonerkennung einzustellen.
 - **Zusammenspielen:** Bei zweistimmigen Stücken lässt sich das Tenorhorn auch als Partner wählen.
