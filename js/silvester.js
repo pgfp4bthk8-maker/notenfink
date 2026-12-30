@@ -22,16 +22,23 @@ export function silvesterSeason(date = new Date()) {
 /** Neues Jahr, um das es geht (im Dezember ab dem 27. schon das nächste) */
 export const silvesterYear = (date = new Date()) => date.getFullYear() + (date.getMonth() === 11 && date.getDate() >= 27 ? 1 : 0);
 
-/** Event-Sterne eines Profils: die besten DAY_MAX Durchgänge je Stück und Tag; ohne Zuhören ab 30 s ein Stern */
-export function eventStars(d, pid, date = new Date()) {
-  const y = silvesterYear(date), from = `${y - 1}-12-27`, to = `${y}-01-06`;
+/**
+ * Sterne aller Durchgänge von Tag from bis Tag to (nur Tage nach after): die besten DAY_MAX Durchgänge je Stück und Tag;
+ * ohne Zuhören ab 30 s ein Stern. Auch für die Finken-Reise (js/reise.js). Kann auf .5 enden.
+ */
+export function playStars(d, pid, from, to, after = '') {
   const by = {};
   d.log.forEach((e) => {
-    if (e.p !== pid || !(e.day >= from && e.day <= to)) return;
+    if (e.p !== pid || !(e.day >= from && e.day <= to && e.day > after)) return;
     const s = e.total ? starsFor(e.ok, e.total, e.tempo, !!e.help) : (e.ms >= PLAIN_MS ? 1 : 0);
     if (s) (by[`${e.day}|${e.song}`] = by[`${e.day}|${e.song}`] || []).push(s);
   });
-  return Math.floor(Object.values(by).reduce((sum, l) => sum + l.sort((a, b) => b - a).slice(0, DAY_MAX).reduce((a, b) => a + b, 0), 0));
+  return Object.values(by).reduce((sum, l) => sum + l.sort((a, b) => b - a).slice(0, DAY_MAX).reduce((a, b) => a + b, 0), 0);
+}
+/** Event-Sterne des Feuerwerks */
+export function eventStars(d, pid, date = new Date()) {
+  const y = silvesterYear(date);
+  return Math.floor(playStars(d, pid, `${y - 1}-12-27`, `${y}-01-06`));
 }
 
 // Freischaltungen nach Event-Sternen: für alle Kinder gleich, egal wie viele Sterne sie vorher hatten
@@ -378,6 +385,7 @@ export function viewSilvester(root, env) {
           <span class="xm-goal-name">${u.name}${fresh.has(u.id) ? ' <span class="alb-new">Neu!</span>' : ''}</span><span class="xm-goal-need">${has ? '✓ da' : `ab ${u.need} neuen Sternen`}</span></li>`; }).join('')}
           <li class="xm-goal${st.gold ? ' xm-ok' : ''}${next ? '' : ' next'}"><span class="xm-goal-icon">🏆</span><span class="xm-goal-name">Goldene Raketen</span><span class="xm-goal-need">danach alle ${GOLD_STEP} Sterne eine${st.gold ? ` · du hast ${st.gold}` : ''}</span></li></ul>
         <p class="muted sv-rule">So zählt es: Jeder Durchgang vom 27. Dezember bis 6. Januar bringt seine Sterne noch einmal als Raketen, dasselbe Stück bis zu ${DAY_MAX}-mal am Tag. Hört die App nicht zu, gibt es ab einer halben Minute einen Stern. Und denk dran: Echte Raketen zünden nur die Großen!</p>
+        <p class="sv-rule">🗺️ <b>Und danach?</b> Ab dem 7. Januar geht dein Fink auf große Reise – jeder Stern bringt ihn weiter!</p>
       </section>
     </main>`;
   const $ = (s) => root.querySelector(s);

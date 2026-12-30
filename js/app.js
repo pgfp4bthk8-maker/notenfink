@@ -70,9 +70,10 @@ import { viewShare } from './share.js';
 import { viewPrint } from './print-view.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
+import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.77.1';
+export const APP_VERSION = '0.78.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -310,6 +311,11 @@ function albumGift(p) {
   if (silvesterSeason()) {
     const s = silvesterState(getState(), p.id), n = silvesterNews(p, s);
     fire = `<a class="album-gift" href="#/silvester">🎆 <b>Silvester-Feuerwerk:</b> Du hast ${s.rockets} Raketen${n.first || !n.rockets ? '' : `, ${n.rockets} neue`}${n.unlocks.length ? ` und neu: ${n.unlocks.slice(0, 3).map((u) => `${u.icon} ${esc(u.name)}`).join(', ')}${n.unlocks.length > 3 ? ` und ${n.unlocks.length - 3} mehr` : ''}` : ''} – Show starten ›</a>`;
+  }
+  // Finken-Reise (seit 0.78.0): wie weit noch bis zum nächsten Ort, neue Postkarten
+  if (reiseSeason()) {
+    const s = reiseState(getState(), p.id), post = REISE_ORTE.filter((o) => s.km >= o.need && o.need > (s.seen === null ? 0 : s.seen)).length;
+    fire += `<a class="album-gift" href="#/reise">🗺️ <b>Die große Reise des Finken:</b> ${post ? `${post === 1 ? 'Eine neue Postkarte ist' : `${post} neue Postkarten sind`} da!` : s.next ? `noch ${s.next.need - s.km} Kilometer bis zum nächsten Ort (${esc(s.next.name)})` : `${s.km} Kilometer geflogen`} – zur Landkarte ›</a>`;
   }
   return fire + (list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '')
     + (feathers ? `<a class="album-gift" href="#/album">🎨 <b>${feathers === 1 ? 'Eine neue Federfarbe' : `${feathers} neue Federfarben`}</b> für deinen Fink – ausprobieren ›</a>` : '')
@@ -2297,6 +2303,12 @@ async function route() {
   else if (parts[0] === 'album') {
     keepAwake(false);
     cleanup.push(viewAlbum(app, { profile: currentProfile(), mutate, getState, onWear: (w) => setFinchWear(w) }));
+  }
+  else if (parts[0] === 'reise') {   // Finken-Reise (seit 0.78.0); ?test=<Kilometer> = nur ansehen, speichert nichts
+    keepAwake(false);
+    const t = /[?&]test(?:=(\d+))?/.exec(location.hash);
+    cleanup.push(viewReise(app, { profile: currentProfile(), mutate, getState, songFor, test: t ? Number(t[1] || 0) : null,
+      songId: (s) => (instrument.natural ? null : canonId(s)) }));
   }
   else if (parts[0] === 'silvester') { keepAwake(false); cleanup.push(viewSilvester(app, { profile: currentProfile(), mutate, getState })); }
   else if (parts[0] === 'aufwaermen') {

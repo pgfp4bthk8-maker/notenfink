@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.78.0 – 30.12.2026
+- **Die große Reise des Finken** beginnt am 7. Januar! Jeder Stern bringt deinen Finken einen Kilometer weiter: vom Winterwald über Paris und das Meer bis zum Mond.
+- **Zwölf Orte, zwölf Freunde:** An jedem Ort wartet eine Postkarte mit einem Bild zum Antippen. Eule, Troll, Nessie und die anderen haben alle eine eigene Stimme.
+- **Goldene Stempel:** Zu jedem Ort gehört ein Lied. Spielst du es mit mindestens 2 Sternen, wird dein Stempel golden.
+- Es zählt jeder Durchgang, auch bei Stücken, die du schon kannst (dasselbe Stück bis zu 3-mal am Tag). Wer schon viele Sterne gesammelt hat, startet mit Rückenwind.
+
 ## 0.77.1 – 30.12.2026
 - **Stummes Mikrofon wird erkannt.** Auf dem iPad kam es vor, dass vom Mikrofon gar nichts ankam: Alle Noten waren rot und die Aufnahme leer. Die App prüft jetzt vor jedem „Los“, ob das Mikrofon wirklich etwas hört, und schaltet es sonst neu ein.
 - Fällt das Mikrofon mitten im Stück aus, hält die App an und sagt Bescheid. Der Durchgang zählt dann nicht, statt alles rot zu werten.

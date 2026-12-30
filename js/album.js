@@ -12,6 +12,7 @@
 import { wholeStars as totalStars, unlockedStage, streak } from './store.js';
 import { finchSvg, featherSwatch } from './finch.js';
 import { silvesterSeason, eventStars } from './silvester.js';
+import { reiseSeason } from './reise.js';
 import { xmasSeason, treeMemory, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
 
 export const SLOTS = [
@@ -256,6 +257,7 @@ export function viewAlbum(root, env) {
         </div>
         ${tabs}
         ${slots}${feathers}
+        ${reiseSeason() || p.reise ? '<h2>🗺️ Die große Reise</h2><p><a class="btn" href="#/reise">Zur Landkarte ›</a></p>' : ''}
         ${silvesterSeason() || eventStars(env.getState(), p.id) ? '<h2>🎆 Dein Silvester-Feuerwerk</h2><p><a class="btn" href="#/silvester">Zum Feuerwerk ›</a></p>' : ''}
         ${xmas ? '<h2>🎄 Dein Weihnachtsbaum</h2><section class="xm" id="xm-box"></section>'
           : memory ? `<h2>🎄 Dein Weihnachtsbaum</h2><section class="xm"><p class="muted">Eine schöne Erinnerung: So sah dein Baum an Weihnachten aus.</p><div class="xm-pic">${memory}</div></section>` : ''}
