@@ -36,11 +36,36 @@ export function chromaOf(db, sampleRate, fftSize, a4 = 440) {
 // Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
 const GATE_MIN = 0.0025;   // kleinste Schwelle „da spielt jemand“ (Effektivwert), siehe setNoiseFloor
 
+// Wege zum Mikrofon (seit 0.78.1, opts.way): Am iPad blieb das Mikrofon mit Kopfhörer stumm, auch frisch geöffnet (30.12.2026).
+// way = { session: Ton-Sitzung auf „aufnehmen und abspielen“ stellen, micFirst: erst Mikrofon, dann Ton-Kanal,
+//         deviceId: bestimmtes Mikrofon, voice: mit der Sprach-Verarbeitung des Geräts (letzter Ausweg, verfälscht etwas) }
+function setSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* kennt der Browser nicht */ } }
+/** Mikrofone des Geräts (Namen erst nach der Erlaubnis bekannt) → [{ id, label }] */
+export async function listMics() {
+  try {
+    return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId)
+      .map((d) => ({ id: d.deviceId, label: d.label || '?' }));
+  } catch (e) { return []; }
+}
+async function openMic(way) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('kein-mikrofon');
+  const on = !!way.voice;
+  try {
+    // Ohne Echo-Unterdrückung und automatische Lautstärke – die verfälschen Tonhöhe und Einsätze
+    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: on, noiseSuppression: false, autoGainControl: false,
+      ...(way.deviceId ? { deviceId: { exact: way.deviceId } } : {}) } });
+  } catch (e) { throw new Error('mikrofon-verweigert'); }
+}
+
 export async function createListener(opts = {}) {
+  const way = opts.way || {};
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) throw new Error('kein-audio');
+  if (!opts.sim) setSession(way.session ? 'play-and-record' : 'auto');
+  const early = !opts.sim && way.micFirst ? await openMic(way) : null;
   const ctx = new AC();
-  if (ctx.state === 'suspended') await ctx.resume();
+  // Safari kann resume() ohne Fingertipp ewig offen lassen – höchstens eine Sekunde warten
+  if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = FFT;
   analyser.smoothingTimeConstant = 0;
@@ -66,11 +91,7 @@ export async function createListener(opts = {}) {
     if (opts.simDead === 'stumm') input.disconnect(analyser);
     if (opts.simDead === 'ausfall') { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0.0003; o.connect(g).connect(input); o.start(); setTimeout(() => { try { input.disconnect(analyser); } catch (e) { /* schon zu */ } }, 12000); }
   } else {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { ctx.close(); throw new Error('kein-mikrofon'); }
-    try {
-      // Ohne Echo-Unterdrückung und automatische Lautstärke – die verfälschen Tonhöhe und Einsätze
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch (e) { ctx.close(); throw new Error('mikrofon-verweigert'); }
+    try { stream = early || await openMic(way); } catch (e) { ctx.close(); throw e; }
     ctx.createMediaStreamSource(stream).connect(input);   // nicht an die Lautsprecher!
   }
 
@@ -86,7 +107,7 @@ export async function createListener(opts = {}) {
   // Gerät es stummgeschaltet (z. B. Kopfhörer eingesteckt, Anruf, andere App) – dann darf nichts bewertet werden.
   // Die Simulation schweigt zwischen den Tönen von selbst; ?sim=stumm (opts.simDead) stellt den Ausfall nach.
   const watchSilence = !opts.sim || !!opts.simDead;
-  let deadFrom = null, deadFrames = 0, heard = !watchSilence;
+  let deadFrom = null, deadFrames = 0, heard = !watchSilence, peak = 0;
   let recDest = null;     // nur Simulation: Ziel, aus dem die Aufnahme liest       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
 
   function measure() {
@@ -106,6 +127,7 @@ export async function createListener(opts = {}) {
 
   function loop() {
     const f = measure();
+    if (f.rms > peak) peak = f.rms;
     if (watchSilence) {
       if (f.rms > 1e-6 && ctx.state === 'running') { deadFrom = null; deadFrames = 0; heard = true; }
       else { if (deadFrom === null) deadFrom = f.t; deadFrames++; }
@@ -121,6 +143,12 @@ export async function createListener(opts = {}) {
   return {
     sim,
     silentFor,
+    /** Technik-Zeile für die Fehlersuche: Name des Mikrofons, Zustand von Spur und Ton-Kanal, lautester Messpunkt */
+    info() {
+      const t = stream && stream.getAudioTracks()[0];
+      return `${t ? `${t.label || '?'}, ${t.readyState}${t.muted ? ', stumm' : ''}` : 'Simulation'}, ${ctx.state} ${Math.round(ctx.sampleRate / 1000)}k, max ${peak ? peak.toExponential(0) : 0}`;
+    },
+    get deviceId() { const t = stream && stream.getAudioTracks()[0]; return (t && t.getSettings && t.getSettings().deviceId) || ''; },
     /** Kommt wirklich etwas an? Wartet höchstens ms, bis das Mikrofon das erste Mal rauscht → true/false */
     async alive(ms = 1500) {
       if (!watchSilence) return true;

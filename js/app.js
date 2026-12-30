@@ -14,9 +14,9 @@ import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear, finchWear } from './finch.js';
 import { instIcon } from './inst-icons.js';
 import { viewReport } from './report.js';
-import { cheerBefore, cheerAfter, showCheer, primeCheer } from './cheer.js';
+import { cheerBefore, cheerAfter, showCheer, primeCheer, quietCheer } from './cheer.js';
 import { viewAlbum, earnItems, finchState, finchLook, newFeathers, unseenItems, ITEMS as ALBUM_ITEMS } from './album.js';
-import { createListener } from './listen.js';
+import { createListener, listMics } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
   instShift, INST_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES,
   TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
@@ -73,7 +73,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.78.0';
+export const APP_VERSION = '0.78.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -257,18 +257,51 @@ async function getListener() {
   // Vor jedem Durchgang prüfen, ob das Mikrofon noch etwas liefert (seit 0.77.1, Fehler am iPad 30.12.2026: Aufnahme stumm,
   // alle Noten rot). Sonst einmal ganz neu öffnen; bleibt es stumm → Fehler „mikrofon-stumm“ statt falscher Bewertung.
   if (listener && await listener.alive()) return listener;
+  // Seit 0.78.1 der Reihe nach auf verschiedenen Wegen öffnen; der erste, auf dem etwas ankommt, wird zuerst wieder genommen
+  const log = [], failed = new Set();
+  let refused = null;
+  if (listener) log.push(`0: ${listener.info()}`);
+  const attempt = async (way) => {
+    const key = JSON.stringify(way);
+    if (failed.has(key)) return null;
+    failed.add(key);
+    closeListener();
+    try {
+      const l = await openListener(way);
+      if (await l.alive(1800)) { micWay = way; return l; }
+      log.push(`${log.length + 1}: ${l.info()}`);
+      way.used = l.deviceId;
+    } catch (e) {
+      if (e && e.message !== 'mikrofon-verweigert') throw e;
+      refused = refused || e;
+      log.push(`${log.length + 1}: verweigert`);
+    }
+    return null;
+  };
+  const first = { ...micWay };
+  let l = await attempt(first);
+  if (l) return l;
+  if (refused && !micWay.deviceId) { closeListener(); throw refused; }   // Mikrofon nicht erlaubt: nicht weiter nachfragen
+  quietCheer();   // eigener Ton-Kanal des Jubel-Pfiffs könnte im Weg sein
+  l = await attempt({ session: true, micFirst: true });
+  if (l) return l;
+  const mics = await listMics();
+  for (const m of mics.filter((x) => x.id !== first.used && x.id !== 'default').slice(0, 3)) {
+    l = await attempt({ session: true, micFirst: true, deviceId: m.id });
+    if (l) return l;
+  }
+  l = await attempt({ session: true, micFirst: true, voice: true });
+  if (l) return l;
   closeListener();
-  const fresh = await openListener();
-  if (await fresh.alive(2500)) return fresh;
-  closeListener();
-  const again = await openListener();
-  if (await again.alive(2500)) return again;
-  closeListener();
+  micWay = {};
+  micReport = `${APP_VERSION} · ${log.join(' | ')} | Mikrofone: ${mics.map((m) => m.label).join('; ') || 'keine'}${navigator.audioSession ? '' : ' | ohne audioSession'}`;
   throw new Error('mikrofon-stumm');
 }
-async function openListener() {
+let micWay = {};       // Weg zum Mikrofon, der zuletzt geklappt hat (js/listen.js, nur Sitzung)
+let micReport = '';    // Technik-Zeile zum letzten stummen Mikrofon
+async function openListener(way = {}) {
   // ?sim=leise (seit 0.58.1): spielt so leise wie in den Messdaten vom 19.12.2026 (Effektivwert ≈ 0,0045)
-  listener = await createListener({ sim: !!simMode(), simDead: ['stumm', 'ausfall'].includes(simMode()) ? simMode() : false, reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET : 1,
+  listener = await createListener({ way, sim: !!simMode(), simDead: ['stumm', 'ausfall'].includes(simMode()) ? simMode() : false, reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET : 1,
     a4: prefs().a4, transpose: instrument.transpose,
     minHz: instrument.minHz, maxHz: instrument.maxHz, timbre: instrument.id, chroma: isGuitar() });   // Gitarre: Akkord-Erkennung (seit 0.54.0)
   return listener;
@@ -281,7 +314,7 @@ const MIC_ERRORS = {
   'kein-mikrofon': 'Dieses Gerät oder dieser Browser gibt kein Mikrofon frei. Die Übung läuft ohne Zuhören.',
   'kein-audio': 'Dieser Browser kann keinen Ton verarbeiten. Die Übung läuft ohne Zuhören.',
 };
-const micError = (e) => MIC_ERRORS[e && e.message] || 'Das Mikrofon ließ sich nicht starten. Die Übung läuft ohne Zuhören.';
+const micError = (e) => (e && e.message === 'mikrofon-stumm' && micReport ? `${MIC_ERRORS[e.message]} – Technik (bitte Bildschirmfoto machen): ${micReport}` : MIC_ERRORS[e && e.message]) || 'Das Mikrofon ließ sich nicht starten. Die Übung läuft ohne Zuhören.';
 
 // Kleine Anzeige: welcher Ton gerade erkannt wird (notiert) und wie laut
 function mountMicBadge(box, l) {
@@ -1791,6 +1824,7 @@ function viewSong(id) {
     if (!expectResult || tapRun || !listener || !player || (player.state !== 'play' && player.state !== 'loading') || listener.silentFor() < 1500) return;
     expectResult = false;
     playStart = null;
+    micReport = `${APP_VERSION} · mitten im Stück: ${listener.info()}`;
     player.stop();
     closeListener();
     msg.textContent = `Angehalten – nichts davon zählt. ${micError(new Error('mikrofon-stumm'))}`;
