@@ -58,6 +58,7 @@ button, .btn { font: inherit; }
 .card.todo::after { content: '📌'; position: absolute; top: -10px; right: -6px; font-size: 22px; }
 .card-title { font-size: 21px; font-weight: 700; }
 .card-meta { color: var(--muted); font-size: 16px; }
+.orch-tag { align-self: flex-start; padding: 2px 10px; border-radius: 12px; background: var(--soft); color: var(--orange-dark); font-size: 15px; font-weight: 700; }
 .foot { margin-top: 30px; color: var(--muted); font-size: 14px; text-align: center; }
 .home-titles { flex: 1; }
 .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }

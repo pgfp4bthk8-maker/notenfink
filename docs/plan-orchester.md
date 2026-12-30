@@ -9,6 +9,7 @@
 - Zuerst für Trompete, Klarinette, Posaune, Euphonium und Tenorhorn.
 - Das Orchester spielt die Melodie nicht mit. „Meine Stimme leise“ bleibt als Hilfe.
 - Nach der Hörprobe (30.12.2026): Pauken und Becken kräftiger, dazu Trommeln und Triangel; kleiner Konzertsaal-Hall.
+- Seit 0.76.0 (Nutzer-Wahl 30.12.2026) sieben weitere Stücke: Trumpet Voluntary, Tochter Zion, Paukenschlag, Piraten, Zirkusmarsch, Amazing Grace, Auld Lang Syne. Weihnachtslieder bewusst noch nicht.
 - Das Te Deum ist kurz und läuft deshalb zweimal: erst kleine, dann volle Besetzung.
 
 **Bewusst später oder gar nicht:**

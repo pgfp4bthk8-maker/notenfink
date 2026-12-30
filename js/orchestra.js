@@ -8,8 +8,9 @@
 // Jede Stimme hat je Abschnitt des Stücks einen Eintrag (4 Takte, null = Pause). Lautstärke über p, mf, f …
 // Klangbereiche der MP3 (klingend, MIDI): RANGES – jede Note muss darin liegen, sonst bricht abcjs das Laden ab.
 
+import { PERC, dyn, MORE } from './orchestra-scores.js';   // sieben weitere Stücke (seit 0.76.0)
+
 const T = -2;   // B-Noten → klingend
-const PERC = 128;   // Schlagzeug (General MIDI Kanal 10): Tonhöhe = Instrument (36, 38, 49, 57, 81)
 
 /** Klänge des Orchesters: General-MIDI-Programm → [Ordner, tiefster, höchster Ton] (auch für sw.js und Prüfungen) */
 export const RANGES = {
@@ -18,9 +19,6 @@ export const RANGES = {
   60: ['french_horn', 41, 77], 68: ['oboe', 58, 86], 70: ['bassoon', 34, 67], 71: ['clarinet', 50, 82],
   73: ['flute', 60, 91], [PERC]: ['percussion', 36, 81],
 };
-
-// Lautstärke-Zeichen vor die erste Note eines Abschnitts setzen (nicht vor eine Pause)
-const dyn = (mark, music) => music.replace(/\[|[_^=]*[A-Ga-g]/, (x) => `!${mark}!${x}`);
 
 // ---------- In der Halle des Bergkönigs ----------
 // Aufbau wie bei Grieg: leise im Bass beginnen, bei jeder Wiederholung kommen Instrumente dazu, am Ende spielen alle.
@@ -175,7 +173,7 @@ const TE_DEUM = (() => {
   };
 })();
 
-const ORCHESTRAS = { 'zw-bergkoenig': BK, 'zw-ode-an-die-freude': ODE, 'zw-te-deum': TE_DEUM };
+const ORCHESTRAS = { 'zw-bergkoenig': BK, 'zw-ode-an-die-freude': ODE, 'zw-te-deum': TE_DEUM, ...MORE };
 
 /** Orchester zu einem Duett (Id 'zw-…') oder null */
 export const orchestraFor = (duetId) => ORCHESTRAS[duetId] || null;
@@ -266,7 +264,7 @@ export function orchestraAbc(abc, o, inst) {
   parts(o).forEach((v, i) => {
     out.push(`V:${i + 1}${v.program === PERC ? ' clef=perc' : ''}`);
     out.push(`%%MIDI program ${v.program}`, `%%MIDI transpose ${v.program === PERC ? 0 : T + 12 * (v.octave || 0)}`);
-    out.push(v.music.map((m) => m || o.rest).join(' ').replace(/\s+/g, ' ').trim());
+    out.push(v.music.map((m, k) => m || (o.restEnd && k === v.music.length - 1 ? o.restEnd : o.rest)).join(' ').replace(/\s+/g, ' ').trim());
   });
   return out.join('\n');
 }
