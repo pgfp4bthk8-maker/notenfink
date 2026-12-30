@@ -8,7 +8,7 @@
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
 import { SONGS, GROUPS, songById } from './songs.js';
-import { DUETS, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass, voiceAbc, playsBass, bassName } from './duets.js';
+import { DUETS, duetOf, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass, voiceAbc, playsBass, bassName } from './duets.js';
 import { orchestraFor, introAbc, orchestraAbc, orchestraPan } from './orchestra.js';
 import { createPlayer } from './player.js';
 import { finchSvg, setFinchWear, finchWear } from './finch.js';
@@ -71,7 +71,7 @@ import { viewPrint } from './print-view.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 
-export const APP_VERSION = '0.75.1';
+export const APP_VERSION = '0.76.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -465,6 +465,7 @@ function todoHome(p, d) {
     return `<a class="card todo" href="#/lied/${esc(id)}">
         <span class="card-title">${esc(titleOf(id))}</span>
         <span class="card-meta">${stars >= 3 ? '🎉 3 Sterne – geschafft!' : 'Zum Üben markiert'}</span>
+        ${orchTag(id)}
         ${note ? `<span class="todo-text">✏️ ${esc(note)}</span>` : ''}
         ${starsHtml(stars)}
       </a>`;
@@ -472,6 +473,11 @@ function todoHome(p, d) {
   return `<section class="todo-home"><h2>📌 Zum Üben</h2>
       <p class="muted">Diese Stücke sind zum Üben markiert. Die Markierung entfernst du auf der Übe-Seite mit „📌 Zum Üben ✓“.</p>
       <div class="cards">${cards}</div></section>`;
+}
+// Kennzeichen „Mit Orchester“ auf den Liedkarten (seit 0.76.0, Nutzer-Wunsch 30.12.2026); id = Lied-Id der Stimme A
+function orchTag(id) {
+  const x = duetOf(id);
+  return x && x.voice === 'A' && !isCello() && !isGuitar() && !isRecorder() && orchestraFor(x.duet.id) ? '<span class="orch-tag">🎻 Mit Orchester</span>' : '';
 }
 // Rahmen um markierte Stücke in den Listen darunter
 function markTodoCards(p) {
@@ -506,12 +512,13 @@ function viewHome(earn = true) {
       <a class="card" href="#/lied/${esc(x.id)}">
         <span class="card-title">${esc(x.title)}</span>
         <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))} · ${x.stage ? `ab Stufe ${x.stage}` : 'noch nicht im Lernpfad'}</span>
+        ${orchTag(x.id)}
         ${!p ? '' : x.duet ? `<span class="duet-stars">${VOICES.concat(playsBass() && duetBass(x.duet) ? ['C'] : []).map((v) => `${v === 'C' ? 'Bass' : v} ${starsHtml(songResult(d, p.id, voiceId(x.duet, v)).stars || 0)}`).join(' ')}</span>`
     : starsHtml(songResult(d, p.id, x.id).stars || 0)}
       </a>`).join('');
     return `<section><h2>${esc(g.title)}</h2>${gi === 0 && !nat ? `<p class="muted">Jedes Lied gibt es zweistimmig: A ist die Melodie, B die zweite Stimme.
       Allein üben, mit der App oder zu zweit. Sortiert nach Schwierigkeit – „ab Stufe …“ heißt: ab dieser Stufe im Lernpfad
-      kennst du alle Töne und Rhythmen. Probieren darfst du jedes Lied.</p>` : ''}${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), zweistimmig: A ist die 1. Stimme, B die 2. Stimme
+      kennst du alle Töne und Rhythmen. Probieren darfst du jedes Lied. Bei „🎻 Mit Orchester“ kannst du als Solist mit einem ganzen Orchester spielen.</p>` : ''}${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), zweistimmig: A ist die 1. Stimme, B die 2. Stimme
       (Aufbruch zur Jagd hat bei Rosner nur eine Stimme). Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.</p>` : ''}${g.id === 'jagdhorn' ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
       nur mit den Naturtönen c' g' c'' e'' g''. Weitere Jagdsignale aus deinen Noten kannst du oben unter
       „Meine Stücke“ → „＋ Stück abtippen“ eingeben – sie bleiben nur auf diesem Gerät.</p>` : ''}<div class="cards">${cards}</div></section>`;

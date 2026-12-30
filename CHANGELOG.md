@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.76.0 – 30.12.2026
+- **Sieben weitere Stücke mit Orchester!** Den Knopf „🎻 Mit Orchester“ gibt es jetzt auch bei Trumpet Voluntary, Tochter Zion, der Paukenschlag-Sinfonie, den Piraten auf dem Trockenen, dem Zirkusmarsch, Amazing Grace und Auld Lang Syne.
+- In der Liederliste erkennst du alle Stücke mit Orchester jetzt am Schild „🎻 Mit Orchester“.
+- Jedes Stück hat sein eigenes Orchester: Pauken und Trompeten bei den Märschen, galoppierende Bässe bei den Piraten, eine Zirkuskapelle mit Trommeln und Becken, Harfe und Streicher bei Amazing Grace.
+- Bei der Paukenschlag-Sinfonie wird das Orchester immer leiser … und dann: Bumm!
+- Amazing Grace kommt mit Orchester zweimal: erst mit kleinem, dann mit großem Orchester.
+
 ## 0.75.1 – 30.12.2026
 - **Aufnahme als Datei speichern: sicherer gegen leere Dateien.** Auf dem iPad konnte eine gespeicherte Aufnahme leer ankommen. Die App prüft die Datei jetzt vorher und zeigt an, wie lang sie ist. Klappt das Mischen auf dem üblichen Weg nicht, erstellt sie die Datei auf einem zweiten Weg.
 - Ist in einer Aufnahme wirklich nichts zu hören, sagt die App das jetzt, statt eine leere Datei zu speichern.
