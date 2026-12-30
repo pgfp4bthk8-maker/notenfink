@@ -11,7 +11,8 @@
 
 import { wholeStars as totalStars, unlockedStage, streak } from './store.js';
 import { finchSvg, featherSwatch } from './finch.js';
-import { xmasSeason, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
+import { silvesterSeason, eventStars } from './silvester.js';
+import { xmasSeason, treeMemory, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
 
 export const SLOTS = [
   { id: 'kopf', name: 'Auf dem Kopf' },
@@ -184,11 +185,12 @@ export function viewAlbum(root, env) {
   const got0 = finchState(p).got;
   const full1 = ITEMS.filter((it) => pageOf(it) === 1).every((it) => got0[it.id]);
   let page = [...newOnes].some((id) => pageOf(itemById(id)) === 2) ? 2 : newOnes.size ? 1 : featherNew ? 3 : full1 ? 2 : 1;
-  // Weihnachtsbaum (seit 0.32.0, js/xmas.js): 1. Dezember bis 6. Januar, zum Prüfen #/album?weihnachten
+  // Weihnachtsbaum (seit 0.32.0, js/xmas.js): 1. bis 26. Dezember, zum Prüfen #/album?weihnachten
   const xmas = xmasSeason() || /[?&]weihnachten/.test(location.hash);
   const stars = totalStars(env.getState(), p.id);
   let fresh = xmas ? newBalls(p, stars) : 0;
   let freshExtras = xmas ? newExtras(p, stars) : [];
+  const memory = xmas ? null : treeMemory(p);
   let treeOff = null;
   env.mutate((d) => { markSeen(d, p.id); if (xmas) markBallsSeen(d, p.id, stars); }).catch(() => {});
   const draw = () => {
@@ -254,7 +256,9 @@ export function viewAlbum(root, env) {
         </div>
         ${tabs}
         ${slots}${feathers}
-        ${xmas ? '<h2>🎄 Dein Weihnachtsbaum</h2><section class="xm" id="xm-box"></section>' : ''}
+        ${silvesterSeason() || eventStars(env.getState(), p.id) ? '<h2>🎆 Dein Silvester-Feuerwerk</h2><p><a class="btn" href="#/silvester">Zum Feuerwerk ›</a></p>' : ''}
+        ${xmas ? '<h2>🎄 Dein Weihnachtsbaum</h2><section class="xm" id="xm-box"></section>'
+          : memory ? `<h2>🎄 Dein Weihnachtsbaum</h2><section class="xm"><p class="muted">Eine schöne Erinnerung: So sah dein Baum an Weihnachten aus.</p><div class="xm-pic">${memory}</div></section>` : ''}
       </main>`;
     if (treeOff) treeOff();
     if (xmas) { treeOff = mountTree(root.querySelector('#xm-box'), { pid: p.id, getState: env.getState, mutate: env.mutate, stars, fresh, newExtras: freshExtras }); fresh = 0; freshExtras = []; }

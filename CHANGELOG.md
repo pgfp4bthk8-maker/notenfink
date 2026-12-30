@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.77.0 – 30.12.2026
+- **Neu: Das Silvester-Feuerwerk!** Bis zum 6. Januar sammelst du mit jedem Stern eine Rakete für deine eigene große Show über der verschneiten Stadt – mit Countdown, Kirchenglocke und der neuen Jahreszahl am Himmel.
+- **Startgeschenk:** Für je 10 Sterne, die du schon hast, bekommst du sofort eine Rakete. Deine Sterne bleiben dir natürlich.
+- Beim Feuerwerk zählt jeder Durchgang, auch bei Stücken, die du schon kannst (dasselbe Stück bis zu 3-mal am Tag). Alles seit dem 27. Dezember zählt schon mit.
+- 14 Überraschungen warten: neue Raketen-Formen wie Herzen, Sterne und Finken, Himmelslaternen und Freunde, die zum Zuschauen kommen. Danach gibt es goldene Raketen.
+- Tippe in den Himmel, dann steigt deine Rakete. Tippe auch deinen Fink und seine Freunde an!
+- **Melodie-Feuerwerk:** Auld Lang Syne und Ode an die Freude als Raketen – hoher Ton, hohe Rakete.
+- **Meine eigene Show:** Stell bis zu 16 Raketen selbst zusammen.
+- Weihnachten ist vorbei: Dein geschmückter Baum bleibt als Erinnerung im Fink-Album.
+
 ## 0.76.0 – 30.12.2026
 - **Sieben weitere Stücke mit Orchester!** Den Knopf „🎻 Mit Orchester“ gibt es jetzt auch bei Trumpet Voluntary, Tochter Zion, der Paukenschlag-Sinfonie, den Piraten auf dem Trockenen, dem Zirkusmarsch, Amazing Grace und Auld Lang Syne.
 - In der Liederliste erkennst du alle Stücke mit Orchester jetzt am Schild „🎻 Mit Orchester“.

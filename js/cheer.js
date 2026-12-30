@@ -11,6 +11,7 @@
 import { wholeStars, goalProgress, mutate, getState } from './store.js';
 import { earnItems, finchLook, toggleWear, setFeather, featherColors, finchState } from './album.js';
 import { xmasSeason, treeBalls, treeSvg, MAX_BALLS, EXTRAS, giftCount } from './xmas.js';
+import { silvesterSeason, eventStars, silvesterCrossed } from './silvester.js';
 import { finchSvg, setFinchWear } from './finch.js';
 import { createWhistle } from './ear.js';
 import { loadSettings } from './settings.js';
@@ -22,7 +23,7 @@ const BALL_STEP = 10;   // Weihnachtskugeln: bei jeder 10. Kugel groß feiern (N
 export function cheerBefore(d, pid) {
   const p = d.profiles.find((x) => x.id === pid);
   const g = p ? goalProgress(d, p) : null;
-  return { stars: wholeStars(d, pid), goal: !!(g && g.done) };
+  return { stars: wholeStars(d, pid), goal: !!(g && g.done), event: silvesterSeason() ? eventStars(d, pid) : null };
 }
 
 /**
@@ -61,6 +62,12 @@ export function cheerAfter(before, d, pid, { stage = null } = {}) {
     const parts = [g.goal.minutes ? `${g.w.minutes} Minuten` : '', g.goal.days ? `an ${g.w.days} Tagen` : ''].filter(Boolean).join(' ');
     cards.push({ kicker: '🏁 Wochenziel geschafft!', title: 'Super geübt diese Woche!', text: parts ? `Du hast ${parts} geübt.` : '',
       pic: `<div class="ch-signed">${finchSvg(230, 'happy', look)}<span class="ch-sign">🏁</span></div>` });
+  }
+  // Silvester-Feuerwerk (seit 0.77.0): neue Raketen-Formen und Überraschungen
+  if (before.event != null && silvesterSeason()) {
+    silvesterCrossed(before.event, eventStars(d, pid)).forEach((u) => cards.push({ kicker: '🎆 Neu für dein Feuerwerk!', title: u.name,
+      text: `Für ${u.need} neue Sterne seit Weihnachten.`, pic: `<div class="ch-signed">${finchSvg(230, 'happy', look)}<span class="ch-sign">${u.icon}</span></div>`,
+      link: { href: '#/silvester', label: 'Zum Feuerwerk ›' } }));
   }
   if (xmasSeason()) {
     const tree = () => `<div class="ch-tree">${treeBallsSvg(p, stars, before.stars)}</div>`;
