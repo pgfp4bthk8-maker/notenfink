@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.78.1 – 30.12.2026
+- **Mikrofon bleibt stumm:** Kommt auf dem iPad nichts vom Mikrofon an, probiert die App jetzt mehrere Wege, auch andere eingebaute Mikrofone. Das kann ein paar Sekunden dauern.
+- Hilft das alles nicht, steht unter der Meldung eine Technik-Zeile. Ein Bildschirmfoto davon hilft, die Ursache zu finden.
+
 ## 0.78.0 – 30.12.2026
 - **Die große Reise des Finken** beginnt am 7. Januar! Jeder Stern bringt deinen Finken einen Kilometer weiter: vom Winterwald über Paris und das Meer bis zum Mond.
 - **Zwölf Orte, zwölf Freunde:** An jedem Ort wartet eine Postkarte mit einem Bild zum Antippen. Eule, Troll, Nessie und die anderen haben alle eine eigene Stimme.

@@ -113,6 +113,12 @@ export function primeCheer() {
   if (whistle || !loadSettings().cheerSound) return;
   whistle = createWhistle({ transpose: 0, shift: 0 }).catch(() => { whistle = null; return null; });
 }
+/** Ton-Kanal des Pfiffs schließen (seit 0.78.1, wenn das Mikrofon stumm bleibt); der nächste Fingertipp legt ihn neu an */
+export function quietCheer() {
+  const w = whistle;
+  whistle = null;
+  if (w) w.then((x) => { if (x) x.close(); }).catch(() => {});
+}
 // Kurzes Jubeln aufwärts: g'' c''' e''' g''' (Vogel, unter 1 s), notiert = klingend
 const JUBEL = [{ m: 79, at: 0, dur: 110 }, { m: 84, at: 120, dur: 110 }, { m: 88, at: 240, dur: 110 }, { m: 91, at: 360, dur: 420 },
   { m: 88, at: 800, dur: 90, vol: 0.7 }, { m: 91, at: 900, dur: 380 }];
