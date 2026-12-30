@@ -70,8 +70,9 @@ import { viewShare } from './share.js';
 import { viewPrint } from './print-view.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
+import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.76.0';
+export const APP_VERSION = '0.77.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -291,7 +292,13 @@ function albumGift(p) {
   const balls = xmasSeason() ? newBalls(p, stars) : 0;
   const extras = xmasSeason() ? newExtras(p, stars) : [];   // Winterwelt (seit 0.33.0)
   const feathers = newFeathers(p, stars);                    // Federfarben (seit 0.58.0)
-  return (list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '')
+  // Silvester-Feuerwerk (seit 0.77.0): in der Event-Zeit immer oben, mit neuen Raketen und Überraschungen
+  let fire = '';
+  if (silvesterSeason()) {
+    const s = silvesterState(getState(), p.id), n = silvesterNews(p, s);
+    fire = `<a class="album-gift" href="#/silvester">🎆 <b>Silvester-Feuerwerk:</b> Du hast ${s.rockets} Raketen${n.first || !n.rockets ? '' : `, ${n.rockets} neue`}${n.unlocks.length ? ` und neu: ${n.unlocks.slice(0, 3).map((u) => `${u.icon} ${esc(u.name)}`).join(', ')}${n.unlocks.length > 3 ? ` und ${n.unlocks.length - 3} mehr` : ''}` : ''} – Show starten ›</a>`;
+  }
+  return fire + (list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '')
     + (feathers ? `<a class="album-gift" href="#/album">🎨 <b>${feathers === 1 ? 'Eine neue Federfarbe' : `${feathers} neue Federfarben`}</b> für deinen Fink – ausprobieren ›</a>` : '')
     + (balls ? `<a class="album-gift" href="#/album">🎄 <b>${balls === 1 ? 'Eine neue Kugel' : `${balls} neue Kugeln`}</b> für deinen Weihnachtsbaum – schmücken ›</a>` : '')
     + (extras.length ? `<a class="album-gift" href="#/album">❄️ <b>Neu in deiner Winterwelt:</b> ${extras.map((e) => esc(`${e.icon} ${e.name}`)).join(', ')} – ansehen ›</a>` : '');
@@ -2241,6 +2248,7 @@ async function route() {
     keepAwake(false);
     cleanup.push(viewAlbum(app, { profile: currentProfile(), mutate, getState, onWear: (w) => setFinchWear(w) }));
   }
+  else if (parts[0] === 'silvester') { keepAwake(false); cleanup.push(viewSilvester(app, { profile: currentProfile(), mutate, getState })); }
   else if (parts[0] === 'aufwaermen') {
     if (isGuitar()) { location.replace('#/'); return; }   // Gitarre: Aufwärmen kommt später (Plan docs/plan-gitarre.md)
     keepAwake(true);

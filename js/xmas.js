@@ -61,10 +61,15 @@ export const SPOTS = makeSpots();
 export const MAX_BALLS = Math.min(50, SPOTS.length);
 const defaultColor = (i) => COLORS[(i * 3) % COLORS.length].id;
 
-/** Weihnachtszeit: 1. Dezember bis 6. Januar */
+/** Weihnachtszeit: 1. bis 26. Dezember; danach kommt das Silvester-Feuerwerk (seit 0.77.0, js/silvester.js) */
 export function xmasSeason(date = new Date()) {
   const m = date.getMonth() + 1, d = date.getDate();
-  return m === 12 || (m === 1 && d <= 6);
+  return m === 12 && d <= 26;
+}
+/** Nach Weihnachten bleibt der Baum als Erinnerung stehen, so wie er zuletzt war (seit 0.77.0); null = es gab keinen */
+export function treeMemory(p) {
+  const n = p && isObj(p.xmas) && Number.isInteger(p.xmas.seenAt) ? p.xmas.seenAt : 0;
+  return n > 0 ? treeSvg(treeBalls(p, n), { stars: n }) : null;
 }
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
