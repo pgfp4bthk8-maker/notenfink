@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.75.1 – 30.12.2026
+- **Aufnahme als Datei speichern: sicherer gegen leere Dateien.** Auf dem iPad konnte eine gespeicherte Aufnahme leer ankommen. Die App prüft die Datei jetzt vorher und zeigt an, wie lang sie ist. Klappt das Mischen auf dem üblichen Weg nicht, erstellt sie die Datei auf einem zweiten Weg.
+- Ist in einer Aufnahme wirklich nichts zu hören, sagt die App das jetzt, statt eine leere Datei zu speichern.
+- In der App vom Home-Bildschirm gibt es beim Speichern nur noch „📤 Teilen“. Dort kannst du „In Dateien sichern“ wählen.
+
 ## 0.75.0 – 30.12.2026
 - **Neu: Spielen mit Orchester!** Bei drei Stücken gibt es jetzt den Knopf „🎻 Mit Orchester“: In der Halle des Bergkönigs, Ode an die Freude und Te Deum. Du bist Solist, die App spielt ein ganzes Orchester dazu – mit Streichern, Bläsern, Harfe, Pauken, Trommeln und Becken.
 - Zuerst spielt das Orchester vier Takte allein. Zähle die Pausen mit dem Ball mit, dann kommst du.

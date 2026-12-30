@@ -19,6 +19,10 @@ const SEARCH_AFTER = 700;
 const MAX_SHIFT = 400;      // weicht die Fundstelle mehr ab, gilt die Uhr
 const REC_PEAK = 0.6;       // Aufnahme beim Abspielen auf diese Spitze anheben (höchstens × 12)
 const ACC_PEAK = 0.4;
+const SILENT = 0.002;       // leiser ist die ganze Datei nicht: dann gilt sie als leer (seit 0.75.1)
+const WAV_RATE = 32000;     // Ersatz-Datei, wenn der Browser beim Mischen nichts aufnimmt
+
+const NOTHING = 'In dieser Aufnahme ist nichts zu hören. Bitte noch einmal spielen und dabei prüfen, ob oben neben dem 🎤 der Balken ausschlägt.';
 
 const mixers = new Set();
 /** Alle Wiedergaben anhalten (beim Üben still, Regel 2) */
@@ -52,6 +56,22 @@ function peak(buf) {
     for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > p) p = v; }
   }
   return p;
+}
+
+// AudioBuffer → WAV (16 Bit)
+function wavBlob(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, bytes = n * ch * 2;
+  const v = new DataView(new ArrayBuffer(44 + bytes));
+  const text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); text(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true);
+  v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, bytes, true);
+  const data = [];
+  for (let c = 0; c < ch; c++) data.push(buf.getChannelData(c));
+  let at = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { v.setInt16(at, Math.max(-1, Math.min(1, data[c][i])) * 32767, true); at += 2; }
+  return new Blob([v], { type: 'audio/wav' });
 }
 
 /** Stelle des Musikbeginns in der Aufnahme (ms) – erster erkannter Ton, sonst nach den Uhren */
@@ -132,7 +152,7 @@ export function mountMixer(el, opts) {
 
   async function load() {
     if (!ctx) ctx = audioCtx();
-    if (ctx.state === 'suspended') await ctx.resume();
+    if (ctx.state !== 'running') await ctx.resume();   // auch 'interrupted' (Safari)
     if (!recBuf) {
       recBuf = await decode(ctx, await opts.entry.blob.arrayBuffer());
       start = findStart(recBuf, opts.entry.sync, opts.minHz, opts.maxHz);
@@ -152,7 +172,7 @@ export function mountMixer(el, opts) {
   }
 
   // Graph: Aufnahme und Begleitung → Lautstärke → Kompressor → dest. Begleitung startet bei „start“ ms der Aufnahme.
-  function graph(dest, from, at) {
+  function graph(dest, from, at, ctx = dest.context) {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -8; comp.ratio.value = 6;
     comp.connect(dest);
@@ -228,9 +248,23 @@ export function mountMixer(el, opts) {
     if (was) play();
   }));
 
+  // Ist in der Datei wirklich etwas zu hören? → { ms, peak } oder null (nicht lesbar)
+  async function inspect(blob) {
+    if (!blob || !blob.size) return null;
+    if (!ctx) ctx = audioCtx();
+    try { const b = await decode(ctx, await blob.arrayBuffer()); return { ms: b.duration * 1000, peak: peak(b) }; } catch (e) { return null; }
+  }
+  // Mischen ohne MediaRecorder: ausrechnen statt mitlaufen lassen, Ergebnis als WAV (größer, geht aber überall)
+  async function mixWav() {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OAC(2, Math.ceil((duration() / 1000 + 0.3) * WAV_RATE), WAV_RATE);
+    graph(off.destination, 0, 0);
+    return wavBlob(await off.startRendering());
+  }
+
   // Fertige Datei zum Teilen oder Herunterladen anbieten
-  function offer(blob, type) {
-    const ext = /mp4|m4a|aac/.test(type) ? 'm4a' : /webm/.test(type) ? 'webm' : 'audio';
+  function offer(blob, type, ms) {
+    const ext = /wav/.test(type) ? 'wav' : /mp4|m4a|aac/.test(type) ? 'm4a' : /webm/.test(type) ? 'webm' : 'audio';
     const d = new Date();
     const name = `${slug(opts.title)}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.${ext}`;
     const file = window.File ? new File([blob], name, { type }) : blob;
@@ -238,24 +272,37 @@ export function mountMixer(el, opts) {
     outUrl = URL.createObjectURL(blob);
     const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [file] }));
     const out = $('.mix-out');
-    out.innerHTML = `${canShare ? '<button class="chip on mix-share" type="button">📤 Teilen</button>' : ''}<a class="chip" href="${outUrl}" download="${esc(name)}">⬇️ Herunterladen</a>`;
+    // In der App vom Home-Bildschirm geht „Herunterladen“ in Safari nicht zuverlässig – dort nur „Teilen“ (→ „In Dateien sichern“)
+    const link = !(canShare && navigator.standalone);
+    out.innerHTML = `${canShare ? '<button class="chip on mix-share" type="button">📤 Teilen</button>' : ''}${link ? `<a class="chip" href="${outUrl}" download="${esc(name)}">⬇️ Herunterladen</a>` : ''}`;
     out.hidden = false;
-    msg.textContent = `Fertig: ${name} (${(blob.size / 1048576).toFixed(1)} MB)`;
+    msg.textContent = `Fertig: ${name} (${ms ? `${fmtTime(ms)}, ` : ''}${(blob.size / 1048576).toFixed(1)} MB)`;
     if (canShare) out.querySelector('.mix-share').addEventListener('click', () => {
-      navigator.share({ files: [file], title: opts.title }).catch(() => { /* abgebrochen */ });
+      navigator.share({ files: [file], title: opts.title }).catch((e) => { if (!e || e.name !== 'AbortError') msg.textContent = 'Das Teilen hat nicht geklappt. Bitte noch einmal versuchen.'; });
     });
   }
 
   // Gemischt speichern: einmal stumm in Echtzeit durchspielen und mit MediaRecorder aufnehmen (m4a, Chrome: webm)
   $('.mix-save').addEventListener('click', async () => {
     if (exporting) { exporting.cancel(); return; }
-    if (plain) { pause(); offer(opts.entry.blob, opts.entry.mime || opts.entry.blob.type || 'audio/mp4'); return; }
+    if (plain) {
+      if (busy) return;
+      pause();
+      busy = true;
+      msg.textContent = '⏳ Prüfe die Aufnahme …';
+      const info = await inspect(opts.entry.blob);
+      busy = false;
+      if (!info || info.peak < SILENT) { msg.textContent = NOTHING; return; }
+      offer(opts.entry.blob, opts.entry.mime || opts.entry.blob.type || 'audio/mp4', info.ms);
+      return;
+    }
     if (busy || !window.MediaRecorder) { if (!window.MediaRecorder) msg.textContent = 'Dieser Browser kann keine Datei mischen.'; return; }
     pause();
     busy = true;
     msg.textContent = '⏳ Bereite vor …';
     try { await load(); } catch (e) { busy = false; msg.textContent = 'Die Aufnahme ließ sich nicht öffnen.'; return; }
     busy = false;
+    if (peak(recBuf) < SILENT) { msg.textContent = NOTHING; return; }
     const md = ctx.createMediaStreamDestination();
     const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
     let recorder;
@@ -273,11 +320,20 @@ export function mountMixer(el, opts) {
     saveBtn.textContent = '■ Abbrechen';
     const finish = () => { clearTimeout(timer); clearInterval(uiTimer); stopGraph(g); mute.disconnect(); exporting = null; saveBtn.textContent = '💾 Gemischt speichern'; };
     exporting = { cancel() { cancelled = true; try { recorder.stop(); } catch (e) { /* schon aus */ } finish(); msg.textContent = 'Abgebrochen.'; } };
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       if (cancelled) return;
       finish();
       const type = recorder.mimeType || mime || 'audio/mp4';
-      offer(new Blob(chunks, { type }), type);
+      busy = true;
+      msg.textContent = '⏳ Prüfe die Datei …';
+      const blob = new Blob(chunks, { type });
+      const info = await inspect(blob);
+      try {
+        // leer, stumm oder abgeschnitten (seit 0.75.1): dann ausrechnen statt mitschneiden
+        if (info && info.peak >= SILENT && info.ms >= total * 0.95) offer(blob, type, info.ms);
+        else offer(await mixWav(), 'audio/wav', total);
+      } catch (e) { msg.textContent = 'Das Mischen hat nicht geklappt. Bitte noch einmal versuchen.'; }
+      busy = false;
     };
     recorder.start();
     uiTimer = setInterval(() => { msg.textContent = `🎚️ Mische … ${fmtTime((ctx.currentTime - at) * 1000)} / ${fmtTime(total)}`; }, 250);
