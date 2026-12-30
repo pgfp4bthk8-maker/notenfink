@@ -489,7 +489,16 @@ export function backupStatus() {
 export const REC_PREFIX = 'aufnahme|';
 export const recKey = (pid, song, slot) => `${REC_PREFIX}${pid}|${song}|${slot}`;
 export async function saveRecording(key, rec) { await putKey(key, rec); }
-export async function loadRecording(key) { try { return (await getKey(key)) || null; } catch (e) { return null; } }
+// Seit 0.75.1 mit einer frischen Kopie im Arbeitsspeicher: Safari gibt Blobs direkt aus IndexedDB teils leer weiter (Teilen, Datei)
+export async function loadRecording(key) {
+  try {
+    const v = await getKey(key);
+    if (!v) return null;
+    if (!(v.blob instanceof Blob)) return v;
+    const data = await v.blob.arrayBuffer();
+    return { ...v, blob: new Blob([data], { type: v.mime || v.blob.type || 'audio/mp4' }) };
+  } catch (e) { return null; }
+}
 async function recordingKeys() {
   const t = (await db()).transaction(STORE, 'readonly');
   const keys = await req(t.objectStore(STORE).getAllKeys());
