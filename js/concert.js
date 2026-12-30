@@ -63,7 +63,7 @@ function keyAccs(txt) {
  * Alle Töne eines ABC der Reihe nach: visit({ at, len (Stelle und Länge des Vorzeichens im Text), base (MIDI des
  * Stammtons), acc (geltendes Vorzeichen) }). Gibt visit eine Zahl zurück, gilt sie ab hier als Vorzeichen.
  */
-function walkNotes(abc, visit) {
+export function walkNotes(abc, visit) {
   const voices = new Map();
   let headKey = {}, cur = null, pos = 0;
   const voice = (id) => { if (!voices.has(id)) voices.set(id, { key: headKey, bar: {}, tie: null }); cur = voices.get(id); };

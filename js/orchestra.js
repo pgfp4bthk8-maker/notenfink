@@ -9,6 +9,7 @@
 // Klangbereiche der MP3 (klingend, MIDI): RANGES – jede Note muss darin liegen, sonst bricht abcjs das Laden ab.
 
 import { PERC, dyn, MORE } from './orchestra-scores.js';   // sieben weitere Stücke (seit 0.76.0)
+import { walkNotes } from './concert.js';
 
 const T = -2;   // B-Noten → klingend
 
@@ -245,26 +246,54 @@ function solo(music, o) {
   return [...music.slice(0, -1), `${last} ${music[0]}`, ...music.slice(1)];
 }
 
-/** Das Lied mit Vorspiel: Pausentakte vor der ersten Note */
-export function introAbc(abc, o) {
+// ---------- Orchester in einer anderen Tonart (seit 0.80.0: Cello, Gitarre, Blockflöte) ----------
+// Diese Instrumente lesen die Lieder in eigenen Tonarten, das Orchester zieht mit. from = { key: K:-Zeile, in der die
+// Partitur geschrieben ist, shift: Halbtöne vom Notenbild der Trompete zum klingenden Ton des Kindes }.
+/** Verschiebung des Orchesters auf dem kürzesten Weg (-5 … +6 Halbtöne); shift -2 = wie bei der Trompete → 0 */
+export const orchestraShift = (shift) => ((((shift - T + 5) % 12) + 12) % 12) - 5;
+const SIGN = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' };
+// Ein Abschnitt einer Stimme: Töne außerhalb des Klangbereichs eine Oktave umlegen. Zu hoch → möglichst der ganze
+// Abschnitt (Melodien bleiben in einem Stück), zu tief → nur der einzelne Ton (wie Bass-Spieler es auch machen).
+// Jeder Ton bekommt sein Vorzeichen ausdrücklich, dann ist die Tonart der Zeile gleichgültig.
+function fit(music, key, shift, [, lo, hi]) {
+  const pre = `${key}\n`, notes = [];
+  walkNotes(pre + music, (n) => { notes.push({ ...n, at: n.at - pre.length, p: n.base + n.acc + shift }); });
+  const down = notes.some((n) => n.p > hi) && notes.every((n) => n.p - 12 >= lo) ? -12 : 0;
+  return notes.reduceRight((abc, n) => {
+    const p = n.p + down, move = down + (p > hi ? -12 : p < lo ? 12 : 0);
+    const old = /^[A-Ga-g][,']*/.exec(abc.slice(n.at + n.len))[0];
+    const oct = Math.floor((n.base + move) / 12) - 5, L = old[0].toUpperCase();
+    const txt = `${SIGN[n.acc]}${oct > 0 ? L.toLowerCase() + "'".repeat(oct - 1) : L + ','.repeat(-oct)}`;
+    return abc.slice(0, n.at) + txt + abc.slice(n.at + n.len + old.length);
+  }, music);
+}
+
+/** Das Lied mit Vorspiel: Pausentakte vor der ersten Note; ownLine: in eigener Zeile (Tabulatur wird nicht neu umbrochen) */
+export function introAbc(abc, o, ownLine = false) {
   const { head, key, music } = split(abc);
   const notes = solo(music, o);
-  return [...head, key, `"^Vorspiel: ${o.bars} Takte Pause"${o.intro.trim()} ${notes[0]}`, ...notes.slice(1)].join('\n');
+  // Zeilenwechsel nur am Taktstrich: Beim Auftakt bleibt der letzte, unvollständige Pausentakt bei den Noten
+  const rests = ownLine ? o.intro.trim().replace(/^(.*\|)/, '$1\n') : `${o.intro.trim()} `;
+  return [...head, key, `"^Vorspiel: ${o.bars} Takte Pause"${rests}${ownLine ? ' ' : ''}${notes[0]}`, ...notes.slice(1)].join('\n');
 }
 
 /**
  * Partitur zum Abspielen (nicht angezeigt): Stimme 0 = Melodie des Kindes (immer stumm, voicesOff [0]: beim
  * Vorspielen kommt sie lauter aus den angezeigten Noten dazu),
  * danach das Orchester. inst: Instrument des Kindes (Klang und Transposition der Melodie). midiTranspose im Player: 0.
+ * from: Tonart des Orchesters, wenn das Kind in einer anderen liest (siehe oben), sonst null.
  */
-export function orchestraAbc(abc, o, inst) {
+export function orchestraAbc(abc, o, inst, from = null) {
   const { head, key, music } = split(abc);
   const tune = solo(music, o).join(' ').replace(/"[^"]*"/g, '');
   const out = [...head, key, 'V:0', `%%MIDI program ${inst.program}`, `%%MIDI transpose ${inst.transpose}`, `${o.intro.trim()} !f!${tune.trim()}`];
+  const d = from ? orchestraShift(from.shift) : 0;
   parts(o).forEach((v, i) => {
-    out.push(`V:${i + 1}${v.program === PERC ? ' clef=perc' : ''}`);
-    out.push(`%%MIDI program ${v.program}`, `%%MIDI transpose ${v.program === PERC ? 0 : T + 12 * (v.octave || 0)}`);
-    out.push(v.music.map((m, k) => m || (o.restEnd && k === v.music.length - 1 ? o.restEnd : o.rest)).join(' ').replace(/\s+/g, ' ').trim());
+    const drum = v.program === PERC, tr = drum ? 0 : T + d + 12 * (v.octave || 0);
+    const line = (m) => (from ? fit(m, from.key, tr, drum ? ['', 0, 127] : RANGES[v.program]) : m);
+    out.push(`V:${i + 1}${drum ? ' clef=perc' : ''}`);
+    out.push(`%%MIDI program ${v.program}`, `%%MIDI transpose ${tr}`);
+    out.push(v.music.map((m, k) => (m && line(m)) || (o.restEnd && k === v.music.length - 1 ? o.restEnd : o.rest)).join(' ').replace(/\s+/g, ' ').trim());
   });
   return out.join('\n');
 }

@@ -11,9 +11,9 @@
 - Nach der Hörprobe (30.12.2026): Pauken und Becken kräftiger, dazu Trommeln und Triangel; kleiner Konzertsaal-Hall.
 - Seit 0.76.0 (Nutzer-Wahl 30.12.2026) sieben weitere Stücke: Trumpet Voluntary, Tochter Zion, Paukenschlag, Piraten, Zirkusmarsch, Amazing Grace, Auld Lang Syne. Weihnachtslieder bewusst noch nicht.
 - Das Te Deum ist kurz und läuft deshalb zweimal: erst kleine, dann volle Besetzung.
+- Seit 0.80.0 (Nutzer-Entscheidung 30.12.2026) auch für Cello, Gitarre und Blockflöte: Das Orchester wandert in die Tonart, die das Kind liest. Keine neuen Klänge; Töne außerhalb des Klangbereichs rücken eine Oktave.
 
 **Bewusst später oder gar nicht:**
-- Cello, Gitarre und Blockflöte
 - Schalter für das Vorspiel, weitere Stücke, Anzeige der Orchesterstimmen
 
 **Annahmen:**
