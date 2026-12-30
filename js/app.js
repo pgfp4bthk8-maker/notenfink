@@ -72,7 +72,7 @@ import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.j
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.77.0';
+export const APP_VERSION = '0.77.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -253,9 +253,21 @@ const SIM_QUIET = 0.1;   // Lautstärke-Faktor für ?sim=leise (ergibt Effektivw
 const simMode = () => { const q = (location.hash.split('?')[1] || ''); const m = /(?:^|&)sim(?:=([^&]*))?/.exec(q); return m ? (m[1] || 'ok') : null; };
 
 async function getListener() {
-  if (listener) return listener;
+  // Vor jedem Durchgang prüfen, ob das Mikrofon noch etwas liefert (seit 0.77.1, Fehler am iPad 30.12.2026: Aufnahme stumm,
+  // alle Noten rot). Sonst einmal ganz neu öffnen; bleibt es stumm → Fehler „mikrofon-stumm“ statt falscher Bewertung.
+  if (listener && await listener.alive()) return listener;
+  closeListener();
+  const fresh = await openListener();
+  if (await fresh.alive(2500)) return fresh;
+  closeListener();
+  const again = await openListener();
+  if (await again.alive(2500)) return again;
+  closeListener();
+  throw new Error('mikrofon-stumm');
+}
+async function openListener() {
   // ?sim=leise (seit 0.58.1): spielt so leise wie in den Messdaten vom 19.12.2026 (Effektivwert ≈ 0,0045)
-  listener = await createListener({ sim: !!simMode(), reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET : 1,
+  listener = await createListener({ sim: !!simMode(), simDead: ['stumm', 'ausfall'].includes(simMode()) ? simMode() : false, reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET : 1,
     a4: prefs().a4, transpose: instrument.transpose,
     minHz: instrument.minHz, maxHz: instrument.maxHz, timbre: instrument.id, chroma: isGuitar() });   // Gitarre: Akkord-Erkennung (seit 0.54.0)
   return listener;
@@ -263,6 +275,7 @@ async function getListener() {
 function closeListener() { if (listener) { listener.close(); listener = null; } }
 
 const MIC_ERRORS = {
+  'mikrofon-stumm': '🎤 Vom Mikrofon kommt gerade nichts an. Bitte Kopfhörer kurz aus- und wieder einstecken, andere Apps mit Mikrofon oder Anrufe beenden und noch einmal auf „Los“ tippen. Hilft das nicht: App ganz schließen und neu öffnen.',
   'mikrofon-verweigert': 'Das Mikrofon ist nicht erlaubt. Auf dem iPad: in Safari links in der Adresszeile auf „aA“ → Website-Einstellungen → Mikrofon → Erlauben. Bis dahin läuft die Übung ohne Zuhören.',
   'kein-mikrofon': 'Dieses Gerät oder dieser Browser gibt kein Mikrofon frei. Die Übung läuft ohne Zuhören.',
   'kein-audio': 'Dieser Browser kann keinen Ton verarbeiten. Die Übung läuft ohne Zuhören.',
@@ -1603,7 +1616,22 @@ function viewSong(id) {
   };
   if (ex) { $('#newnotes').addEventListener('click', newNotes); $('#again-new').addEventListener('click', newNotes); }
 
+  // Während das Mikrofon geprüft wird (seit 0.77.1, kann ein paar Sekunden dauern), ist „Los“ gesperrt
+  let starting = false;
   async function go() {
+    if (starting) return;
+    starting = true;
+    playBtn.disabled = true;
+    const slow = setTimeout(() => { msg.textContent = '🎤 Ich prüfe das Mikrofon …'; msg.hidden = false; }, 700);
+    try { await begin(() => clearTimeout(slow)); } finally {
+      clearTimeout(slow);
+      starting = false;
+      if (player && player.mode !== 'demo') playBtn.disabled = false;
+    }
+  }
+  // Seite inzwischen verlassen: nichts mehr starten, Mikrofon nicht offen lassen
+  const left = () => { if (playBtn.isConnected) return false; if (!document.getElementById('mic')) closeListener(); return true; };
+  async function begin(checked) {
     done.hidden = true;
     window.scrollTo({ top: 0 });
     const s = loadSettings();
@@ -1616,11 +1644,16 @@ function viewSong(id) {
       if (rec) { rec.cancel(); rec = null; }
       if (profile && s.record) {
         try {
-          const first = !listener;
+          const before = listener;
           const l = await getListener();
-          if (first) mountMicBadge($('#mic'), l);
+          checked(); msg.hidden = true;
+          if (left()) return;
+          if (l !== before) mountMicBadge($('#mic'), l);
           rec = l.startRecording();
-        } catch (e) { rec = null; /* ohne Mikrofon: spielen geht trotzdem, nur ohne Aufnahme */ }
+        } catch (e) {   // ohne Mikrofon: spielen geht trotzdem, nur ohne Aufnahme
+          rec = null; checked(); msg.hidden = true;
+          if (e && e.message === 'mikrofon-stumm') { msg.textContent = '🎤 Vom Mikrofon kommt gerade nichts an – dieser Durchgang wird nicht aufgenommen.'; msg.hidden = false; }
+        }
       }
       if (dmode === 'zusammen') { player.start(Number(tempo.value), null); return; }
       try {
@@ -1644,15 +1677,19 @@ function viewSong(id) {
     }
     if (s.listen) {
       try {
-        const first = !listener;
+        const before = listener;
         const l = await getListener();
+        checked();
+        if (left()) return;
         l.setA4(pr.a4);
-        if (first) mountMicBadge($('#mic'), l);
+        if (l !== before) mountMicBadge($('#mic'), l);
         listen = { listener: l, level: pr.level, latencyMs: s.latencyMs, simErrors: ['fehler', 'spaet', 'tief', 'schief'].includes(simMode()) ? simMode() : false };
         msg.hidden = true;
       } catch (e) {
+        checked();
         msg.textContent = micError(e);
         msg.hidden = false;
+        if (e && e.message === 'mikrofon-stumm') return;   // nicht ein ganzes Stück umsonst spielen lassen
       }
     }
     expectResult = !!listen;
@@ -1743,6 +1780,19 @@ function viewSong(id) {
     if (!abc && !own) return null;
     return { abc, voicesOff, midiTranspose, volume: vol, own };
   }
+  // Mikrofon wird mitten im Stück stumm (seit 0.77.1): anhalten, nichts bewerten, nichts speichern
+  const micWatch = setInterval(() => {
+    if (!expectResult || tapRun || !listener || !player || (player.state !== 'play' && player.state !== 'loading') || listener.silentFor() < 1500) return;
+    expectResult = false;
+    playStart = null;
+    player.stop();
+    closeListener();
+    msg.textContent = `Angehalten – nichts davon zählt. ${micError(new Error('mikrofon-stumm'))}`;
+    msg.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 400);
+  cleanup.push(() => clearInterval(micWatch));
+
   async function startRun(listen) {
     const plan = phonesPlan();
     const s = loadSettings();

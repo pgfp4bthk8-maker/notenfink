@@ -62,6 +62,9 @@ export async function createListener(opts = {}) {
   let sim = null;
   if (opts.sim) {
     sim = createSim(ctx, input, opts);
+    // ?sim=stumm: Mikrofon liefert von Anfang an nichts; ?sim=ausfall: leises Rauschen, nach 12 s ist es weg
+    if (opts.simDead === 'stumm') input.disconnect(analyser);
+    if (opts.simDead === 'ausfall') { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0.0003; o.connect(g).connect(input); o.start(); setTimeout(() => { try { input.disconnect(analyser); } catch (e) { /* schon zu */ } }, 12000); }
   } else {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { ctx.close(); throw new Error('kein-mikrofon'); }
     try {
@@ -79,6 +82,11 @@ export async function createListener(opts = {}) {
   const minHz = opts.minHz || 100;
   const maxHz = opts.maxHz || 1400;   // Blockflöte (seit 0.71.0): bis 2800
   let gate = 0.008;
+  // Stummes Mikrofon erkennen (seit 0.77.1): Ein echtes Mikrofon rauscht immer ein wenig. Kommt nur glatte Null an, hat das
+  // Gerät es stummgeschaltet (z. B. Kopfhörer eingesteckt, Anruf, andere App) – dann darf nichts bewertet werden.
+  // Die Simulation schweigt zwischen den Tönen von selbst; ?sim=stumm (opts.simDead) stellt den Ausfall nach.
+  const watchSilence = !opts.sim || !!opts.simDead;
+  let deadFrom = null, deadFrames = 0, heard = !watchSilence;
   let recDest = null;     // nur Simulation: Ziel, aus dem die Aufnahme liest       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
 
   function measure() {
@@ -98,13 +106,30 @@ export async function createListener(opts = {}) {
 
   function loop() {
     const f = measure();
+    if (watchSilence) {
+      if (f.rms > 1e-6 && ctx.state === 'running') { deadFrom = null; deadFrames = 0; heard = true; }
+      else { if (deadFrom === null) deadFrom = f.t; deadFrames++; }
+    }
     subs.forEach((fn) => fn(f));
     raf = requestAnimationFrame(loop);
   }
   raf = requestAnimationFrame(loop);
 
+  const broken = () => !!stream && (ctx.state !== 'running' || stream.getAudioTracks().some((t) => t.readyState !== 'live' || t.muted));
+  // Anzahl Messpunkte zählt mit: Rechnet das Gerät gerade (Orchester laden), liegen zwei Messpunkte weit auseinander
+  const silentFor = () => (deadFrom === null || deadFrames < 20 ? 0 : performance.now() - deadFrom);
   return {
     sim,
+    silentFor,
+    /** Kommt wirklich etwas an? Wartet höchstens ms, bis das Mikrofon das erste Mal rauscht → true/false */
+    async alive(ms = 1500) {
+      if (!watchSilence) return true;
+      const end = performance.now() + ms;
+      heard = false;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      while (!heard && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
+      return heard && !broken();
+    },
     // Rückruf für jeden Messpunkt; gibt eine Abmelde-Funktion zurück
     onFrame(fn) { subs.add(fn); return () => subs.delete(fn); },
     setA4(v) { a4 = v; },
