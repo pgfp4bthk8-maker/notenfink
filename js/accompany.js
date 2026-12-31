@@ -75,8 +75,8 @@ export function accConfig(n) {
   return { n, byFamily, families: Object.keys(byFamily), pattern, meters, focus: (st.chords || []).map((id) => shapeById(id).family) };
 }
 
-// Akkord eines Lieds → Familie im Lernpfad (C7 gibt es nicht als Griff: C reicht zum Begleiten)
-const FAMILY_OF = { C7: 'C', Cmaj7: 'C', Fmaj7: 'F', G9: 'G7', Am7: 'Am', Dm7: 'Dm', Em7: 'Em' };
+// Akkord eines Lieds → Familie im Lernpfad (C7 und F7 gibt es nicht als Griff: C und F reichen zum Begleiten)
+const FAMILY_OF = { C7: 'C', F7: 'F', Cmaj7: 'C', Fmaj7: 'F', G9: 'G7', Am7: 'Am', Dm7: 'Dm', Em7: 'Em' };
 export const chordFamily = (name) => FAMILY_OF[name] || name;
 /** Erste Begleit-Stufe, ab der alle Akkorde (Namen) bekannt sind – null = einer fehlt im Lernpfad */
 export function accStageOf(names) {

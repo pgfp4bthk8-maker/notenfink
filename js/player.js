@@ -24,7 +24,7 @@ const RENDER = {
   paddingleft: 10,
   paddingright: 10,
   wrap: { minSpacing: 1.6, maxSpacing: 2.6, preferredMeasuresPerLine: 4 },
-  format: { gchordfont: 'Helvetica 15 bold', annotationfont: 'Helvetica 13 bold' },   // Klavier-Akkorde und Griffe gut lesbar
+  format: { gchordfont: 'Helvetica 15 bold', annotationfont: 'Helvetica 13 bold', vocalfont: 'Helvetica 14' },   // Klavier-Akkorde und Griffe gut lesbar
 };
 
 // Mehrere Notensysteme übereinander (Duett, Trio, Begleiten): kleiner zeichnen, damit mehr Zeilen auf den Bildschirm

@@ -22,7 +22,7 @@ import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument,
   TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
 import { shownInfo } from './concert.js';
 import { CELLO_SHIFT, hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
-import { RECORDER_SHIFT, RECORDER_DUET_SHIFT, hasRecorderVersion, hasRecorderDuet, recorderSong, recorderStage, recorderDuetStage, recorderKey } from './recorder-songs.js';
+import { songShift, hasRecorderVersion, hasRecorderDuet, recorderSong, recorderStage, recorderDuetStage, recorderKey } from './recorder-songs.js';
 import { GUITAR_SHIFT, hasGuitarVersion, guitarSong, guitarStage, guitarKey } from './guitar-songs.js';
 import { BASS_KEY } from './cello-bass.js';
 import { loadNews, recentNews, newsHtml } from './news.js';
@@ -42,7 +42,7 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, isRecorder, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample, songStage } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, isRecorder, isVoice, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample, songStage } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
@@ -51,7 +51,8 @@ import {
   todoList, isTodo, toggleTodo, todoNote, setTodoNote, TODO_NOTE_MAX, setResultAlias,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
-import { fingering, gripPhrase, gripWord, usesSlide, hasGrips } from './notehelp.js';
+import { fingering, gripPhrase, gripWord, usesSlide, hasGrips, createTone } from './notehelp.js';
+import { withLyrics } from './lyrics.js';
 // Knopf „Griffe“ unter den Noten: bei der Posaune „Zug“ (seit 0.38.0), bei der Klarinette nur „Namen“ (seit 0.39.0)
 const markWord = () => (!hasGrips() ? 'Namen' : usesSlide() ? 'Zug' : 'Griffe');
 const markModes = () => (hasGrips() ? MARK_MODES : ['', 'name']);
@@ -67,13 +68,18 @@ import { ACC_STAGES, accState, accExerciseId, accProgress, ACC_UNLOCK_RUNS } fro
 import { chordSvg, shapeById } from './guitar-chords.js';
 import { createTapListener } from './tap.js';
 import { viewShare } from './share.js';
+import { viewDrum, viewDrumStages, drumHome } from './drum-view.js';
+import { drumTitle, drumState, DRUM_STAGES, createHitFinder } from './drums.js';
+import { viewImport } from './import-view.js';
 import { viewPrint } from './print-view.js';
+import { viewSync } from './sync-view.js';
+import { placeSong, newTones } from './song-path.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.80.0';
+export const APP_VERSION = '0.81.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -113,7 +119,12 @@ DUETS.forEach((x) => {
   if (songById(s)) { OLD_OF[voiceId(x, 'A')] = s; NEW_OF[s] = voiceId(x, 'A'); }
 });
 const OTHER_NOTES = ['bruder-jakob'];   // zweistimmig ein Kanon in anderer Tonart: alte Aufnahmen passen nicht dazu
-const duetsOnly = () => !isCello() && !isGuitar() && !isRecorder();
+const isDrums = () => !!instrument.drums;   // Schlagzeug (seit 0.81.0): eigene Startseite und Ansichten, keine Tonhöhen
+// Blockflöte und Gesang (seit 0.81.0): Lieder und Duette in eigenen Tonarten (js/recorder-songs.js)
+const ownKeys = () => isRecorder() || isVoice();
+const duetsOnly = () => !isCello() && !isGuitar() && !ownKeys();
+// Liedtext unter den Noten, nur beim Gesang; Duett-Stimme → Text des Lieds
+const sungAbc = (abc, id) => (isVoice() ? withLyrics(abc, id.replace(/^zw-(.+)-[ab]$/, '$1')) : abc);
 const canonId = (id) => (duetsOnly() && NEW_OF[id]) || id;
 const oldIdOf = (id) => (duetsOnly() && OLD_OF[id]) || null;
 
@@ -149,7 +160,7 @@ function songFor(id) {
   // Gitarre (seit 0.53.0): Lied in C- oder G-Dur, Lage passend zum Gitarren-Lernpfad, gezupft
   if (song) return isCello() && hasCelloVersion(song) ? celloSong(song, currentStage(currentProfile()))
     : isGuitar() && hasGuitarVersion(song) ? guitarSong(song)
-    : isRecorder() && hasRecorderVersion(song) ? recorderSong(song) : song;   // Blockflöte (seit 0.71.0)
+    : ownKeys() && hasRecorderVersion(song) ? recorderSong(song) : song;   // Blockflöte (seit 0.71.0)
   if (id.startsWith('st-')) {
     const piece = getState().pieces.find((x) => `st-${x.id}` === id);
     return piece ? pieceSong(piece, { cello: isCello() }) : null;
@@ -160,7 +171,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
+const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || drumTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 // Knopf „📌 Zum Üben“ (seit 0.59.0) auf der Übe-Seite
@@ -383,12 +394,12 @@ function goalHome(p, d) {
 function trioHome(p, d) {
   const u = p ? unlockedStage(p) : 1;
   const list = DUETS.filter((x) => !x.natural).map((x) => ({ x, b: duetBass(x) })).filter((y) => y.b)
-    .map((y) => ({ ...y, st: stageOfPitches(y.b.pitches) }));
+    .map((y) => ({ ...y, ...placeSong(songFor(voiceId(y.x, 'C')), stageOfPitches(y.b.pitches)) }));
   if (!list.length) return '';
-  const cards = list.map(({ x, b, st }) => `
+  const cards = list.map(({ x, b, st, neu }) => `
       <a class="card" href="#/lied/${esc(voiceId(x, 'C'))}">
         <span class="card-title">${esc(x.title)}</span>
-        <span class="card-meta">${esc((BASS_KEY[b.key] || [b.key])[0])} · ${esc(timeSig(x.abc))}${st && st <= u ? '' : ` · ${st ? `ab Stufe ${st}` : 'noch nicht im Lernpfad'}`}</span>
+        <span class="card-meta">${esc((BASS_KEY[b.key] || [b.key])[0])} · ${esc(timeSig(x.abc))}${st <= u ? '' : ` · ab Stufe ${st}`}${neu ? ` · ${esc(neu)}` : ''}</span>
         ${p ? starsHtml(songResult(d, p.id, voiceId(x, 'C')).stars || 0) : ''}
       </a>`).join('');
   return `<section><h2>Zusammenspielen: A + B + Bass</h2>
@@ -402,12 +413,12 @@ function trioHome(p, d) {
 // „ab Stufe …“ – probieren darf das Kind sie trotzdem). Passend = alle Töne sind Griffe bis zur freigeschalteten Stufe.
 function celloSongsHome(p, d) {
   const u = p ? unlockedStage(p) : 1;
-  const list = SONGS.filter(hasCelloVersion).map((s) => ({ s, st: celloStage(s) }));
+  const list = pathSongs();
   const fits = (x) => x.st && x.st <= u;
   const card = (x) => `
       <a class="card" href="#/lied/${esc(x.s.id)}">
         <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${esc(celloKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        <span class="card-meta">${esc(celloKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ab Stufe ${x.st}`}${newMark(x)}</span>
         ${orchTag(x.s.id)}
         ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
       </a>`;
@@ -416,7 +427,7 @@ function celloSongsHome(p, d) {
   const pizz = !!stageConfig(currentStage(p)).pizz;
   const first = Math.min(...list.map((x) => x.st || 99));
   return (now.length ? `<section><h2>Lieder für deine Stufe</h2>
-      <p class="muted">Diese Lieder brauchen nur Griffe, die du schon kennst${pizz ? ' – gezupft (pizz.), bis du in Stufe 6 den Bogen nimmst' : ''}.</p>
+      <p class="muted">Diese Lieder brauchen nur Griffe, die du schon kennst (außer bei „neu“)${pizz ? ' – gezupft (pizz.), bis du in Stufe 6 den Bogen nimmst' : ''}.</p>
       <div class="cards">${now.map(card).join('')}</div></section>`
     : `<section><h2>Lieder</h2><p class="muted">Die ersten Lieder passen ab Stufe ${first} – dann kennst du genug Griffe auf der D-Saite.</p></section>`)
     + (later.length ? `<section><h2>Lieder für später</h2>
@@ -458,12 +469,12 @@ function accHome(p, d) {
 // Lieder für die Gitarre (seit 0.53.0, wie beim Cello): passende oben, die anderen mit „ab Stufe …“
 function guitarSongsHome(p, d) {
   const u = p ? unlockedStage(p) : 1;
-  const list = SONGS.filter(hasGuitarVersion).map((s) => ({ s, st: guitarStage(s) }));
+  const list = pathSongs();
   const fits = (x) => x.st && x.st <= u;
   const card = (x) => `
       <a class="card" href="#/lied/${esc(x.s.id)}">
         <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${esc(guitarKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
+        <span class="card-meta">${esc(guitarKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ab Stufe ${x.st}`}${newMark(x)}</span>
         ${orchTag(x.s.id)}
         ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
       </a>`;
@@ -471,7 +482,7 @@ function guitarSongsHome(p, d) {
   const later = list.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
   const first = Math.min(...list.map((x) => x.st || 99));
   return (now.length ? `<section><h2>🎵 Lieder für deine Stufe</h2>
-      <p class="muted">Diese Melodien brauchen nur Töne, die du schon kennst. Mit „Tabulatur“ siehst du unter den Noten, auf welcher Saite und in welchem Bund sie liegen.</p>
+      <p class="muted">Diese Melodien brauchen nur Töne, die du schon kennst (außer bei „neu“). Mit „Tabulatur“ siehst du unter den Noten, auf welcher Saite und in welchem Bund sie liegen.</p>
       <div class="cards">${now.map(card).join('')}</div></section>`
     : `<section><h2>🎵 Lieder</h2><p class="muted">Die ersten Lieder passen ab Stufe ${first} – dann kennst du genug Töne auf den hohen Saiten.</p></section>`)
     + (later.length ? `<section><h2>Lieder für später</h2>
@@ -485,7 +496,7 @@ function recorderSongsHome(p, d) {
   const u = p ? unlockedStage(p) : 1;
   const fits = (x) => x.st && x.st <= u;
   const byStage = (a, b) => (a.st || 99) - (b.st || 99) || a.s.title.localeCompare(b.s.title, 'de');
-  const meta = (x) => `${esc(recorderKey(x.s))} · ${esc(timeSig(x.s.abc))} · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`;
+  const meta = (x) => `${esc(recorderKey(x.s))} · ${esc(timeSig(x.s.abc))} · ab Stufe ${x.st}${newMark(x)}`;
   const card = (x) => `
       <a class="card" href="#/lied/${esc(x.s.id)}">
         <span class="card-title">${esc(x.s.title)}</span>
@@ -500,20 +511,21 @@ function recorderSongsHome(p, d) {
         ${orchTag(voiceId(x.s, 'A'))}
         ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x.s, v)).stars || 0)}`).join(' ')}</span>` : ''}
       </a>`;
-  const list = SONGS.filter(hasRecorderVersion).map((s) => ({ s, st: recorderStage(s) })).sort(byStage);
-  const duos = DUETS.filter(hasRecorderDuet).map((s) => ({ s, st: recorderDuetStage(s, voiceAbc(s.abc, 'A'), voiceAbc(s.abc, 'B')) })).sort(byStage);
+  const list = pathSongs().sort(byStage);
+  const duos = DUETS.filter(hasRecorderDuet).map((s) => ({ s, ...placeDuet(s) })).sort(byStage);
   const now = list.filter(fits), later = list.filter((x) => !fits(x));
   const first = Math.min(...list.map((x) => x.st || 99));
   return (now.length ? `<section><h2>🎵 Lieder für deine Stufe</h2>
-      <p class="muted">Diese Lieder brauchen nur Töne und Rhythmen, die du schon kennst.</p>
+      <p class="muted">Diese Lieder brauchen nur Töne und Rhythmen, die du schon kennst (außer bei „neu“).</p>
       <div class="cards">${now.map(card).join('')}</div></section>`
     : `<section><h2>🎵 Lieder</h2><p class="muted">Das erste Lied passt ab Stufe ${first} – dann kennst du genug Töne.</p></section>`)
     + (later.length ? `<section><h2>Lieder für später</h2>
-      <p class="muted">Hier fehlt dir noch etwas – probieren darfst du sie trotzdem. „Griffe“ zeigt unter den Noten, welche Löcher zu sind.</p>
+      <p class="muted">Hier fehlt dir noch etwas – probieren darfst du sie trotzdem.${isVoice() ? '' : ' „Griffe“ zeigt unter den Noten, welche Löcher zu sind.'}</p>
       <div class="cards">${later.map(card).join('')}</div></section>` : '')
-    + `<section><h2>Für zwei Blockflöten</h2>
-      <p class="muted">A ist die Melodie, B die zweite Stimme. Allein üben, mit der App oder zu zweit. Die Noten liegen höher als bei den
-        Liedern oben, damit auch die zweite Stimme auf die Flöte passt. Trompete und andere Instrumente passen hier nicht dazu.</p>
+    + `<section><h2>${isVoice() ? 'Zweistimmig singen' : 'Für zwei Blockflöten'}</h2>
+      <p class="muted">A ist die Melodie, B die zweite Stimme. Allein üben, mit der App oder zu zweit. ${isVoice() ? 'Trompete und andere Instrumente passen hier nicht dazu, sie spielen in anderen Tonarten.'
+        : `Die Noten liegen höher als bei den
+        Liedern oben, damit auch die zweite Stimme auf die Flöte passt. Trompete und andere Instrumente passen hier nicht dazu.`}</p>
       <div class="cards">${duos.map(duo).join('')}</div></section>`;
 }
 
@@ -544,15 +556,15 @@ function todoHome(p, d) {
 // die Cello, Gitarre und Blockflöte in eigenen Tonarten haben
 function orchIdOf(id) {
   const x = duetOf(id);
-  const own = isCello() ? hasCelloVersion : isGuitar() ? hasGuitarVersion : isRecorder() ? hasRecorderVersion : null;
+  const own = isCello() ? hasCelloVersion : isGuitar() ? hasGuitarVersion : ownKeys() ? hasRecorderVersion : null;
   const orchId = x ? (x.voice === 'A' && !isCello() && !isGuitar() ? x.duet.id : null) : own && own(songById(id)) ? `zw-${id}` : null;
   return orchId && orchestraFor(orchId) ? orchId : null;
 }
 // Tonart der Partitur und Weg zum klingenden Ton des Kindes (js/orchestra.js); null = Bläser, das Orchester bleibt, wie es ist
 function orchSource(id) {
-  if (!isCello() && !isGuitar() && !isRecorder()) return null;
+  if (!isCello() && !isGuitar() && !ownKeys()) return null;
   const x = duetOf(id);
-  const shift = x ? RECORDER_DUET_SHIFT[x.duet.id] : (isCello() ? CELLO_SHIFT : isGuitar() ? GUITAR_SHIFT : RECORDER_SHIFT)[id];
+  const shift = x ? songShift(x.duet.id) : isCello() ? CELLO_SHIFT[id] : isGuitar() ? GUITAR_SHIFT[id] : songShift(id);
   return { key: /^K:.*$/m.exec((x ? x.duet : songById(id)).abc)[0], shift: shift + inst().transpose };
 }
 // Kennzeichen „Mit Orchester“ auf den Liedkarten (seit 0.76.0, Nutzer-Wunsch 30.12.2026); id = Lied-Id der Stimme A
@@ -569,6 +581,30 @@ function markTodoCards(p) {
   });
 }
 
+// Lieder mit eigener Fassung (Cello, Gitarre, Blockflöte, Gesang) und ihr Platz im Lernpfad → [{ s, st, neu }]
+function pathSongs() {
+  const [has, stage] = isCello() ? [hasCelloVersion, celloStage] : isGuitar() ? [hasGuitarVersion, guitarStage] : [hasRecorderVersion, recorderStage];
+  return SONGS.filter(has).map((s) => ({ s, ...placeSong(songFor(s.id), stage(s)) }));
+}
+// Duett für zwei gleiche Instrumente (Blockflöte, Gesang): beide Stimmen müssen gehen
+function placeDuet(x) {
+  const st = recorderDuetStage(x, voiceAbc(x.abc, 'A'), voiceAbc(x.abc, 'B'));
+  const v = st ? 'A' : VOICES.find((k) => newTones(songFor(voiceId(x, k))).length) || 'A';
+  return placeSong(songFor(voiceId(x, v)), st);
+}
+const newMark = (x) => (x.neu ? ` · <b class="new-tone">${esc(x.neu)}</b>` : '');
+// Alle Stücke einer Lernpfad-Stufe für die Stufen-Seite (seit 0.81.0) → [{ id, title, key, abc, neu }]
+function stagePieces(n) {
+  let list;
+  if (isCello() || isGuitar() || ownKeys()) {
+    const keyOf = isCello() ? celloKey : isGuitar() ? guitarKey : recorderKey;
+    list = pathSongs().map((x) => ({ id: x.s.id, title: x.s.title, key: keyOf(x.s), abc: x.s.abc, stage: x.st, neu: x.neu }));
+    // Nur zweistimmig vorhanden (Zum Geburtstag)
+    if (ownKeys()) DUETS.filter((x) => hasRecorderDuet(x) && !songById(x.id.slice(3))).forEach((x) => { const q = placeDuet(x); list.push({ id: voiceId(x, 'A'), title: x.title, key: recorderKey(x), abc: x.abc, stage: q.st, neu: q.neu }); });
+  } else list = GROUPS.filter((g) => !!g.natural === isNatural()).reduce((all, g) => all.concat(groupSongs(g.id)), []);
+  return list.filter((x) => x.stage === n).sort((a, b) => (a.neu ? 1 : 0) - (b.neu ? 1 : 0) || a.title.localeCompare(b.title, 'de'));
+}
+
 // Lieder einer Gruppe für die Startseite (seit 0.65.0): zweistimmige Fassung statt der einstimmigen, sortiert nach
 // Schwierigkeit (erste Lernpfad-Stufe, ab der alles bekannt ist; Stimme A), bei gleicher Stufe nach dem Titel.
 const duetGroup = (x) => (x.id === 'zw-geburtstag' ? 'volkslieder' : (songById(x.id.slice(3)) || {}).group);
@@ -577,7 +613,7 @@ function groupSongs(group) {
     .map((s) => ({ id: s.id, title: s.title, key: shownInfo(s).key, abc: s.abc }))
     .concat(DUETS.filter((x) => duetGroup(x) === group)
       .map((x) => ({ id: voiceId(x, 'A'), title: x.title, key: shownInfo(x).key, abc: x.abc, duet: x })));
-  list.forEach((x) => { x.stage = songStage(x.duet ? voiceAbc(x.abc, 'A') : x.abc); });
+  list.forEach((x) => { const pl = placeSong(songFor(x.id), songStage(x.duet ? voiceAbc(x.abc, 'A') : x.abc)); x.stage = pl.st; x.neu = pl.neu; });
   return list.sort((a, b) => (a.stage || 99) - (b.stage || 99) || a.title.localeCompare(b.title, 'de'));
 }
 
@@ -587,11 +623,11 @@ function viewHome(earn = true) {
   // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
   // Cello (seit 0.48.0): eigene Lieder-Liste nach Stufe (celloSongsHome), keine Duette
   const nat = isNatural(), cello = isCello();
-  const groups = isRecorder() ? recorderSongsHome(p, d) : isGuitar() ? guitarSongsHome(p, d) : cello ? celloSongsHome(p, d) + trioHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g, gi) => {
+  const groups = isDrums() ? '' : ownKeys() ? recorderSongsHome(p, d) : isGuitar() ? guitarSongsHome(p, d) : cello ? celloSongsHome(p, d) + trioHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g, gi) => {
     const cards = groupSongs(g.id).map((x) => `
       <a class="card" href="#/lied/${esc(x.id)}">
         <span class="card-title">${esc(x.title)}</span>
-        <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))} · ${x.stage ? `ab Stufe ${x.stage}` : 'noch nicht im Lernpfad'}</span>
+        <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))} · ab Stufe ${x.stage}${newMark(x)}</span>
         ${orchTag(x.id)}
         ${!p ? '' : x.duet ? `<span class="duet-stars">${VOICES.concat(playsBass() && duetBass(x.duet) ? ['C'] : []).map((v) => `${v === 'C' ? 'Bass' : v} ${starsHtml(songResult(d, p.id, voiceId(x.duet, v)).stars || 0)}`).join(' ')}</span>`
     : starsHtml(songResult(d, p.id, x.id).stars || 0)}
@@ -610,7 +646,7 @@ function viewHome(earn = true) {
       ${p ? `<a class="home-finch" href="#/album" aria-label="Fink-Album">${finchSvg(96, 'normal', finchWear())}</a>` : finchSvg(96)}
       <div class="home-titles">
         <h1>${p ? `Hallo ${esc(p.name)}! <span class="home-inst" title="${esc(instLabel(instrument))}">${instIcon(choiceOf(p), 44)}</span>` : 'Notenfink'}</h1>
-        <p class="lead">Was möchtest du heute spielen?</p>
+        <p class="lead">Was möchtest du heute ${isVoice() ? 'singen' : 'spielen'}?</p>
         ${p ? `<p class="badges">
           <a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${starWord(totalStars(d, p.id))}</a>
           <span class="badge${st.today ? ' hot' : ''}">${st.days ? `🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge` : '🗓 Heute schon geübt?'}</span>
@@ -623,7 +659,7 @@ function viewHome(earn = true) {
     ${storageBanner()}
     <div id="album-gift">${p ? albumGift(p) : ''}</div>
     ${p ? goalHome(p, d) : ''}
-    <main class="home">${todoHome(p, d)}${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${piecesHome(p, d)}${groups}</main>
+    <main class="home">${isDrums() ? drumHome(p, d, { starsHtml, songResult }) + earHome(p, d) : `${todoHome(p, d)}${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${piecesHome(p, d)}${groups}`}</main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
   if (p) markTodoCards(p);
@@ -645,8 +681,8 @@ function exercisesHome(p, d) {
       </a>`;
   }).join('') + (isGuitar() ? '' : `<a class="card ex warm-card" href="#/aufwaermen">
         <span class="card-title">☀️ Aufwärmen</span>
-        <span class="card-meta">${isCello() ? 'Lockern, stimmen, lange Bogenstriche' : isRecorder() ? 'Atmen, Kopfstück, stimmen, lange Töne' : 'Atmen, Mundstück, stimmen, lange Töne'} – etwa 5 Minuten.</span>
-      </a>`) + `<a class="card ex tune-card" href="#/stimmen">
+        <span class="card-meta">${isCello() ? 'Lockern, stimmen, lange Bogenstriche' : isVoice() ? 'Atmen, summen, lange Töne' : isRecorder() ? 'Atmen, Kopfstück, stimmen, lange Töne' : 'Atmen, Mundstück, stimmen, lange Töne'} – etwa 5 Minuten.</span>
+      </a>`) + (isVoice() ? '' : `<a class="card ex tune-card" href="#/stimmen">
         <span class="card-title">🎚️ Stimmen</span>
         <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
       </a>${isGuitar() ? `<a class="card ex chordtest-card" href="#/akkord-test">
@@ -656,7 +692,7 @@ function exercisesHome(p, d) {
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
         ${starsHtml(songResult(d, p.id, blitzId(n)).stars || 0)}
-      </a>`;
+      </a>`);
   // Problem-Töne (seit 0.24.0): Töne, die oft danebengehen
   const probs = problemNotes(d, p.id);
   const probCard = probs.length ? `<a class="card ex prob-card" href="#/problemtoene">
@@ -677,7 +713,8 @@ function exercisesHome(p, d) {
 // Gehör mit dem Fink (seit 0.13.0): drei Übungsarten mit eigenen Stufen
 function earHome(p, d) {
   if (!p) return '';
-  const cards = EAR_TYPES.map((t) => {
+  // Schlagzeug: nur das Hör-Quiz – Nachspielen und Rhythmus-Echo brauchen ein Instrument mit Tönen
+  const cards = EAR_TYPES.filter((t) => !isDrums() || t.id === 'quiz').map((t) => {
     const { level } = earState(p, t.id, earMax(t.id));
     return `<a class="card ex ear-card" href="#/gehoer/${t.id}">
         <span class="card-title">${t.icon} ${esc(t.title)}</span>
@@ -713,6 +750,9 @@ function piecesHome(p, d) {
       <div class="cards">${cards}<a class="card add-piece" href="#/stueck/neu">
         <span class="card-title">＋ Stück abtippen</span>
         <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span>
+      </a><a class="card add-piece" href="#/import">
+        <span class="card-title">🎼 Noten importieren</span>
+        <span class="card-meta">MusicXML-Datei aus einem Notenprogramm einlesen</span>
       </a><a class="card add-piece" href="#/teilen">
         <span class="card-title">📤 Teilen und einlesen</span>
         <span class="card-meta">Eigene Stücke als Datei weitergeben oder von anderen übernehmen</span>
@@ -756,6 +796,7 @@ async function viewStage(n) {
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
   }).join('');
+  const pieces = locked ? [] : stagePieces(n);
   const list = STAGES.map((s, k) => {
     const m = k + 1;
     return m <= u
@@ -780,7 +821,15 @@ async function viewStage(n) {
         <p class="info hint">${esc(tapHint())}</p>
       </section>
       ${progress}
-      <div class="cards">${cards}</div>`}
+      <div class="cards">${cards}</div>
+      ${pieces.length ? `<section class="stage-songs"><h2>🎵 Stücke auf dieser Stufe</h2>
+        <p class="muted">${pieces.every((x) => x.neu) ? '' : 'Mit dem, was du bis hier gelernt hast, kannst du diese Stücke spielen.'}${pieces.some((x) => x.neu) ? ' Bei „neu“ kommt noch etwas dazu, das im Lernpfad nicht geübt wird. Auf der Übe-Seite steht, wie es geht.' : ''}</p>
+        <div class="cards">${pieces.map((x) => `<a class="card" href="#/lied/${esc(x.id)}">
+          <span class="card-title">${esc(x.title)}</span>
+          <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))}${newMark(x)}</span>
+          ${orchTag(x.id)}
+          ${starsHtml(songResult(d, p.id, x.id).stars || 0)}
+        </a>`).join('')}</div></section>` : ''}`}
       <section class="panel">
         <h2>Alle Stufen</h2>
         <ol class="stage-list">${list}</ol>
@@ -818,7 +867,7 @@ async function viewStage(n) {
 // Seit 0.52.0 Kacheln mit Icon (inst-icons.js) statt Aufklappliste; der gewählte Wert steht in einem versteckten Feld
 // mit der alten id, damit pickedInst() und die Formulare unverändert bleiben. wireInstPickers() nach jedem Aufbau.
 const INST_SUB = { trompete: 'in B', posaune: 'Violinschlüssel', 'posaune:bass': 'Bassschlüssel', klarinette: 'in B',
-  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', tenorhorn: 'Violinschlüssel', gitarre: 'Konzertgitarre', blockfloete: 'Sopran' };
+  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', tenorhorn: 'Violinschlüssel', gitarre: 'Konzertgitarre', blockfloete: 'Sopran', gesang: 'mit Liedtext', schlagzeug: 'Trommel und Set' };
 const instTile = (k, sel, size, name, sub) => `<button type="button" class="inst-tile${k === sel ? ' on' : ''}" role="radio" aria-checked="${k === sel}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
     ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name)}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
 const instSelect = (id, sel) => `<div class="inst-pick" role="radiogroup" aria-label="Instrument" data-for="${id}">${INST_CHOICES.map((k) => {
@@ -961,6 +1010,8 @@ function viewProfiles() {
           Das Jagdhorn in B (Fürst-Pless-Horn) hat keine Ventile: Es bekommt einen eigenen Lernpfad nur mit den Naturtönen
           c' g' c'' e'' g'' und eigene Stücke statt der Lieder.
           Die Sopranblockflöte hat einen eigenen Lernpfad ab h' a' g'; die Lieder stehen für sie in passenden Tonarten.
+          Beim Gesang zeigt die App den Liedtext unter den Noten (nur alte Lieder ohne Urheberrecht); jede Oktave zählt, auch tiefe Stimmen können mitsingen.
+          Das Schlagzeug hat einen eigenen Lernpfad von der kleinen Trommel bis zum Rock-Beat, ohne die Lieder.
           Sterne und Verlauf bleiben beim Wechseln erhalten. Instrumente mit „Test“ auf der Kachel sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
         <form id="inst-form" class="new-profile">
           ${instSelect('inst-sel', choiceOf(cur))}
@@ -970,13 +1021,18 @@ function viewProfiles() {
         <p class="muted">Der Unterschied ist vor allem das f. Oft steht hinten an der Flöte ein B (barock) oder G (deutsch).
           Sonst hilft ein Vergleich der Löcher: Ist das vierte Loch von oben kleiner als das fünfte, ist sie barock – ist das fünfte kleiner, deutsch.</p>
         <div class="seg" role="group" aria-label="Griffweise">${[['', 'Barock'], ['deutsch', 'Deutsch']].map(([v, t]) => `<button type="button" data-fingers="${v}" class="${(cur.fingers || '') === v ? 'on' : ''}" aria-pressed="${(cur.fingers || '') === v}">${t}</button>`).join('')}</div>` : ''}
-        <h3>Lernstufe für die Übungen</h3>
+        ${isDrums() ? `<h3>Trommel-Stufe</h3>
+        <p class="muted">Startwert: die Stufe, an der ${esc(cur.name)} gerade steht. Alles darunter gilt als geschafft, höhere Stufen schaltet die App frei.</p>
+        <form id="drum-form" class="new-profile">
+          <select id="drum-sel" aria-label="Trommel-Stufe">${DRUM_STAGES.map((st, k) => `<option value="${k + 1}"${k + 1 === drumState(cur).unlocked ? ' selected' : ''}>Stufe ${k + 1}: ${esc(st.title)}</option>`).join('')}</select>
+          <button class="btn" type="submit">Übernehmen</button>
+        </form>` : `<h3>Lernstufe für die Übungen</h3>
         <p class="muted">Startwert: die Stufe, an der ${esc(cur.name)} gerade steht. Alles darunter gilt als geschafft.
           Höhere Stufen schaltet die App danach selbst frei. Jetzt freigeschaltet: bis Stufe ${unlockedStage(cur)}.</p>
         <form id="stage-form" class="new-profile">
           <select id="stage-sel" aria-label="Lernstufe">${STAGES.map((st, k) => `<option value="${k + 1}"${k + 1 === unlockedStage(cur) ? ' selected' : ''}>Stufe ${k + 1}: ${esc(st.title)}</option>`).join('')}</select>
           <button class="btn" type="submit">Übernehmen</button>
-        </form>
+        </form>`}
         <h3>Aussehen</h3>
         <p class="muted">Gilt nur für ${esc(cur.name)}. Die Noten bleiben immer schwarz auf weiß.</p>
         <div class="looks">${LOOKS.map((l) => `<button class="look-pick${cur.look === l || (!LOOKS.includes(cur.look) && l === 'verspielt') ? ' on' : ''}" data-look="${l}" type="button">
@@ -1030,7 +1086,14 @@ function viewProfiles() {
     try { await updateProfile({ look: b.dataset.look }); } catch (err) { /* Banner zeigt den Grund */ }
     route();
   }));
-  app.querySelector('#stage-form').addEventListener('submit', async (e) => {
+  if (app.querySelector('#drum-form')) app.querySelector('#drum-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = Number(app.querySelector('#drum-sel').value);
+    if (!(v >= 1 && v <= DRUM_STAGES.length)) return;
+    try { await updateProfile({ drums: { ...(cur.drums || {}), stage: v, unlocked: v } }); } catch (err) { /* Banner zeigt den Grund */ }
+    route();
+  });
+  if (app.querySelector('#stage-form')) app.querySelector('#stage-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = Number(app.querySelector('#stage-sel').value);
     if (!(v >= 1 && v <= MAX_STAGE)) return;
@@ -1082,6 +1145,16 @@ function lagTip(lagMs, percent) {
   return `<span class="lag-tip">${text}</span>`;
 }
 
+// Erste Note eines ABC (notierte Tonhöhe) oder null
+function firstPitch(abc) {
+  try {
+    const tune = window.ABCJS.parseOnly(abc)[0];
+    tune.setUpAudio({ chordsOff: true });
+    for (const l of tune.lines) for (const e of (l.staff ? l.staff[0].voices[0] : [])) if (e.midiPitches && e.midiPitches.length) return e.midiPitches[0].pitch;
+  } catch (e) { /* kein Ton */ }
+  return null;
+}
+
 // ---------- Üben ----------
 function viewSong(id) {
   // Alte Links auf die einstimmige Fassung öffnen Stimme A (seit 0.65.0)
@@ -1123,6 +1196,9 @@ function viewSong(id) {
   const orchLoud = !!orch && !loadSettings().phones;   // Orchester über den Lautsprecher: keine Bewertung, nur Aufnahme
   const unheard = both || orchLoud;   // Durchgang ohne Zuhören
   const info = shownInfo(song);
+  // Töne, die im Lernpfad nicht vorkommen (seit 0.81.0): vor dem Üben sagen, wie sie gehen
+  const fresh = ex || song.own || id.startsWith('pt-') || (duet && duet.voice === 'C' && !isCello()) ? [] : newTones(songFor(id));
+  const freshTip = fresh.length && fresh.length <= 4 ? `<p class="ex-tip">✨ <b>Neu in diesem Stück:</b> ${fresh.map((t) => `${esc(t.name)}${t.grip ? ` (${esc(t.grip)})` : ''}`).join(', ')}. Übe ${fresh.length === 1 ? 'diesen Ton' : 'diese Töne'} zuerst einzeln.</p>` : '';
   // Eigene Stücke im Bassschlüssel (seit 0.67.0) stehen klingend: Klavier-Begleitung ohne Verschiebung
   const songTr = song.clef === 'bass' ? 0 : instrument.transpose;   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
   const celloVoice = bassPlay;   // spielt den Bass, A und B kommen von der App (Cello seit 0.49.0, Euphonium/Posaune seit 0.66.0)
@@ -1131,7 +1207,7 @@ function viewSong(id) {
   // Bei „Mitspielen“ und „Zusammen“ steht die andere Stimme in der Schreibweise und im Klang des Partners
   // (z. B. Trompete im Violinschlüssel in B über dem Euphonium im Bassschlüssel). Gemerkt je eigenem Instrument.
   const myChoice = choiceOf(currentProfile());
-  const canPair = !!duet && !duet.natural && !isCello() && !isRecorder() && !bassVoice;
+  const canPair = !!duet && !duet.natural && !isCello() && !ownKeys() && !bassVoice;
   const partner = canPair && withOthers ? loadSettings().duetPartner[myChoice] || '' : '';
   const partnerInst = !!partner && partner !== myChoice ? choiceInst(partner) : null;
   // Trio mit Bass (seit 0.49.0): wer den Bass spielt immer, sonst mit dem Schalter „+ Bass“ (Gerät, duetCello)
@@ -1191,6 +1267,7 @@ function viewSong(id) {
       <button class="demo" id="demo" type="button">${demoLabel()}</button>
       ${profile && !loop && !bassView ? todoChip(isTodo(profile, id) || (!!oldId && isTodo(profile, oldId))) : ''}
       ${hasChords ? `<button class="chip${settings.chords ? ' on' : ''}" id="chords" type="button" aria-pressed="${settings.chords}" title="Akkorde fürs Klavier">🎹 Akkorde</button>` : ''}
+      ${isVoice() && !bassView ? '<button class="chip" id="first-tone" type="button" title="Den ersten Ton hören, bevor du anfängst">🔔 Anfangston</button>' : ''}
       ${ex ? '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>' : ''}
       <button class="chip${waitOf.get(id) ? ' on' : ''}" id="wait" type="button" aria-pressed="${!!waitOf.get(id)}" title="Der Cursor wartet auf jeden richtigen Ton"${both || bassView || orch ? ' hidden' : ''}>🐢 Warte-Modus</button>
       <button class="chip" id="skip" type="button" hidden>Note auslassen ›</button>
@@ -1248,6 +1325,7 @@ function viewSong(id) {
     ${duetTip && !loop ? `<p class="ex-tip">${duetTip}</p>` : ''}
     ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
     ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
+    ${freshTip}
     <div class="metro" id="metro" hidden></div>
     <main class="sheet${both ? ` duet duet-own-${duet.index}${dmode === 'mit' ? ' duet-mit' : ''}` : ''}"><div id="notes"></div></main>
     <section class="panel recs" id="recs" hidden></section>
@@ -1286,6 +1364,7 @@ function viewSong(id) {
   let stopMetro = null;
   let playStart = null;       // Beginn des laufenden Durchgangs (zum Zählen der Übe-Minuten)
   let expectResult = false;   // hört das Mikrofon in diesem Durchgang zu? Dann kommt am Ende ein Ergebnis
+  let startTone = null;       // Gesang: Anfangston
   let help = null;            // Note antippen → Name und Griff (js/notehelp.js, seit 0.19.0)
   let rec = null, recPending = null, newBest = false;   // Aufnahme des laufenden Durchgangs (seit 0.25.0)
   let recStartAt = null, runGrid = null;   // Gleichlauf mit der Begleitung beim Anhören (seit 0.61.0, js/mixdown.js)
@@ -1404,7 +1483,7 @@ function viewSong(id) {
     }
     if (tapRun) {
       // Tippen: record(null) liefert 0 Sterne – das sind keine echten 0 Sterne, nur keine Wertung
-      stars.innerHTML = '<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit ${instDer()} ${esc(instrument.short)}.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>';
+      stars.innerHTML = `<p class="star-hint">Beim Tippen gibt es keine Sterne – nur mit ${instDer()} ${esc(instrument.short)}.<br><a href="#/sterne">Wie gibt es Sterne? ›</a></p>`;
     } else if (earned) {
       // Seit 0.31.0: Prozent, Tempo und was zum nächsten Stern fehlt (js/stars.js)
       stars.innerHTML = `${starsHtml(earned.stars, true)}${earned.record ? '<p class="record">Neuer Rekord!</p>' : ''}${starHintHtml(result.ok, result.total, Number(tempo.value), earned, helpRun)}`;
@@ -1415,7 +1494,7 @@ function viewSong(id) {
     const top = Object.entries(result.reasons).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([k, n]) => `${n}× ${REASON_TEXT[k] || k}`).join(', ');
     if (newBest) stars.innerHTML += '<p class="record">🎧 Neue beste Aufnahme!</p>';
-    detail.innerHTML = `${scoreHtml(result)}${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}${tapRun ? '' : tuneTip(tuneOffset(result.diag))}`;
+    detail.innerHTML = `${scoreHtml(result)}${top ? `<br><span class="muted">${esc(top)}</span>` : ''}${lagTip(result.lagMs, Number(tempo.value))}${tapRun || isVoice() ? '' : tuneTip(tuneOffset(result.diag))}`;
   };
 
   player = createPlayer($('#notes'), song, {
@@ -1452,6 +1531,8 @@ function viewSong(id) {
       demoBtn.classList.toggle('stop', demoing);
       demoBtn.disabled = playing;
       [tempo, $('#slower'), $('#faster'), $('#phones'), $('#ph-click'), $('#ph-own'), $('#ph-vol'), $('#ph-vol-down'), $('#ph-vol-up')].forEach((b) => { if (b) b.disabled = busy; });
+      if ($('#first-tone')) $('#first-tone').disabled = busy;
+      if (busy && startTone) startTone.stop();
       if (busy && help) help.hide();   // still beim Spielen (Regel 2): Kärtchen weg, Ton aus
       if (busy) { pauseAll(app); $('#recs').hidden = true; }
       else if ($('#recs').innerHTML) $('#recs').hidden = false;
@@ -1508,7 +1589,7 @@ function viewSong(id) {
     abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst,
       { programs: pairPrograms, bass: trio ? duet.bass : null })
       : bassView ? song.abc.replace(/^(K:.*)$/m, '$1\n%%MIDI program 42')   // nur ansehen/anhören: klingend, Cello-Klang
-      : chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: song.clef === 'bass' ? 0 : instShift(), notation: settings.notation }),
+      : sungAbc(chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: song.clef === 'bass' ? 0 : instShift(), notation: settings.notation }), both ? '' : id),
     mixed: mixed || bassView,
   });
   if (!player) return;
@@ -1517,6 +1598,16 @@ function viewSong(id) {
     // Zwei Instrumente: Name/Griff einer angetippten Note kennt nur das eigene Instrument – dort aus
     transpose: instrument.transpose, canTap: () => !mixed && !bassView && !pick && !ladderTimer && player.state !== 'play' && player.state !== 'loading' });
   cleanup.push(() => help.close());
+  // Gesang (seit 0.81.0): ersten Ton anhören, nur auf Fingertipp und nur, wenn gerade nichts läuft (Regel 2)
+  if ($('#first-tone')) {
+    startTone = createTone();
+    cleanup.push(() => startTone.close());
+    $('#first-tone').addEventListener('click', () => {
+      if (player.state === 'play' || player.state === 'loading') return;
+      const m = firstPitch(song.abc);
+      if (m != null) startTone.play(m + instrument.transpose).catch(() => false);
+    });
+  }
   showRecs();   // Aufnahmen dieser Übung (seit 0.25.0)
   // Zum Üben markieren (seit 0.59.0): je Profil, nur hier an- und ausschaltbar; ändert nichts am Spielen
   if ($('#todo')) $('#todo').addEventListener('click', async (e) => {
@@ -2048,6 +2139,7 @@ function viewSettings() {
         <p class="muted">Aufnahmen mitsichern? Die Datei wird dann deutlich größer. <span id="bk-reccount"></span></p>
         ${seg('recBackup', s.recBackup, [[true, 'Ja'], [false, 'Nein']])}
         <p id="bk-prev"></p>
+        <p><a href="#/abgleich">🔄 Zwei Geräte abgleichen – Sterne und Übe-Zeiten zusammenführen ›</a></p>
         ${storageProblem() === 'broken' ? `<div class="btn-row">
           <button class="btn" id="bk-rescue" type="button">Rettungsdatei speichern</button>
           <button class="btn danger" id="bk-over" type="button">Neu beginnen …</button></div>` : ''}
@@ -2109,7 +2201,7 @@ function viewSettings() {
         <h2>Verzögerung einmessen</h2>
         <p class="muted">Das Mikrofon hört mit einer kleinen Verzögerung. Einmal einmessen, sonst wirkt jeder Einsatz zu spät.
           So geht es: Auf „Einmessen“ tippen. Der Ball zählt langsam einen Takt ein, danach bei <b>jeder Landung des Balls</b>
-          einen kurzen, kräftigen Ton spielen – 6-mal, genau mit dem Ball (nicht auf ihn warten).</p>
+          ${isDrums() ? 'einmal kräftig schlagen' : `einen kurzen, kräftigen Ton ${isVoice() ? 'singen („ta“)' : 'spielen'}`} – 6-mal, genau mit dem Ball (nicht auf ihn warten).</p>
         <p>Jetzt: <b id="lat">${s.latencyMs} ms</b> <span class="muted">${s.calibrated ? '(eingemessen)' : '(Standardwert)'}</span></p>
         <div class="metro" id="cal-metro" hidden></div>
         <p class="note-msg" id="cal-msg" hidden></p>
@@ -2117,7 +2209,7 @@ function viewSettings() {
       </section>
       <section class="panel">
         <h2>Mikrofon testen</h2>
-        <p class="muted">Zeigt den Ton, den das Mikrofon gerade hört – so, wie er in den Noten steht (${esc(instrument.name)}).</p>
+        <p class="muted">${isDrums() ? 'Zeigt, ob das Mikrofon deine Schläge hört.' : `Zeigt den Ton, den das Mikrofon gerade hört – so, wie er in den Noten steht (${esc(instrument.name)}).`}</p>
         <div class="tuner" id="tuner" hidden>
           <div class="tuner-note" id="tuner-note">–</div>
           <div class="tuner-scale"><span class="tuner-mid"></span><span class="tuner-needle" id="tuner-needle"></span></div>
@@ -2125,7 +2217,7 @@ function viewSettings() {
         </div>
         <p class="note-msg" id="tuner-msg" hidden></p>
         <button class="btn" id="tuner-btn" type="button">Mikrofon testen</button>
-        <p><a href="#/stimmen${simMode() ? '?sim' : ''}">🎚️ ${esc(instrument.short)} stimmen – mit Anleitung ›</a></p>
+        ${isDrums() || isVoice() ? '' : `<p><a href="#/stimmen${simMode() ? '?sim' : ''}">🎚️ ${esc(instrument.short)} stimmen – mit Anleitung ›</a></p>`}
       </section>
       <section class="panel">
         <h2>Notenfink auf einem anderen Gerät</h2>
@@ -2253,6 +2345,15 @@ function viewSettings() {
       $('#tuner-btn').textContent = 'Test beenden';
       if (l.sim) l.sim.play([{ at: performance.now() + 200, dur: 4000, midi: 67.1 }]);
       let last = 0;
+      if (isDrums()) {
+        const finder = createHitFinder(0);
+        let n = 0;
+        $('#tuner .tuner-scale').hidden = true;
+        $('#tuner-cents').textContent = 'Schlag ein paar Mal auf die Trommel.';
+        tunerOff = l.onFrame((f) => { if (finder(f, 0.01) != null) { n++; $('#tuner-note').textContent = `🥁 ${n}`; $('#tuner-cents').textContent = n === 1 ? 'Schlag gehört' : `${n} Schläge gehört`; } });
+        cleanup.push(() => { if (tunerOff) tunerOff(); });
+        return;
+      }
       tunerOff = l.onFrame((f) => {
         if (f.t - last < 80) return;
         last = f.t;
@@ -2277,19 +2378,21 @@ function viewSettings() {
     const COUNT = 4, TONES = 6, MS = 1200, t0 = performance.now() + 600;
     const frames = [];
     const off = l.onFrame((f) => frames.push(f));
-    if (l.sim) l.sim.play(Array.from({ length: TONES }, (_, i) => ({ at: t0 + (COUNT + i) * MS, dur: 300, midi: 67 })));
+    if (l.sim) { const at = Array.from({ length: TONES }, (_, i) => ({ at: t0 + (COUNT + i) * MS, dur: 300, midi: 67 })); if (isDrums()) l.sim.hit(at); else l.sim.play(at); }
     const stopMetro = startMetro(metro, { t0, beatMs: MS, count: COUNT, countIn: COUNT }, { keepRunning: true });
     cleanup.push(stopMetro);
-    out.textContent = 'Erst einzählen, dann bei jeder Landung des Balls einen kurzen Ton spielen.';
+    out.textContent = `Erst einzählen, dann bei jeder Landung des Balls ${isDrums() ? 'einmal schlagen' : 'einen kurzen Ton spielen'}.`;
     out.hidden = false;
-    setTimeout(() => { out.textContent = 'Jetzt mitspielen: 6 kurze Töne, genau mit dem Ball.'; }, t0 + (COUNT - 0.5) * MS - performance.now());
+    setTimeout(() => { out.textContent = `Jetzt mitspielen: 6 ${isDrums() ? 'Schläge' : 'kurze Töne'}, genau mit dem Ball.`; }, t0 + (COUNT - 0.5) * MS - performance.now());
     setTimeout(() => {
       off();
       stopMetro();
       // Raumgeräusch aus den ersten Zählschlägen (da spielt noch niemand)
       const quiet = frames.filter((f) => f.t < t0 + (COUNT - 1) * MS).map((f) => f.rms).sort((a, b) => a - b);
       if (quiet.length > 5) l.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
-      const onsets = findOnsets(frames, l.gate);
+      // Schlagzeug: Schläge statt Töne suchen (dieselbe Erkennung wie beim Üben)
+      const finder = createHitFinder(0);
+      const onsets = isDrums() ? frames.map((f) => finder(f, Math.max(0.006, l.gate))).filter((t) => t != null) : findOnsets(frames, l.gate);
       const offs = [];
       for (let i = 0; i < TONES; i++) {
         const beat = t0 + (COUNT + i) * MS;
@@ -2298,7 +2401,7 @@ function viewSettings() {
       }
       btn.disabled = false;
       if (offs.length < 4) {
-        out.textContent = `Hat nicht geklappt: nur ${offs.length} von ${TONES} Tönen gehört. Bitte noch einmal – kurze, kräftige Töne, genau mit dem Ball.`;
+        out.textContent = `Hat nicht geklappt: nur ${offs.length} von ${TONES} ${isDrums() ? 'Schlägen' : 'Tönen'} gehört. Bitte noch einmal – ${isDrums() ? 'einzelne, kräftige Schläge' : 'kurze, kräftige Töne'}, genau mit dem Ball.`;
         out.hidden = false;
         return;
       }
@@ -2307,7 +2410,7 @@ function viewSettings() {
       saveSettings({ latencyMs: ms, calibrated: true });
       $('#lat').textContent = `${ms} ms`;
       $('#lat').nextElementSibling.textContent = '(eingemessen)';
-      out.textContent = `Fertig: ${offs.length} von ${TONES} Tönen gehört, Verzögerung ${ms} ms.`;
+      out.textContent = `Fertig: ${offs.length} von ${TONES} ${isDrums() ? 'Schlägen' : 'Tönen'} gehört, Verzögerung ${ms} ms.`;
       out.hidden = false;
     }, t0 + (COUNT + TONES) * MS + 500 - performance.now());
   });
@@ -2328,6 +2431,11 @@ async function route() {
   window.scrollTo({ top: 0 });
   const noProfile = !getState().profiles.length && !storageProblem();
   applyLook();
+  // Schlagzeug: Seiten, die Tonhöhen brauchen, führen zur Startseite
+  if (isDrums() && !noProfile && (['lied', 'stufe', 'stueck', 'import', 'teilen', 'noten', 'problemtoene', 'aufwaermen', 'stimmen', 'blitz', 'begleiten', 'akkord-test'].includes(parts[0])
+    || (parts[0] === 'gehoer' && parts[1] !== 'quiz'))) { location.replace('#/'); return; }
+  // Gesang: kein Stimmen, kein Noten-Blitz (einzelne Töne ohne Bezugston trifft nur, wer das absolute Gehör hat)
+  if (isVoice() && !noProfile && ['stimmen', 'blitz'].includes(parts[0])) { location.replace('#/'); return; }
   if (parts[0] === 'einstellungen') { keepAwake(false); viewSettings(); }
   else if (noProfile) { keepAwake(false); markNewsSeen(); viewWelcome(); }
   else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
@@ -2353,12 +2461,22 @@ async function route() {
     cleanup.push(viewShare(app, { only: new URLSearchParams(location.hash.split('?')[1] || '').get('stueck'),
       visible: pieceVisible, download: downloadText, canShare: canShareFiles() }));
   }
+  else if (parts[0] === 'abgleich') {   // Geräte abgleichen (seit 0.81.0)
+    keepAwake(false);
+    cleanup.push(viewSync(app, { download: downloadText, canShare: canShareFiles(), onMerged: () => applyLook() }));
+  }
+  else if (parts[0] === 'import') {   // MusicXML (seit 0.81.0)
+    keepAwake(false);
+    const bass = readsBass();
+    cleanup.push(viewImport(app, { mutate, clef: bass ? 'bass' : 'treble', transpose: bass ? 0 : instrument.transpose,
+      dative: `${instrument.neuter ? 'deinem' : 'deiner'} ${instrument.short}` }));
+  }
   else if (parts[0] === 'noten' && parts[1]) {   // Notenblatt drucken (seit 0.73.0)
     keepAwake(false);
     const id = canonId(decodeURIComponent(parts[1]));
     const song = songFor(id);
     if (!song || song.empty) { location.replace('#/'); return; }
-    cleanup.push(viewPrint(app, { id, song, hasChords: hasChordSyms(song.abc), instrumentName: instrument.name }));
+    cleanup.push(viewPrint(app, { id, song: isVoice() ? { ...song, abc: sungAbc(song.abc, id) } : song, hasChords: hasChordSyms(song.abc), instrumentName: instrument.name }));
   }
   else if (parts[0] === 'neu') { keepAwake(false); viewNews(); }
   else if (parts[0] === 'sterne') { keepAwake(false); cleanup.push(viewStars(app, { profile: currentProfile(), getState, titleOf })); }
@@ -2370,7 +2488,7 @@ async function route() {
     keepAwake(false);
     const t = /[?&]test(?:=(\d+))?/.exec(location.hash);
     cleanup.push(viewReise(app, { profile: currentProfile(), mutate, getState, songFor, test: t ? Number(t[1] || 0) : null,
-      songId: (s) => (instrument.natural ? null : canonId(s)) }));
+      songId: (s) => (instrument.natural || instrument.drums ? null : canonId(s)) }));
   }
   else if (parts[0] === 'silvester') { keepAwake(false); cleanup.push(viewSilvester(app, { profile: currentProfile(), mutate, getState })); }
   else if (parts[0] === 'aufwaermen') {
@@ -2391,6 +2509,14 @@ async function route() {
       cleanup.push(viewAccompany(app, { id: decodeURIComponent(parts[1]), profile: p, prefs: prefs(), settings: loadSettings(), getListener, sim: simMode(), micError,
         mutate, recordPlay, earnItems, starsHtml, reroute: route }));
     } else { keepAwake(false); cleanup.push(viewAccStages(app, { profile: p, mutate, getState })); }
+  }
+  else if (parts[0] === 'trommeln') {   // Schlagzeug (seit 0.81.0)
+    const p = currentProfile();
+    if (!isDrums() || !p) { location.replace('#/'); return; }
+    if (parts[1]) {
+      keepAwake(true);
+      cleanup.push(viewDrum(app, { id: decodeURIComponent(parts[1]), profile: p, prefs: prefs(), settings: loadSettings(), getListener, sim: simMode(), micError, mutate, recordPlay, starsHtml, reroute: route }));
+    } else { keepAwake(false); cleanup.push(viewDrumStages(app, { profile: p, mutate, getState, reroute: route })); }
   }
   else if (parts[0] === 'akkord-test') {   // Gitarre (seit 0.54.0): welchen Akkord hört die App?
     keepAwake(true);

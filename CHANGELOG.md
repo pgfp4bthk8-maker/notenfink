@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.81.0 – 31.12.2026
+- **Neu: Schlagzeug (Test).** Ein eigener Lernpfad mit 15 Stufen, von Viertelnoten auf der kleinen Trommel bis zum Rock-Rhythmus am Set, dazu sechs Trommel-Stücke. Die App hört, wann du schlägst. Ohne Trommel kannst du auf dem Bildschirm tippen.
+- **Neu: Singen (Test).** Lieder stehen jetzt mit Text unter den Noten, in einer Lage zum Singen. Der Knopf „🔔 Anfangston“ gibt dir den ersten Ton. Auch tiefe Stimmen können mitmachen, jede Oktave zählt. Mit eigenem Lernpfad und Aufwärmen.
+- **Noten importieren:** Eigene Stücke lassen sich aus Notenprogrammen wie MuseScore übernehmen (MusicXML-Datei). Du findest es auf der Startseite bei „Meine Stücke“.
+- **Zwei Geräte abgleichen:** Wer auf zwei Geräten übt, kann Sterne, Übe-Zeiten und eigene Stücke zusammenführen, ohne dass etwas überschrieben wird. Du findest es in den Einstellungen unter „Sicherung“.
+- **Alle Stücke sind jetzt im Lernpfad:** Auf jeder Stufen-Seite stehen die Stücke, die du mit dem Gelernten spielen kannst. Auch Bergkönig, Piraten, Raketen-Rock und Finken-Blues haben jetzt bei jedem Instrument eine Stufe.
+- Kommt in einem Stück ein Ton vor, den der Lernpfad nicht übt, steht „neu“ auf der Karte. Auf der Übe-Seite siehst du dann, wie der Ton geht.
+- Behoben: Nach „Rhythmus tippen“ stand im Ergebnis ein unverständlicher Platzhalter statt des Instruments.
+
 ## 0.80.0 – 31.12.2026
 - **🎻 Mit Orchester jetzt auch für Cello, Gitarre und Blockflöte:** Alle zehn Orchesterstücke gibt es nun auch für diese Instrumente. Das Orchester spielt dabei in der Tonart, in der du das Stück liest.
 - Die Stücke erkennst du in der Liederliste am Schild „🎻 Mit Orchester“. Auf der Übe-Seite wählst du dann bei „So üben“ das Orchester aus.

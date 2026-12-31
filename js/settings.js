@@ -172,6 +172,12 @@ export const INSTRUMENTS = {
   // (transpose 12), grip 'floete' = Löcher (recorderGrip in exercises.js, barock oder deutsch: Profil-Feld fingers),
   // eigener Lernpfad ab h' a' g'. Klingend c'' (523 Hz) bis d'''' (2349 Hz) → minHz 400, maxHz 2800. Pfiff wie die Flöte.
   blockfloete: { id: 'blockfloete', name: 'Sopranblockflöte in C', short: 'Blockflöte', transpose: 12, program: 74, sounds: 'recorder-mp3', soundRange: [72, 98], grip: 'floete', whistle: 0, minHz: 400, maxHz: 2800, softCents: 75, test: true },
+  // Gesang (seit 0.81.0, Plan docs/plan-singen.md): Violinschlüssel, klingt wie notiert – jede Oktave zählt (voice, siehe
+  // hitsTone in judge.js), damit auch tiefe Stimmen mitsingen können. minHz 75 = tiefe Männerstimme. Klang zum Anhören: Klarinette.
+  gesang: { id: 'gesang', name: 'Gesang', short: 'Stimme', transpose: 0, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'stimme', voice: true, whistle: 12, minHz: 75, softCents: 75, test: true },
+  // Schlagzeug (seit 0.81.0, Plan docs/plan-schlagzeug.md): keine Tonhöhen – eigener Lernpfad und eigene Ansichten
+  // (drums.js, drum-view.js), Lieder, Stimmen, Noten-Blitz usw. fallen weg (isDrums in app.js).
+  schlagzeug: { id: 'schlagzeug', name: 'Schlagzeug', short: 'Schlagzeug', transpose: 0, program: 128, sounds: 'percussion-mp3', soundRange: [36, 81], grip: 'keine', drums: true, neuter: true, whistle: 12, minHz: 100, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
 // Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.
@@ -181,7 +187,7 @@ const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüss
 export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
 // Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0);
 // auch nicht die Blockflöte (seit 0.71.0): spielt nur mit einer zweiten Blockflöte, in eigener Tonart
-export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'blockfloete');
+export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'blockfloete' && c !== 'gesang' && c !== 'schlagzeug');
 export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
 export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
 /** Profil-Felder zu einer Auswahl: { instrument, clef } */

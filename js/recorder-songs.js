@@ -6,7 +6,7 @@
 // oder D-Dur, alle Töne c' bis c''', früheste Stufe im Blockflöten-Lernpfad, bei Gleichstand Mittellage um das h'.
 // Bei den Duetten müssen beide Stimmen hineinpassen, deshalb liegen sie oft höher (und sind schwerer) als das Lied allein.
 
-import { songStage } from './exercises.js';
+import { songStage, isVoice } from './exercises.js';
 import { transposeAbc } from './concert.js';
 import { minorName } from './songs.js';
 import { noteName } from './pitch.js';
@@ -33,13 +33,27 @@ export const RECORDER_DUET_SHIFT = {
   'zw-amazing-grace': 5, 'zw-auld-lang-syne': 7, 'zw-kuckuck-esel': 5, 'zw-paukenschlag': 5, 'zw-bergkoenig': 5,
   'zw-fink-fanfare': 5, 'zw-piratenlied': 7, 'zw-raketen-rock': 5, 'zw-fink-blues': 7, 'zw-zirkusmarsch': 7,
 };
-export const hasRecorderVersion = (song) => !!song && RECORDER_SHIFT[song.id] != null;
-export const hasRecorderDuet = (duet) => !!duet && RECORDER_DUET_SHIFT[duet.id] != null;
+// Gesang (seit 0.81.0, Plan docs/plan-singen.md) nutzt denselben Weg mit einer eigenen Tabelle: eine Verschiebung je Lied, für
+// Lied und Duett gleich. Ausgerechnet am 31.12.2026 wie bei der Blockflöte: C-, F-, G- oder D-Dur, Melodie zwischen c' und f'',
+// möglichst früh im Lernpfad, Mitte um das g'. Die zweite Stimme liegt teils tiefer (bis g).
+export const VOICE_SHIFT = {
+  'stille-nacht': 5, 'o-tannenbaum': 0, 'alle-jahre-wieder': 0, 'leise-rieselt': 5, 'o-du-froehliche': 0, 'kling-gloeckchen': 5,
+  'lasst-uns-froh': 0, 'ihr-kinderlein': 2, 'morgen-weihnachtsmann': -5, 'jingle-bells': -7, 'kommet-ihr-hirten': 0, 'suesser-die-glocken': 0,
+  'es-ist-ein-ros': 0, 'morgen-kinder': 3, 'ode-an-die-freude': 0, 'te-deum': -2, 'prince-of-denmark': 5, 'tochter-zion': 2,
+  'kuckuck': -7, 'bruder-jakob': 0, 'alle-voegel': 0, 'fuchs-gans': -2, 'kommt-ein-vogel': 0, 'der-mond': -5,
+  'gedanken-frei': 5, 'muss-i-denn': 2, 'amazing-grace': -2, 'auld-lang-syne': 0, 'kuckuck-esel': 0, 'paukenschlag': 5,
+  'bergkoenig': 5, 'fink-fanfare': 2, 'piratenlied': 0, 'raketen-rock': 0, 'fink-blues': 2, 'zirkusmarsch': 2,
+  'geburtstag': 2,
+};
+/** Halbtöne, um die das Notenbild von Lied oder Duett (Id) verschoben wird; undefined = keine Fassung */
+export const songShift = (id) => (isVoice() ? VOICE_SHIFT[id.replace(/^zw-/, '')] : RECORDER_SHIFT[id] != null ? RECORDER_SHIFT[id] : RECORDER_DUET_SHIFT[id]);
+export const hasRecorderVersion = (song) => !!song && !/^zw-/.test(song.id) && songShift(song.id) != null;
+export const hasRecorderDuet = (duet) => !!duet && /^zw-/.test(duet.id) && songShift(duet.id) != null;
 
 const KEY_NAME = { 0: 'C-Dur', 2: 'D-Dur', 5: 'F-Dur', 7: 'G-Dur' };
 const SIGNS = { 'C-Dur': 'keine', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)', 'F-Dur': '1 ♭ (b)', 'a-Moll': 'keine', 'e-Moll': '1 ♯ (fis)', 'h-Moll': '2 ♯ (fis, cis)', 'd-Moll': '1 ♭ (b)', 'fis-Moll': '3 ♯ (fis, cis, gis)' };
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, Bb: 10, Eb: 3 };
-const shiftOf = (x) => (RECORDER_SHIFT[x.id] != null ? RECORDER_SHIFT[x.id] : RECORDER_DUET_SHIFT[x.id]);
+const shiftOf = (x) => songShift(x.id);
 /** Tonart auf der Flöte, ohne das ABC umzuschreiben (für die Startseite); x = Lied oder Duett */
 export function recorderKey(x) {
   const pc = PC[(/^K:\s*([A-G]b?)/m.exec(x.abc) || [])[1]];
@@ -75,7 +89,8 @@ export function recorderSong(song) {
 // Duett umschreiben: jede Stimme für sich (wie pairAbc in duets.js), dann wieder Zeile für Zeile zusammensetzen
 const duetCache = new Map();
 export function recorderDuet(duet, splitVoice) {
-  if (duetCache.has(duet.id)) return duetCache.get(duet.id);
+  const cacheKey = `${isVoice() ? 'stimme' : 'floete'}|${duet.id}`;
+  if (duetCache.has(cacheKey)) return duetCache.get(cacheKey);
   const one = {};
   ['A', 'B'].forEach((v) => {
     const abc = transposeAbc(splitVoice(duet.abc, v), shiftOf(duet), 'treble', true);
@@ -89,6 +104,6 @@ export function recorderDuet(duet, splitVoice) {
   const key = recorderKey(duet);
   const res = { ...duet, abc: out.join('\n'), key, signs: SIGNS[key] || duet.signs,
     voices: { A: { ...duet.voices.A, range: one.A.range }, B: { ...duet.voices.B, range: one.B.range } } };
-  duetCache.set(duet.id, res);
+  duetCache.set(cacheKey, res);
   return res;
 }

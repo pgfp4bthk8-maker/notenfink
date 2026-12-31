@@ -6,6 +6,7 @@
 //   4. Lange Töne: drei Töne aus der Lernstufe halten. Eine Linie zeigt die Tonhöhe (Mitte = genau richtig),
 //      die Uhr zählt, wie lange der Ton ruhig und richtig klingt.
 //   5. Bindungen: weiter zur Übung „Lange Töne & Bindungen“ der eigenen Stufe.
+// Gesang (seit 0.81.0): Atmen, Summen (Sirene), lange Töne, Bindungen – ohne Stimmen; Töne zum Abnehmen auf Fingertipp.
 // Ganz still (Regel 2): Die App macht keinen Ton, alles ist nur zu sehen (Ausnahme: „anhören“ beim Stimmen, nur auf Fingertipp).
 //
 // Cello (seit 0.51.0, Nutzer-Entscheidungen 18.12.2026: Lockern, Stimmen, lange Bogenstriche, Saitenwechsel; immer mit
@@ -20,10 +21,10 @@
 //   4. Saitenwechsel: weiter zur Übung „Lange Töne & Saitenwechsel“ der eigenen Stufe.
 
 import { stageConfig, midiOf } from './exercises.js';
-import { fingering, gripPhrase, gripWord, hasGrips } from './notehelp.js';
+import { fingering, gripPhrase, gripWord, hasGrips, createTone } from './notehelp.js';
 import { inst, instDie } from './settings.js';
-import { centsFor } from './judge.js';
-import { isReed, isNatural, isCello, isRecorder, celloPitchStage, CELLO_STRINGS } from './exercises.js';
+import { centsFor, nearOctave } from './judge.js';
+import { isReed, isNatural, isCello, isRecorder, isVoice, celloPitchStage, CELLO_STRINGS } from './exercises.js';
 import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
@@ -78,12 +79,15 @@ export const holdTarget = (stage) => Math.min(10, 4 + Math.ceil(stage / 2));
 
 export function viewWarmup(root, env) {
   if (!env.profile) { location.hash = '#/'; return () => {}; }
-  const cello = isCello();
+  const cello = isCello(), voice = isVoice();
+  const toneStep = voice ? 2 : 3;   // Schritt „Lange Töne“ (Gesang ohne Stimmen)
+  const tone = voice ? createTone() : null;
   const notes = cello ? [] : warmupNotes(env.stage);
   const target = holdTarget(env.stage);
   const strings = cello ? bowStrings(env.stage) : [];
   const beats = bowBeats(env.stage);
   const labels = cello ? ['🙆 Lockern', '🎚️ Stimmen', '🎻 Bogenstriche', '〰️ Saitenwechsel']
+    : voice ? ['🫁 Atmen', '👄 Summen', '🎤 Lange Töne', '〰️ Bindungen']
     : ['🫁 Atmen', isRecorder() ? '👄 Kopfstück' : '👄 Mundstück', '🎚️ Stimmen', `${isRecorder() ? '🎶' : '🎺'} Lange Töne`, '〰️ Bindungen'];
   root.innerHTML = `
     <header class="bar">
@@ -121,6 +125,7 @@ export function viewWarmup(root, env) {
     if (offFrame) { offFrame(); offFrame = null; }
     if (listener && listener.sim) listener.sim.cancel();
     if (tuner) tuner.stop();
+    if (tone) tone.stop();
   }
   function showSteps() {
     root.querySelectorAll('#wu-steps li').forEach((li) => {
@@ -129,7 +134,7 @@ export function viewWarmup(root, env) {
     });
   }
   // Schrittfolge: Bläser bzw. Cello (seit 0.51.0)
-  const plan = cello ? [loosenIntro, tune, () => bowIntro(0), slurs] : [breathIntro, buzzIntro, tune, () => toneIntro(0), slurs];
+  const plan = cello ? [loosenIntro, tune, () => bowIntro(0), slurs] : voice ? [breathIntro, buzzIntro, () => toneIntro(0), slurs] : [breathIntro, buzzIntro, tune, () => toneIntro(0), slurs];
   const next = () => goStep(step + 1);
   function goStep(n) {
     abort();
@@ -177,7 +182,8 @@ export function viewWarmup(root, env) {
   function buzzIntro() {
     // Klarinette (seit 0.39.0): Mundstück mit Birne, ein gerader Ton statt Brummen
     // Blockflöte (seit 0.71.0): nur das Kopfstück, unten mit der Hand zugehalten
-    say(isRecorder() ? 'Jetzt nur das Kopfstück: abnehmen, das offene Ende mit der Hand zuhalten und sanft „dü – dü – dü“ hineinpusten, jeder Ton gleich weich.'
+    say(voice ? 'Jetzt summen: Lippen locker zu, „mmmm“ – und wie eine Sirene langsam rauf und runter gleiten. Es darf in der Nase kribbeln!'
+      : isRecorder() ? 'Jetzt nur das Kopfstück: abnehmen, das offene Ende mit der Hand zuhalten und sanft „dü – dü – dü“ hineinpusten, jeder Ton gleich weich.'
       : !isReed() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
       : 'Jetzt nur Mundstück und Birne: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.');
     stageEl.innerHTML = `<div class="buzz"><div class="buzz-clock" id="wu-clock">${BUZZ_SECONDS}</div><div class="muted">Sekunden</div></div>`;
@@ -190,7 +196,7 @@ export function viewWarmup(root, env) {
     const clock = $('#wu-clock');
     const frame = () => {
       const left = BUZZ_SECONDS - (performance.now() - t0) / 1000;
-      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(isRecorder() ? 'Schön weich! Jetzt die Blockflöte zusammenstecken.' : !isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', next); return; }
+      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(voice ? 'Schön gesummt! Jetzt ist deine Stimme wach.' : isRecorder() ? 'Schön weich! Jetzt die Blockflöte zusammenstecken.' : !isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', next); return; }
       clock.textContent = String(Math.ceil(left));
       raf = requestAnimationFrame(frame);
     };
@@ -226,7 +232,9 @@ export function viewWarmup(root, env) {
       <div class="tone-row"><div class="tone-clock"><span id="wu-hold">0,0</span> s</div>
         <div class="tone-bar"><span id="wu-bar"></span></div>
         <div class="muted" id="wu-best"></div></div>
+      ${voice ? '<p><button class="chip" id="wu-hear" type="button">🔔 Ton anhören</button></p>' : ''}
     </div>`;
+    if (voice) $('#wu-hear').addEventListener('click', () => { if (!offFrame) tone.play(m + env.transpose).catch(() => false); });
     setGo('▶ Los', holdTone);
   }
   // Blockflöte und Klarinette auf „locker“ (seit 0.71.1): breiterer grüner Streifen (50 Cent, mehr passt nicht ins Bild)
@@ -245,7 +253,7 @@ export function viewWarmup(root, env) {
     // Raumgeräusch kurz messen
     const quiet = [];
     offFrame = listener.onFrame((f) => quiet.push(f.rms));
-    say(`Gleich … dann <b>${esc(noteName(m))}</b> spielen und halten.`);
+    say(`Gleich … dann <b>${esc(noteName(m))}</b> ${voice ? 'auf „nu“ singen' : 'spielen'} und halten.`);
     later(() => {
       offFrame(); offFrame = null;
       quiet.sort((a, b) => a - b);
@@ -257,7 +265,7 @@ export function viewWarmup(root, env) {
       }
       offFrame = listener.onFrame((f) => {
         const voiced = f.midi != null && f.rms >= listener.gate;
-        const cents = voiced ? (f.midi - m) * 100 : null;
+        const cents = voiced ? (nearOctave(f.midi, m) - m) * 100 : null;
         pts.push([f.t, cents]);
         while (pts.length && pts[0][0] < f.t - LINE_MS) pts.shift();
         const ok = cents != null && Math.abs(cents) <= okCents;
@@ -467,6 +475,7 @@ export function viewWarmup(root, env) {
     saveTime();   // schon hier: Tippt das Kind gleich auf die Bindungen, zählt die Zeit trotzdem
     say(cello ? 'Zum Schluss Saitenwechsel: von Saite zu Saite, ohne dass der Ton abreißt – der Bogen kippt nur ein bisschen.'
       : isNatural() ? 'Zum Schluss Lippenbindungen: von Naturton zu Naturton, ohne neu anzustoßen – nur Lippen und Luft wechseln den Ton.'
+      : voice ? 'Zum Schluss weich verbinden: von Ton zu Ton gleiten, ohne abzusetzen.'
       : isRecorder() ? 'Zum Schluss Bindungen: einmal anstoßen und weiterpusten, während die Finger wechseln.'
       : hasGrips() ? `Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`
       : 'Zum Schluss Bindungen: die Töne weich verbinden, ohne neu anzustoßen.');
@@ -479,7 +488,7 @@ export function viewWarmup(root, env) {
     showSteps();
     skipBtn.hidden = true;
     setFinch('happy');
-    say(`Aufgewärmt! Jetzt bist du bereit zum Üben. ${cello ? '🎻' : isRecorder() ? '🎶' : '🎺'}`);
+    say(`Aufgewärmt! Jetzt bist du bereit zum ${voice ? 'Singen' : 'Üben'}. ${cello ? '🎻' : voice ? '🎤' : isRecorder() ? '🎶' : '🎺'}`);
     stageEl.innerHTML = '';
     setGo('Zu den Übungen ›', () => { location.hash = '#/'; });
     finished = true;
@@ -489,18 +498,18 @@ export function viewWarmup(root, env) {
 
   goBtn.addEventListener('click', () => { if (goFn) goFn(); });
   skipBtn.addEventListener('click', () => {
-    if (!cello && step === 3 && toneIdx + 1 < notes.length) { toneIntro(toneIdx + 1); abort(); return; }
+    if (!cello && step === toneStep && toneIdx + 1 < notes.length) { toneIntro(toneIdx + 1); abort(); return; }
     if (cello && step === 2 && bowIdx + 1 < strings.length) { abort(); bowIntro(bowIdx + 1); return; }
     goStep(step + 1);
   });
   const onHide = () => {
     if (document.visibilityState !== 'hidden') return;
     abort(); listener = null;
-    if (!cello && step === 3) setGo('▶ Los', holdTone);
+    if (!cello && step === toneStep) setGo('▶ Los', holdTone);
     if (cello && step === 2) bowIntro(bowIdx);
     if (cello && step === 0) loosenIntro();
   };
   document.addEventListener('visibilitychange', onHide);
   goStep(0);
-  return () => { abort(); if (tuner) tuner.destroy(); document.removeEventListener('visibilitychange', onHide); };
+  return () => { abort(); if (tuner) tuner.destroy(); if (tone) tone.close(); document.removeEventListener('visibilitychange', onHide); };
 }

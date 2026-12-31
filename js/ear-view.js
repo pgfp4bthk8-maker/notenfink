@@ -18,7 +18,9 @@ import { findOnsets, LEVELS, centsFor } from './judge.js';
 import { loadSettings, inst } from './settings.js';
 // Texte nennen das Instrument des Profils (Trompete und Posaune sind beide weiblich: „auf der …“)
 // Jagdhorn (seit 0.43.0) ist sächlich: „auf dem Jagdhorn“, „als das Jagdhorn“
-const forInst = (t) => (inst().neuter
+// Gesang (seit 0.81.0): singen statt spielen
+const forInst = (t) => (inst().voice ? t.replace(/spiel sie dann auf der Trompete nach/g, 'sing sie dann nach').replace(/spiel die Töne in deiner Lage/g, 'sing die Töne in deiner Lage')
+  .replace(/auf der Trompete/g, 'mit deiner Stimme').replace(/als die Trompete/g, 'als deine Stimme').replace(/Trompete/g, 'Stimme') : inst().neuter
   ? t.replace(/der Trompete/g, `dem ${inst().short}`).replace(/die Trompete/g, `das ${inst().short}`)
   : t).replace(/Trompete/g, inst().short);
 import { noteName } from './pitch.js';
@@ -302,7 +304,7 @@ export function viewEar(root, typeId, env) {
   function resultNach(segs) {
     if (!segs.length) {
       msgEl.textContent = 'Ich habe nichts gehört. Spiel etwas lauter – oder hör es dir nochmal an.';
-      setGo('🎺 Nochmal spielen', () => { abort(); listenNach(); });
+      setGo(inst().voice ? '🎤 Nochmal singen' : '🎺 Nochmal spielen', () => { abort(); listenNach(); });
       setAgain('↺ Nochmal anhören', playNach);
       return;
     }

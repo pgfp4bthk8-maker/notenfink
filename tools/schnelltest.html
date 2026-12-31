@@ -90,14 +90,17 @@ async function prepare() {
 }
 
 let M;
+let TESTED = [];
 async function load() {
   const names = ['settings', 'player', 'songs', 'duets', 'exercises', 'cello-songs', 'guitar-songs', 'recorder-songs'];
   const mods = await Promise.all(names.map((n) => import(`../js/${n}.js`)));
   M = Object.assign({}, ...mods);
+  TESTED = M.INST_CHOICES.filter((c) => c !== 'schlagzeug');
   // live gebundene Werte (STAGES, TYPES) nicht kopieren, sondern jedes Mal frisch lesen
   M.ex = mods[4];
 }
 
+// Schlagzeug (seit 0.81.0) hat eigene Übungen und eine eigene Bewertung (js/drums.js), der Player kommt dort nicht vor
 const EXERCISE_SEED = 7;   // fest, damit jeder Lauf dieselben Übungen prüft
 /** Alles, was dieses Instrument in der App üben kann: Lieder, Duett-Stimmen und je Stufe und Art eine Übung */
 function songsFor() {
@@ -107,11 +110,11 @@ function songsFor() {
     if (jagd !== ex.isNatural()) return;
     if (ex.isCello()) { if (M.hasCelloVersion(s)) list.push(M.celloSong(s, 1), M.celloSong(s, ex.MAX_STAGE)); }   // gezupft und mit Bogen
     else if (ex.isGuitar()) { if (M.hasGuitarVersion(s)) list.push(M.guitarSong(s)); }
-    else if (ex.isRecorder()) { if (M.hasRecorderVersion(s)) list.push(M.recorderSong(s)); }
+    else if (ex.isRecorder() || ex.isVoice()) { if (M.hasRecorderVersion(s)) list.push(M.recorderSong(s)); }
     else list.push(s);
   });
   if (!ex.isGuitar()) M.DUETS.forEach((d) => {
-    if (!!d.natural !== ex.isNatural() || (ex.isRecorder() && !M.hasRecorderDuet(d))) return;
+    if (!!d.natural !== ex.isNatural() || ((ex.isRecorder() || ex.isVoice()) && !M.hasRecorderDuet(d))) return;
     const voices = ex.isCello() ? ['C'] : M.playsBass() ? ['A', 'B', 'C'] : ['A', 'B'];
     voices.forEach((v) => { const s = M.duetSong(M.voiceId(d, v)); if (s) list.push(s); });
   });
@@ -251,7 +254,7 @@ $('go').addEventListener('click', async () => {
   $('out').hidden = false;
   $('out').tBodies[0].textContent = '';
   const t0 = wallNow(), level = $('level').value;
-  const choices = $('inst').value === 'alle' ? M.INST_CHOICES : [$('inst').value];
+  const choices = $('inst').value === 'alle' ? TESTED : [$('inst').value];
   let bad = 0, runs = 0;
   for (const choice of choices) for (const errors of [false, true]) {
     const r = await schnelltest({ choice, level, errors, onProgress: (n, all) => { $('state').textContent = `${choice}: ${n} von ${all} …`; } });
@@ -264,7 +267,7 @@ $('go').addEventListener('click', async () => {
 try {
   await prepare();
   await load();
-  M.INST_CHOICES.forEach((c) => $('inst').add(new Option(c, c)));
+  TESTED.forEach((c) => $('inst').add(new Option(c, c)));
   $('state').textContent = 'Bereit.';
   $('go').disabled = false;
 } catch (e) { $('state').textContent = `Geht nicht: ${e.message || e}`; }

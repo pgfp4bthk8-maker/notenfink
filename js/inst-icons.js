@@ -160,6 +160,35 @@ const DRAW = {
       <circle cx="87.5" cy="50.5" r="1.7" fill="#5a3310"/>
     </g>`,
   },
+  // Gesang (seit 0.81.0): singendes Gesicht mit Noten
+  gesang: {
+    bg: '#ffe9b8',
+    svg: `<g>
+      <path d="M20 47 Q18 18 46 18 Q74 18 71 48 Q70 60 68 64 L24 64 Q21 56 20 47 Z" fill="#8a4f1d"/>
+      <ellipse cx="46" cy="52" rx="23" ry="26" fill="#ffd9b3" stroke="#b97a4a" stroke-width="1.6"/>
+      <path d="M23 46 Q26 25 46 26 Q66 25 69 46 Q58 40 50 32 Q42 42 23 46 Z" fill="#8a4f1d"/>
+      <path d="M34 50 Q37.5 46.5 41 50 M51 50 Q54.5 46.5 58 50" stroke="#3a2410" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <circle cx="31.5" cy="57.5" r="3.6" fill="#f9a58f" opacity=".75"/><circle cx="60.5" cy="57.5" r="3.6" fill="#f9a58f" opacity=".75"/>
+      <ellipse cx="46" cy="65" rx="7" ry="8" fill="#8f2417"/><ellipse cx="46" cy="69.5" rx="4.6" ry="3" fill="#f2856f"/>
+      <g fill="#1e6fd9"><ellipse cx="77" cy="46" rx="5" ry="3.8" transform="rotate(-18 77 46)"/><path d="M80.2 45 V25 Q88 27 88 35 L85.8 35 Q86 31 82.6 30 V45 Z"/>
+        <ellipse cx="78" cy="75" rx="4.2" ry="3.2" transform="rotate(-18 78 75)"/><path d="M80.6 74 V58 H82.6 V74 Z"/></g>
+    </g>`,
+  },
+  // Schlagzeug (seit 0.81.0): kleine Trommel mit zwei Stöcken
+  schlagzeug: {
+    bg: '#fbd9e4',
+    svg: `<g>
+      <path d="M18 44 V70 Q18 84 50 84 Q82 84 82 70 V44 Z" fill="#d8432f" stroke="#8f2417" stroke-width="2"/>
+      <path d="M22 54 L32 80 L42 58 L50 83 L58 58 L68 80 L78 54" fill="none" stroke="#ffe08a" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M18 66 Q18 84 50 84 Q82 84 82 66" fill="none" stroke="#f4f4f4" stroke-width="5"/>
+      <ellipse cx="50" cy="44" rx="33" ry="13" fill="#f4f4f4" stroke="#9a9a9a" stroke-width="2"/>
+      <ellipse cx="50" cy="43.5" rx="27.5" ry="9.6" fill="#fffdf5"/>
+      <g stroke="#7a4a1a" stroke-width="1.2" fill="#e0a55a">
+        <path d="M12 13 L15 10.5 L46 38 L44 40.5 Z"/><ellipse cx="46" cy="40" rx="4.4" ry="3.2" transform="rotate(42 46 40)"/>
+        <path d="M88 13 L85 10.5 L55 38 L57 40.5 Z"/><ellipse cx="55" cy="40" rx="4.4" ry="3.2" transform="rotate(-42 55 40)"/>
+      </g>
+    </g>`,
+  },
 };
 // Posaune im Bassschlüssel: Posaune mit Bassschlüssel-Abzeichen
 const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b" stroke-width="2"/>
@@ -168,7 +197,7 @@ const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b
   <circle cx="73.9" cy="77.6" r="3.5" fill="#2b2b2b"/>
   <circle cx="91" cy="74.4" r="1.7" fill="#2b2b2b"/><circle cx="91" cy="81.4" r="1.7" fill="#2b2b2b"/>`;
 
-export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete'];
+export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete', 'gesang', 'schlagzeug'];
 
 export function instIcon(choice, size = 64) {
   const bass = choice === 'posaune:bass';

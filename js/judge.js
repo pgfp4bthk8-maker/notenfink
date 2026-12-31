@@ -14,9 +14,12 @@ export const centsFor = (level) => {
   const L = LEVELS[level] || LEVELS.locker;
   return L === LEVELS.locker ? Math.max(L.cents, inst().softCents || 0) : L.cents;
 };
+/** Gesang (seit 0.81.0): derselbe Ton zählt in jeder Oktave – hier in die Oktave des gesuchten Tons gerückt */
+export const nearOctave = (midi, target) => (inst().voice ? midi + 12 * Math.round((target - midi) / 12) : midi);
 /** Gilt midi als Ton target? Über 50 Cent hinaus nicht, wenn er näher am vorigen Ton liegt: Beim Halbton-Schritt muss
  *  die App noch merken, ob das Kind den Griff gewechselt hat. */
-export const hitsTone = (midi, target, cents, prev = null) => {
+export const hitsTone = (heard, target, cents, prev = null) => {
+  const midi = nearOctave(heard, target);
   const d = Math.abs(midi - target);
   return d * 100 <= cents && (d <= 0.5 || prev == null || prev === target || Math.abs(midi - prev) > d);
 };
@@ -153,7 +156,7 @@ export function judgeNote(target, frames, level, cents = centsFor(level)) {
     }
     const voiced = all.filter((f) => f.midi != null && f.t >= target.start && f.t <= target.end);
     if (voiced.length < 2) return { ok: false, reason: 'nicht-gehoert' };
-    const dev = median(voiced.map((f) => f.midi - target.midi));
+    const dev = median(voiced.map((f) => nearOctave(f.midi, target.midi) - target.midi));
     // Richtiger Ton, aber kein Einsatz gefunden (z. B. nur das Nachklingen der gleichen Note davor): zu kurz
     // (gilt als fast richtig: Der Ton stimmt, nur der neue Einsatz fehlt – meist eine Tonwiederholung ohne Absetzen)
     if (hitsTone(target.midi + dev, target.midi, cents, target.prevMidi)) return { ok: false, near: true, reason: 'zu-kurz' };
@@ -177,7 +180,7 @@ export function judgeNote(target, frames, level, cents = centsFor(level)) {
   if (cover >= need) return { ok: true, reason: 'ok', onset };
   const voiced = span.filter((f) => f.midi != null);
   if (voiced.length >= span.length * need) {
-    const dev = median(voiced.map((f) => f.midi - target.midi));
+    const dev = median(voiced.map((f) => nearOctave(f.midi, target.midi) - target.midi));
     if (!hitsTone(target.midi + dev, target.midi, cents, target.prevMidi)) {
       const off = { ok: false, reason: dev > 0 ? 'zu-hoch' : 'zu-tief', onset };
       if (Math.abs(dev) * 100 <= NEAR_CENTS) off.near = true;
