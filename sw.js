@@ -2,7 +2,7 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.84.2';
+const CACHE = 'notenfink-v0.84.3';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
@@ -52,8 +52,9 @@ self.addEventListener('install', (e) => {
     .then(() => self.skipWaiting()));
 });
 
+// Nur eigene alte Stände löschen: Die anderen Apps unter derselben Internetadresse teilen sich diesen Speicher.
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SOUND_CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('notenfink-') && k !== CACHE && k !== SOUND_CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
