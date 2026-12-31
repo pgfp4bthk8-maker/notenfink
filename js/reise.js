@@ -10,6 +10,7 @@
 //
 // Speicher: profile.reise = { '2027': { sum, day, gift, at: { ort: ISO }, gold: { ort: ISO }, seen, fed } } – alles darf fehlen.
 
+import { createFxAudio } from './fx-audio.js';
 import { ORTE } from './reise-orte.js';
 import { finchSvg } from './finch.js';
 import { starsFor, dayKey, wholeStars } from './store.js';
@@ -156,22 +157,20 @@ function mapSvg(st, shownKm) {
 
 // ---------- Ton (Einstellung wie beim Feuerwerk: fireSound); klingt nur auf dieser Seite, nie beim Üben ----------
 function createVoice() {
-  let ctx = null;
-  const unlock = () => { try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) { ctx = null; } };
-  const tone = (hz, to, delay, dur, type, vol) => {
-    if (!ctx || !loadSettings().fireSound) return;
+  const fx = createFxAudio(() => loadSettings().fireSound, 1.5);
+  const tone = (hz, to, delay, dur, type, vol) => fx.play((ctx, out) => {
     const t = ctx.currentTime + 0.03 + delay, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(hz, t); if (to !== hz) o.frequency.exponentialRampToValueAtTime(to, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
-  };
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  });
   const LOUD = { sine: 0.2, triangle: 0.18, square: 0.05, sawtooth: 0.06 };
-  return { unlock, tone,
+  return { unlock: fx.unlock, tone,
     friend: (o) => o.voice.forEach(([a, b, at, dur, type]) => tone(a, b, at, dur, type, LOUD[type])),
     chirp: () => [[2300, 3300, 0], [2800, 3600, 0.13], [3300, 2500, 0.26]].forEach(([a, b, at]) => tone(a, b, at, 0.11, 'sine', 0.12)),
     // Anfang eines Lieds als Glockenspiel: notes = [{ m, at, dur }] in Sekunden
     tune: (notes) => notes.forEach((n) => { const f = 440 * Math.pow(2, (n.m - 69) / 12); tone(f, f, n.at, Math.max(0.5, n.dur * 1.3), 'sine', 0.2); tone(f * 2.76, f * 2.76, n.at, 0.3, 'sine', 0.04); }),
-    close() { if (ctx) { try { ctx.close(); } catch (e) { /* schon zu */ } ctx = null; } } };
+    close: fx.close };
 }
 // Die ersten Töne eines Lieds aus seinem Notentext (abcjs), eine angenehme Lage höher
 function firstNotes(abc, qpm, want = 12) {

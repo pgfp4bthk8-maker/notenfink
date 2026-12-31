@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.84.1 – 31.12.2026
+- **Ton beim Silvester-Feuerwerk:** Am iPad blieb das Feuerwerk stumm. Jetzt soll man Zischen, Knallen und Glocke hören, auch wenn das iPad auf „stumm“ steht. Der Knall ist außerdem kräftiger. Mit „Ton an / Ton aus“ schaltest du ihn wie bisher ab.
+
 ## 0.84.0 – 31.12.2026
 - **Der Lernpfad ist jetzt ein Weg mit Stationen.** Geschaffte Stufen sind grün. Deine Stufe ist aufgeklappt und zeigt Übungen mit Sternen, passende Stücke und was bis zur nächsten Stufe noch fehlt.
 - **Gitarre:** Im Lernpfad wechselst du oben zwischen „Melodie“ und „Begleiten“.
