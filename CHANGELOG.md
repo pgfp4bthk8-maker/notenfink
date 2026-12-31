@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.84.2 – 31.12.2026
+- **Eigene Stücke abtippen:** Die Tasten sollen am iPad jetzt zuverlässig klingen, auch beim ersten Antippen und wenn das iPad auf „stumm“ steht. Willst du leise tippen, stell im Editor „Tasten klingen“ auf „Tasten stumm“.
+
 ## 0.84.1 – 31.12.2026
 - **Ton beim Silvester-Feuerwerk:** Am iPad blieb das Feuerwerk stumm. Jetzt soll man Zischen, Knallen und Glocke hören, auch wenn das iPad auf „stumm“ steht. Der Knall ist außerdem kräftiger. Mit „Ton an / Ton aus“ schaltest du ihn wie bisher ab.
 

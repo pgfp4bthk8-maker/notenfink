@@ -14,6 +14,7 @@ import { rawNoteName as noteName } from './pitch.js';
 import { formatChord, chordFromInput, keyChords, sameChord, prefersFlats } from './chords.js';
 import { loadSettings, saveSettings, inst } from './settings.js';
 import { createTone } from './notehelp.js';
+import { createFxAudio } from './fx-audio.js';
 import { createPlayer } from './player.js';
 import { startMetro } from './metronome.js';
 import { transposePiece, targetKeys, suggestedKey, copyTitle } from './transpose.js';
@@ -374,7 +375,7 @@ export function viewEditor(root, id) {
   // Einzelton beim Antippen einer Taste (Geräte-Einstellung editorSound) und das ganze Stück mit „Anhören“.
   // Im Editor übt niemand und das Mikrofon ist aus – Regel 2 (still beim Spielen) ist nicht berührt.
   const hasTones = () => piece.notes.some((x) => !isBar(x) && x.m !== null);
-  const tone = createTone();
+  const tone = createTone(createFxAudio(() => loadSettings().editorSound, 1, 1500));   // Tasten klingen beim Aufsetzen des Fingers (seit 0.84.2)
   // Bassschlüssel-Stücke stehen klingend, Violinschlüssel-Stücke verschiebt das Instrument
   const playTone = (m) => {
     if (!loadSettings().editorSound) return;
