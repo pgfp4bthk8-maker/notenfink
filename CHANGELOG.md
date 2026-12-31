@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.82.0 – 31.12.2026
+- **Neue Übe-Seite:** Oben stehen nur noch „Los“, das Tempo, „Vorspielen“ und „Einstellen“. Die Noten fangen dadurch viel weiter oben an.
+- **Alles andere findest du unter „Einstellen“:** Allein, Mit der App, Zu zweit und Mit Orchester, die Stimme, Griffe und Namen, Warte-Modus, Tippen, Akkorde, Kopfhörer, Stelle üben, „Zum Üben“ und Drucken. Es ist nichts weggefallen.
+- Unter dem Titel steht immer, wie du gerade übst, zum Beispiel „Mit Orchester · 🎧 Kopfhörer“.
+- **Beim Spielen ist es ruhiger:** Du siehst nur noch „Stopp“, den Ball und die Noten.
+- Griffe und Namen unter den Noten wählst du jetzt direkt aus, statt dich durchzutippen.
+- **Besser lesbar:** Schrift auf Orange ist jetzt dunkel, orange und graue Schrift ist kräftiger, sehr kleine Schrift ist größer.
+
 ## 0.81.0 – 31.12.2026
 - **Neu: Schlagzeug (Test).** Ein eigener Lernpfad mit 15 Stufen, von Viertelnoten auf der kleinen Trommel bis zum Rock-Rhythmus am Set, dazu sechs Trommel-Stücke. Die App hört, wann du schlägst. Ohne Trommel kannst du auf dem Bildschirm tippen.
 - **Neu: Singen (Test).** Lieder stehen jetzt mit Text unter den Noten, in einer Lage zum Singen. Der Knopf „🔔 Anfangston“ gibt dir den ersten Ton. Auch tiefe Stimmen können mitmachen, jede Oktave zählt. Mit eigenem Lernpfad und Aufwärmen.

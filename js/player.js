@@ -278,7 +278,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     const lineH = height * scale;
     const metro = document.querySelector('.metro:not([hidden])');
     const pad = document.querySelector('.tap-pad:not([hidden])');
-    const upper = metro ? metro.offsetHeight : 0;
+    const bar = document.querySelector('body.nf-playing .song-top');   // Übe-Seite (seit 0.82.0): Stopp und Metronom in einer festen Leiste
+    const upper = bar ? bar.offsetHeight : metro ? metro.offsetHeight : 0;
     const lower = pad ? Math.min(window.innerHeight, pad.getBoundingClientRect().top) : window.innerHeight;
     const free = Math.max(lower - upper, lineH);
     // Zeile höher als der freie Bereich: oben bündig, sonst mittig
