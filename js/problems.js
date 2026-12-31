@@ -2,7 +2,7 @@
 // Die App merkt sich je Profil, welche Töne oft rot werden (store.js: recordNotes, problemNotes), und baut daraus
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
-import { abcMidi, isNatural, isCello, isRecorder, NATURAL, midiOf } from './exercises.js';
+import { abcMidi, isNatural, isCello, isRecorder, isVoice, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { rawNoteName } from './pitch.js';
 
@@ -51,7 +51,17 @@ const TIPS_FLOETE = {
   'zu-kurz': 'Oft zu kurz: gleichmäßig bis zum Ende der Note weiterpusten.',
   'nicht-gehoert': 'Oft nicht gehört: ruhig und gleichmäßig pusten und prüfen, ob alle Löcher ganz dicht zu sind.',
 };
-export const problemTip = (reason) => (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
+// Gesang (seit 0.81.0)
+const TIPS_STIMME = {
+  'zu-hoch': 'Oft zu hoch: Hör dir den Ton vorher an (Note antippen) und summe ihn erst leise nach.',
+  'zu-tief': 'Oft zu tief: aufrecht stehen, Mund weiter auf und beim Singen an einen höheren Ton denken.',
+  'zu-spaet': 'Oft zu spät: rechtzeitig einatmen und den Ton im Kopf schon hören, bevor er dran ist.',
+  'zu-kurz': 'Oft zu kurz: tief einatmen und den Ton bis zum Ende halten.',
+  'nicht-gehoert': 'Oft nicht gehört: etwas lauter singen, auf „nu“ oder „la“ – und näher ans Mikrofon gehen.',
+  falsch: 'Im Noten-Blitz verwechselt: Note antippen, anhören und noch einmal nachsingen.',
+  hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname noch einmal anschauen.',
+};
+export const problemTip = (reason) => (isVoice() && TIPS_STIMME[reason]) || (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {
@@ -69,6 +79,7 @@ function neighbor(m, dir) {
     const k = nat.indexOf(m);
     return k >= 0 && nat[k + dir] != null ? nat[k + dir] : m;
   }
+  if (isVoice()) return m + dir * 2;
   for (const d of [2, 1]) if (fingering(m + dir * d)) return m + dir * d;
   return m;
 }

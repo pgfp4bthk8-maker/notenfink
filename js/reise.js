@@ -78,7 +78,8 @@ export function reiseAfter(d, pid, date = new Date()) {
     const s = starsFor(e.ok, e.total, e.tempo, !!e.help), song = baseSong(e.song);
     const open = ORTE.filter((o) => before.at[o.id] && !before.gold[o.id]);
     // Das Jagdhorn kann nur Naturtöne: Dort zählt irgendein Signal oder Jagdhorn-Stück für den nächsten offenen Ort
-    const hit = p.instrument === 'jagdhorn' ? (/^j[sh]-/.test(song) ? open[0] : null) : open.find((o) => o.song === song);
+    // Schlagzeug (seit 0.81.0): dort zählt jede Trommel-Übung und jedes Trommel-Stück
+    const hit = p.instrument === 'schlagzeug' ? (/^tr-/.test(song) ? open[0] : null) : p.instrument === 'jagdhorn' ? (/^j[sh]-/.test(song) ? open[0] : null) : open.find((o) => o.song === song);
     if (hit && s >= GOLD_STARS) { p.reise[y].gold = { ...p.reise[y].gold, [hit.id]: date.toISOString() }; gold.push(hit); }
   }
   return { ...news, gold };
@@ -239,7 +240,7 @@ export function viewReise(root, env) {
       <div class="sv-row rs-act">
         ${song ? `<button class="chip" type="button" id="rs-tune">🔔 Lied anhören</button><a class="btn" href="#/lied/${esc(id)}">🎵 ${esc(song.title.replace(/ · Stimme A$/, ''))} spielen ›</a>` : '<a class="btn" href="#/">🎵 Etwas spielen ›</a>'}
       </div>
-      <p class="muted">${gold ? '🏅 Goldener Stempel – das Lied kannst du!' : song ? `Für den goldenen Stempel 🏅: Spiel das Lied mit mindestens ${GOLD_STARS} Sternen.` : `Für den goldenen Stempel 🏅: Spiel ein Jagdhorn-Stück mit mindestens ${GOLD_STARS} Sternen.`}</p>
+      <p class="muted">${gold ? '🏅 Goldener Stempel – das Lied kannst du!' : song ? `Für den goldenen Stempel 🏅: Spiel das Lied mit mindestens ${GOLD_STARS} Sternen.` : `Für den goldenen Stempel 🏅: Spiel ein ${p.instrument === 'schlagzeug' ? 'Trommel' : 'Jagdhorn'}-Stück mit mindestens ${GOLD_STARS} Sternen.`}</p>
       <button class="play" type="button" id="rs-ok">${queue.length ? 'Nächste Postkarte ›' : 'Weiter'}</button></div>`;
     post.hidden = false;
     post.scrollTop = 0;

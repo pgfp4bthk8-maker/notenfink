@@ -298,6 +298,19 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
         }, Math.max(0, s.at - performance.now())));
       });
     },
+    // Trommelschläge (seit 0.81.0): kurzes, schnell ausklingendes Rauschen. list: [{ at }]
+    hit(list) {
+      list.forEach((s) => {
+        timers.push(setTimeout(() => {
+          const len = Math.round(ctx.sampleRate * 0.25), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.03)) * 0.4;
+          const src = ctx.createBufferSource();
+          src.buffer = b;
+          src.connect(analyser);
+          src.start();
+        }, Math.max(0, s.at - performance.now())));
+      });
+    },
     // Klick beim Einzählen, wie ihn das Mikrofon im Zimmer hören würde (zum Prüfen, dass er nicht stört)
     click(at, one) {
       timers.push(setTimeout(() => playClick(ctx, analyser, ctx.currentTime, one), Math.max(0, at - performance.now())));

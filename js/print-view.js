@@ -48,7 +48,7 @@ export function viewPrint(root, env) {
       responsive: 'resize', oneSvgPerLine: true, staffwidth: 740,
       paddingtop: 6, paddingbottom: 6, paddingleft: 0, paddingright: 0,
       wrap: { minSpacing: 1.5, maxSpacing: 2.4, preferredMeasuresPerLine: 4 },
-      format: { gchordfont: 'Helvetica 14 bold', annotationfont: 'Helvetica 13 bold' },
+      format: { gchordfont: 'Helvetica 14 bold', annotationfont: 'Helvetica 13 bold', vocalfont: 'Helvetica 13' },
     });
   }
   if ($('#pr-voice')) $('#pr-voice').addEventListener('click', (e) => {

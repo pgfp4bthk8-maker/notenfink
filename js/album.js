@@ -11,6 +11,7 @@
 
 import { wholeStars as totalStars, unlockedStage, streak } from './store.js';
 import { finchSvg, featherSwatch } from './finch.js';
+import { inst } from './settings.js';
 import { silvesterSeason, eventStars } from './silvester.js';
 import { reiseSeason } from './reise.js';
 import { xmasSeason, treeMemory, newBalls, newExtras, markBallsSeen, mountTree } from './xmas.js';
@@ -57,6 +58,24 @@ export const ITEMS = [
   { id: 'zauberhut', page: 2, slot: 'kopf', name: 'Zauberhut', text: '300 Sterne sammeln', need: (c) => [c.stars, 300] },
   { id: 'piratenschiff', page: 2, slot: 'ort', name: 'Piratenschiff', text: '500 Sterne sammeln', need: (c) => [c.stars, 500] },
 ];
+// Schlagzeug und Gesang (seit 0.81.0): kein Noten-Blitz, das Schlagzeug auch kein Aufwärmen, keine Problem-Töne und Duette –
+// dort gilt für dieselbe Sache ein anderes Ziel. Einmal verdient bleibt verdient.
+const QUIZ = { text: 'Im Hör-Quiz 3 Sterne holen', need: (c) => [c.quiz3, 1] };
+const ALT = {
+  gesang: { brille: QUIZ },
+  schlagzeug: {
+    brille: QUIZ,
+    sonnenbrille: { text: '5-mal „Gleichmäßig“ trommeln', need: (c) => [c.steady, 5] },
+    augenklappe: { text: '„Vom Blatt“ mit 3 Sternen trommeln', need: (c) => [c.drumSight3, 1] },
+    freundband: { text: 'Ein Trommel-Stück mit 3 Sternen spielen', need: (c) => [c.drumPiece3, 1] },
+  },
+};
+ITEMS.forEach((it) => {
+  const own = { text: it.text, need: it.need };
+  const now = () => (ALT[inst().id] || {})[it.id] || own;
+  Object.defineProperty(it, 'text', { get: () => now().text });
+  Object.defineProperty(it, 'need', { get: () => now().need });
+});
 export const pageOf = (it) => it.page || 1;
 
 // Federfarben (seit 0.58.0): ab 300 Sternen alle 50 Sterne eine neue, frei wählbar. Die Farben selbst stehen in finch.js.
@@ -109,6 +128,11 @@ export function albumContext(d, pid) {
     strict3: ids.filter((k) => !/^(ohr-|blitz-)/.test(k) && res[k].stars >= 3 && (res[k].level === 'normal' || res[k].level === 'streng')).length,
     problem3: ids.filter((k) => k.startsWith('pt-') && res[k].stars >= 3).length,
     duet3: ids.filter((k) => k.startsWith('zw-') && res[k].stars >= 3).length,
+    // seit 0.81.0 (Schlagzeug, Gesang)
+    quiz3: ids.filter((k) => k.startsWith('ohr-quiz-') && res[k].stars >= 3).length,
+    steady: log.filter((e) => /^tr-\d+-muster$/.test(e.song)).length,
+    drumSight3: ids.filter((k) => /^tr-\d+-blatt$/.test(k) && res[k].stars >= 3).length,
+    drumPiece3: ids.filter((k) => k.startsWith('tr-st-') && res[k].stars >= 3).length,
     minutes: Math.floor(log.reduce((sum, e) => sum + (Number.isFinite(e.ms) && e.ms > 0 ? e.ms : 0), 0) / 60000),
   };
 }

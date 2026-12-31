@@ -11,6 +11,8 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
 - **Übungen mit Lernpfad:** 16 Stufen mit Erklärungen; die App erzeugt Übungen selbst (vom Blatt, Rhythmus, Tonleiter, lange Töne und Bindungen) und schaltet die nächste Stufe frei
 - **Gehör mit dem Fink:** Der Fink pfeift vor – Töne nachspielen, Hör-Quiz (höher/tiefer, Dur/Moll, Intervalle) und Rhythmus-Echo, jeweils mit eigenen Stufen
+- **Schlagzeug** und **Singen** mit eigenem Lernpfad, beim Singen mit Liedtext
+- **Noten importieren** aus Notenprogrammen (MusicXML) und **zwei Geräte abgleichen**
 - **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
 - **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
 - **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß

@@ -3,7 +3,7 @@
 // Hier stehen die Regeln ohne Oberfläche: Noten würfeln, Ton fangen, Sterne. Die Ansicht steht in js/blitz-view.js.
 
 import { STAGES, MAX_STAGE, KEYS, stageConfig, midiOf, abcName, rngFrom, pickWeighted, withClef } from './exercises.js';
-import { hitsTone } from './judge.js';
+import { hitsTone, nearOctave } from './judge.js';
 import { starsFor } from './store.js';
 import { showAbc } from './concert.js';
 
@@ -88,7 +88,7 @@ export function createCatcher(target, prev, cents = 50) {
   return function feed(f, gate) {
     if (first == null) first = f.t;
     const m = f.midi != null && f.rms >= gate
-      ? (hitsTone(f.midi, target, Math.max(50, cents), prev) ? target : Math.round(f.midi)) : null;
+      ? (hitsTone(f.midi, target, Math.max(50, cents), prev) ? target : Math.round(nearOctave(f.midi, prev != null ? prev : target))) : null;
     if (m !== pitch) { pitch = m; n = 0; start = f.t; reported = false; peak = 0; dip = false; if (m !== target) armed = true; }
     if (m == null) return null;
     if (m === target && !armed) {

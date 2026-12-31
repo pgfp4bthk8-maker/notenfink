@@ -60,13 +60,15 @@ export const GRIFF = {
 export const ZUG = { '0': 1, '2': 2, '1': 3, '1-2': 4, '2-3': 5, '1-3': 6, '1-2-3': 7 };
 export const usesSlide = () => inst().grip === 'zug';
 // Klarinette (seit 0.39.0): keine Griffe, nur Notennamen. Jagdhorn (seit 0.43.0): keine Ventile, alles „offen“.
-export const hasGrips = () => inst().grip !== 'keine' && inst().grip !== 'natur';
+export const hasGrips = () => inst().grip !== 'keine' && !inst().voice && inst().grip !== 'natur';
 export const isReed = () => inst().grip === 'keine';      // Klarinette: Texte ohne Lippen/Brummen
 export const isNatural = () => !!inst().natural;          // Jagdhorn: nur Naturtöne, eigener Lernpfad
 export const isCello = () => inst().grip === 'saite';      // Cello (seit 0.45.0): Saite + Finger, Bassschlüssel, eigener Lernpfad
 export const isGuitar = () => inst().grip === 'gitarre';   // Gitarre (seit 0.53.0): Saite + Bund, eigener Lernpfad, gezupft
 
 export const isRecorder = () => inst().grip === 'floete';  // Blockflöte (seit 0.71.0): Löcher, eigener Lernpfad
+
+export const isVoice = () => !!inst().voice;               // Gesang (seit 0.81.0): keine Griffe, jede Oktave zählt, eigener Lernpfad
 
 // Sopranblockflöte (seit 0.71.0): Griff als acht Zeichen – Daumenloch, dann Loch 1 bis 7. 1 = zu, 0 = offen, h = halb
 // (Daumen: kleiner Spalt offen; Loch 6 und 7: nur eins der beiden kleinen Löcher zu). Notierte Töne c' bis d'''.
@@ -580,6 +582,73 @@ function recorderStages() {
 }
 const bassStages = () => { const t = bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
 
+// Gesang (seit 0.81.0, Plan docs/plan-singen.md): vom Kuckucksruf (g' – e') über fünf Töne bis zur Oktave, bequeme Kinderlage
+// c' bis f''. Wer eine tiefere Stimme hat, singt dieselben Noten eine Oktave tiefer – das zählt genauso.
+const VOICE_STAGES = [
+  { title: "Der Kuckucksruf: g' und e'", range: [2, 4], only: [2, 4], home: 4, keys: ['C'], meters: ['4/4'],
+    explain: ["Ruf einmal „Kuckuck“! Der erste Ton ist höher, der zweite tiefer. In den Noten sitzt das g' auf der zweiten Linie, das e' auf der untersten.",
+      'Tippe vor dem Singen auf „🔔 Anfangston“ und summe ihn nach. Dann singst du auf „nu“ oder „la“.',
+      'Eine Viertel dauert einen Schlag, eine Halbe zwei, eine Ganze vier. Singst du tiefer? Eine Oktave tiefer zählt genauso.'],
+    example: { m: '4/4', k: 'C', abc: 'G4 E4 G4 E4 | G8 E8 | G4 G4 E4 E4 | G16 |]' } },
+  { title: 'Pausen',
+    explain: ['Pausen sind Noten zum Stillsein. Die Viertelpause (die Zickzack-Linie) dauert einen Schlag, die halbe Pause (der kleine Hut) zwei.',
+      'In der Pause leise durch den Mund einatmen, tief in den Bauch – und im Kopf weiterzählen!'],
+    example: { m: '4/4', k: 'C', abc: 'G4 z4 E4 z4 | G8 z8 | E4 z4 G8 |]' } },
+  { title: "Das a'", range: [2, 5], only: [2, 4, 5], home: 4,
+    explain: ["Das a' sitzt im zweiten Zwischenraum, einen Schritt über dem g'. Mit g', a' und e' singt man viele Kinderlieder und Abzählreime.",
+      'Kleine Schritte sind schwerer genau zu treffen als große. Erst hören, dann singen.'],
+    example: { m: '4/4', k: 'C', abc: 'G4 A4 G4 E4 | G4 G4 A4 A4 | G8 E8 | G16 |]' } },
+  { title: 'Achtelnoten',
+    explain: ['Eine Achtelnote dauert einen halben Schlag. Zwei Achtel mit einem Balken passen zusammen in einen Schlag.',
+      'Zählen: „1 und 2 und 3 und 4 und“. Zum Singen passt „la la“ – die Zunge macht jeden Ton neu.'],
+    example: { m: '4/4', k: 'C', abc: 'G2G2 A4 G4 E4 | G2A2 G2E2 G8 |]' } },
+  { title: "Fünf Töne: c' bis g'", range: [0, 5], home: 0,
+    explain: ["Vom c' bis zum g' sind es fünf Töne, jeder einen Schritt höher: c' d' e' f' g'. Das c' hat eine eigene kleine Linie unter dem Notensystem.",
+      "Zwischen e' und f' ist der Schritt nur halb so groß. Hör genau hin!",
+      'Tiefe Töne leise und entspannt singen, nicht drücken.'],
+    example: { m: '4/4', k: 'C', abc: 'C4 D4 E4 F4 | G8 G8 | F4 E4 D4 D4 | C16 |]' } },
+  { title: '3/4-Takt', meters: ['3/4'],
+    explain: ['Im 3/4-Takt hat jeder Takt nur drei Schläge – wie beim Walzer: EINS zwei drei.',
+      'Die punktierte Halbe (Halbe mit Punkt) dauert drei Schläge. Teile dir die Luft gut ein.'],
+    example: { m: '3/4', k: 'C', abc: 'C4 E4 G4 | A12 | G4 F4 D4 | C12 |]' } },
+  { title: "Hoch hinauf: h' und c''", range: [0, 7],
+    explain: ["Mit h' (auf der mittleren Linie) und c'' (im dritten Zwischenraum) hast du die ganze Tonleiter: eine Oktave.",
+      'Für hohe Töne: aufrecht stehen, Mund weit auf, Schultern locker. Nicht schreien – stell dir vor, der Ton schwebt.'],
+    example: { m: '4/4', k: 'C', abc: 'C4 D4 E4 F4 | G4 A4 B4 c4 | c4 G4 E4 G4 | C16 |]' } },
+  { title: 'Punktierte Viertel',
+    explain: ['Ein Punkt hinter einer Note macht sie um die Hälfte länger. Eine punktierte Viertel dauert anderthalb Schläge, danach kommt meist eine Achtel.',
+      'Zählen: „1 (und) 2 und“ – lang … kurz. So beginnt auch „Stil-le Nacht“, nur im 6/8-Takt.'],
+    example: { m: '4/4', k: 'C', abc: 'C6D2 E4 C4 | E6F2 G8 |]' } },
+  { title: 'Das Kreuz: G-Dur', keys: ['G'],
+    explain: ['Steht am Anfang ein ♯ auf der obersten Linie, wird jedes f zum fis – einen Halbton höher. Diese Tonart heißt G-Dur.',
+      "Das fis' liegt ganz nah unter dem g' und will dorthin. Sing g' – fis' – g', dann spürst du es."],
+    example: { m: '4/4', k: 'G', abc: 'G4 F4 G8 | D4 E4 F4 G4 | A4 F4 G8 |]' } },
+  { title: 'Das b: F-Dur', keys: ['F'],
+    explain: ['Steht am Anfang ein ♭ auf der mittleren Linie, wird jedes h zum b – einen Halbton tiefer. Diese Tonart heißt F-Dur.',
+      "Das b' liegt ganz nah über dem a'. F-Dur ist bequem zum Singen, viele Volkslieder stehen darin."],
+    example: { m: '4/4', k: 'F', abc: 'F4 G4 A4 B4 | A4 G4 F8 |]' } },
+  { title: "Das d''", range: [0, 8],
+    explain: ["Das d'' sitzt auf der vierten Linie. Vor dem Einatmen schon an den hohen Ton denken.",
+      'Kratzt der Hals oder wird es anstrengend? Dann Pause machen und etwas trinken.'],
+    example: { m: '4/4', k: 'C', abc: 'G4 A4 B4 c4 | d8 c8 | B4 d4 c8 |]' } },
+  { title: 'Zwei Kreuze: D-Dur', keys: ['D'],
+    explain: ['Zwei ♯ am Anfang: Jedes f wird zum fis, jedes c wird zum cis. Diese Tonart heißt D-Dur.',
+      "Die Tonleiter klingt genauso wie in C-Dur, sie fängt nur einen Schritt höher an."],
+    example: { m: '4/4', k: 'D', abc: 'D4 E4 F4 G4 | A4 B4 c4 d4 | d16 |]' } },
+  { title: 'Sechzehntel',
+    explain: ['Eine Sechzehntel dauert einen Viertel-Schlag. Vier Sechzehntel mit zwei Balken passen in einen Schlag.',
+      'Zählen: „1 e und e“. Mit „la la la la“ bleibt die Zunge locker.'],
+    example: { m: '4/4', k: 'C', abc: 'G4 GABc d4 d4 | B2AG A4 G8 |]' } },
+  { title: '6/8-Takt', meters: ['6/8'],
+    explain: ['Im 6/8-Takt hat ein Takt sechs Achtel, man fühlt aber zwei große Schläge: EINS zwei drei VIER fünf sechs. Er wiegt sich wie ein Schlaflied.',
+      'Der Ball springt hier zweimal pro Takt – jeder Sprung ist eine punktierte Viertel.'],
+    example: { m: '6/8', k: 'C', abc: 'G4A2 B4c2 | d6 d6 | B4A2 G4A2 | G12 |]' } },
+  { title: "Ganz oben: e'' und f''", range: [0, 10],
+    explain: ["Das e'' liegt im obersten Zwischenraum, das f'' auf der obersten Linie. So hoch geht es in „Stille Nacht“ bei „himmlischer Ruh“.",
+      'Sing hohe Töne leicht und kurz, am Anfang nur ein paar Mal hintereinander. Sie brauchen Geduld.'],
+    example: { m: '4/4', k: 'C', abc: 'c4 d4 e4 f4 | e8 c8 | c16 |]' } },
+];
+
 // Der Lernpfad des Instruments (live gebunden: app.js ruft syncStages() bei jedem Ansichtswechsel nach setInstrument)
 export let STAGES = BRASS_STAGES;
 export let MAX_STAGE = STAGES.length;
@@ -615,7 +684,7 @@ const STAGE_KL = {
 export function stageExplain(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
   const kl = STAGE_KL[STAGES.indexOf(st)] || {};
-  if (isNatural() || isCello() || isGuitar() || isRecorder() || instShift()) return st.explain.slice();
+  if (isNatural() || isCello() || isGuitar() || isRecorder() || isVoice() || instShift()) return st.explain.slice();
   return st.explain.map((t, i) => byGrip(t, zug[i], kl[i]));
 }
 const TYPE_TIP_ZUG = {
@@ -673,12 +742,23 @@ const RECORDER_TYPE = {
 };
 const RECORDER_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, RECORDER_TYPE[t.id] || {}));
 const RECORDER_CELL = { q: 1, h: 1, w: 1, qr: 2, hr: 2, ee: 4, dh: 6, dqe: 9, ssss: 15, ess: 15, sse: 15, cdq: 16, cqe: 16, ceee: 16, cdqr: 16, cdh: 16 };
+// Gesang (seit 0.81.0)
+const VOICE_TYPE = {
+  blatt: { text: 'Jedes Mal neue Noten – lesen und singen.', tip: 'Erst anschauen: Wo geht es hoch, wo tief, wo ist ein Sprung? Den „🔔 Anfangston“ anhören, dann ▶ Los. Sing auf „nu“ oder „la“.' },
+  rhythmus: { tip: "Alles auf dem g'. Sing „la“ und achte genau auf die Längen und Pausen – der Ball hilft beim Zählen." },
+  tonleiter: { text: 'Auf und ab, wie auf einer Treppe.', tip: 'Jeder Ton gleich lang. Beim Hinuntersingen wird man leicht zu tief – denk bei jedem Ton nach oben.' },
+  ton: { title: 'Lange Töne & Tonschritte', icon: '🌬️', text: 'Zum Einsingen: Ton halten, weich verbinden.',
+    tip: 'Tief in den Bauch einatmen und den Ton auf „nu“ ganz ruhig halten. Bei den Bögen nicht absetzen – die Stimme gleitet weich zum nächsten Ton.' },
+};
+const VOICE_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, VOICE_TYPE[t.id] || {}));
+const VOICE_CELL = { q: 1, h: 1, w: 1, qr: 2, hr: 2, ee: 4, dh: 6, dqe: 8, ssss: 13, ess: 13, sse: 13, cdq: 14, cqe: 14, ceee: 14, cdqr: 14, cdh: 14 };
 export let TYPES = BRASS_TYPES;
 export const typeById = (id) => TYPES.find((t) => t.id === id);
 
 /** Lernpfad und Übungsarten zum Instrument des Profils wählen (nach setInstrument aufrufen) */
 export function syncStages() {
   const nat = isNatural(), cello = isCello(), guitar = isGuitar(), recorder = isRecorder();
+  if (isVoice()) { STAGES = VOICE_STAGES; TYPES = VOICE_TYPES; MAX_STAGE = STAGES.length; return MAX_STAGE; }
   STAGES = recorder ? recorderStages() : guitar ? GUITAR_STAGES : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
   TYPES = recorder ? RECORDER_TYPES : guitar ? GUITAR_TYPES : cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
@@ -705,7 +785,7 @@ export function stageConfig(n) {
   const allowed = nat ? NATURAL.filter((i) => i >= range[0] && i <= range[1]) : only;
   const newPitches = [];
   if (n > 1 && st.range) for (let i = range[0]; i <= range[1]; i++) if (i < prevRange[0] || i > prevRange[1]) newPitches.push(i);
-  const cst = (c) => (recorder ? RECORDER_CELL[c.id] || 99 : guitar ? GUITAR_CELL[c.id] || 99 : cello ? c.cst : nat ? c.jst : c.st);
+  const cst = (c) => (isVoice() ? VOICE_CELL[c.id] || 99 : recorder ? RECORDER_CELL[c.id] || 99 : guitar ? GUITAR_CELL[c.id] || 99 : cello ? c.cst : nat ? c.jst : c.st);
   // Cello: nur Töne, die das Kind schon greifen kann (fingers = erlaubte Abstände zur leeren Saite)
   // Gitarre: fingers = erlaubte Bünde in der 1. Lage
   const okMidi = cello && fingers ? (m) => fingers.includes(celloOffset(m))
@@ -979,7 +1059,7 @@ function knownMidis(cfg) {
 function genTon(rng, cfg) {
   if (isCello()) return genTonCello(rng, cfg);
   if (isGuitar()) return genTonGuitar(rng, cfg);
-  if (isRecorder()) return genTonRecorder(rng, cfg);
+  if (isRecorder() || isVoice()) return genTonRecorder(rng, cfg);   // Gesang (seit 0.81.0): dieselbe Übung ohne Griffe
   if (cfg.allowed) return genTonNatural(rng, cfg);
   const known = knownMidis(cfg);
   // Neue Töne der Stufe (als MIDI) – die werden bevorzugt geübt
@@ -1082,10 +1162,12 @@ function genTonGuitar(rng, cfg) {
 }
 
 // Blockflöte (seit 0.71.0): vier lange Töne (das Neue zuerst), dann weiche Bindungen zwischen Nachbartönen
+const recorderGripOf = recorderGrip;
 function genTonRecorder(rng, cfg) {
   const idx = cfg.allowed || Array.from({ length: cfg.range[1] - cfg.range[0] + 1 }, (_, k) => cfg.range[0] + k);
   const key = cfg.focus.key || 'C';
-  const known = [...new Set(idx.map((i) => midiOf(i, key)).filter(cfg.okMidi))];
+  const recorderGrip = isVoice() ? () => undefined : recorderGripOf;
+  const known = [...new Set(idx.map((i) => midiOf(i, key)).filter(cfg.okMidi || (() => true)))];
   const focus = new Set(cfg.focus.pitches.map((i) => midiOf(i, key)));
   idx.forEach((i) => { if (cfg.focus.key && KEYS[key].acc[mod7(i)] && known.includes(midiOf(i, key))) focus.add(midiOf(i, key)); });
   const tones = [...focus].slice(0, 3);
@@ -1190,7 +1272,7 @@ export function songStage(abc, shift = 0) {
       for (let n = 1; n <= MAX_STAGE && res === null; n++) {
         const cfg = stageConfig(n);
         // Blockflöte (seit 0.71.0): G- oder F-Dur darf früher kommen, wenn kein fis bzw. b vorkommt (prüft pcs unten)
-        if (!cfg.keys.includes(key) && !isRecorder()) continue;
+        if (!cfg.keys.includes(key) && !isRecorder() && !isVoice()) continue;
         if (!cfg.meters.includes(meter)) continue;
         const pcs = new Set();
         cfg.keys.forEach((k) => { for (let i = 0; i < 7; i++) pcs.add(midiOf(i, k) % 12); });

@@ -535,8 +535,8 @@ export function backupFileName(date = new Date()) {
   return `notenfink-backup-${dayKey(date)}-${p(date.getHours())}${p(date.getMinutes())}.json`;
 }
 
-// Sicherung einspielen. Der bisherige Stand wird vorher beiseitegelegt (Rückweg mit restorePrevious).
-export async function importBackup(text) {
+// Sicherungsdatei prüfen und lesen → { data, exported, recordings }; wirft mit verständlicher Meldung
+export function readBackup(text) {
   let raw;
   try { raw = JSON.parse(text); } catch (e) { throw new Error('Das ist keine Sicherungsdatei von Notenfink.'); }
   if (isObj(raw) && raw.app === 'notenfink-stuecke') throw new Error('Das ist ein geteiltes Stück, keine Sicherung. Einlesen kannst du es auf der Startseite unter „Teilen und einlesen“.');
@@ -544,10 +544,32 @@ export async function importBackup(text) {
   const c = check(raw);
   if (c.newer) throw new Error('Diese Sicherung stammt aus einer neueren Notenfink-Version. Bitte zuerst die App aktualisieren.');
   if (!c.d) throw new Error('Die Sicherungsdatei ist beschädigt und lässt sich nicht lesen.');
+  const { app, type, exported, recordings, ...data } = c.d;
+  return { data, exported, recordings };
+}
+
+// Stand eines anderen Geräts einarbeiten (seit 0.81.0, js/merge.js): zusammenführen statt ersetzen. Der bisherige Stand wird
+// vorher beiseitegelegt; gerechnet wird in der Transaktion mit dem frischen Stand. data aus readBackup(), map siehe mergeStates.
+export async function mergeBackup(data, map) {
+  const { mergeStates } = await import('./merge.js');
+  const before = await getKey('stand');
+  if (before) await putKey('vorher', { saved: new Date().toISOString(), data: before });
+  let info = null;
+  await mutate((d) => {
+    const rev = d.rev, r = mergeStates(d, data, map);
+    info = r.info;
+    Object.keys(d).forEach((k) => delete d[k]);
+    Object.assign(d, r.data, { rev, schema: SCHEMA });
+  });
+  return info;
+}
+
+// Sicherung einspielen. Der bisherige Stand wird vorher beiseitegelegt (Rückweg mit restorePrevious).
+export async function importBackup(text) {
+  const { data, exported, recordings } = readBackup(text);
   if (problem === 'broken') await startOver();   // unlesbarer Stand wird dabei als 'unlesbar' aufgehoben
   const before = await getKey('stand');
   if (before) await putKey('vorher', { saved: new Date().toISOString(), data: before });
-  const { app, type, exported, recordings, ...data } = c.d;
   await mutate((d) => { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, data, { rev: (before && before.rev) || 0 }); });
   markBackupDone(exported);
   // Aufnahmen aus der Sicherung (seit 0.25.0) zurückschreiben; kaputte einzelne überspringen

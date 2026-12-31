@@ -1,0 +1,103 @@
+// Seite #/import (seit 0.81.0): MusicXML-Datei auswählen → Stimme wählen → ansehen → als eigenes Stück übernehmen.
+// Umwandlung in js/musicxml.js. Die Datei wird nur auf dem Gerät gelesen, das Stück bleibt in „Meine Stücke“.
+
+import { openScore, listVoices, readVoice, adaptPiece } from './musicxml.js';
+import { pieceAbc, isBar, keyById, keyRange } from './pieces.js';
+import { cleanPiece, addShared } from './share.js';
+import { rawNoteName } from './pitch.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * env: { clef: 'treble' | 'bass' (so liest das Instrument eigene Stücke), transpose (notiert → klingend, Bassschlüssel 0),
+ *        dative („deiner Trompete“), mutate }
+ */
+export function viewImport(root, env) {
+  let doc = null, voices = [], at = 0, asFile = false, result = null, gone = false;
+  root.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
+      <h1 class="bar-title">Noten importieren</h1>
+    </header>
+    <main class="settings">
+      <section class="panel">
+        <h2>🎼 Datei aus einem Notenprogramm</h2>
+        <p class="muted">Notenprogramme wie MuseScore, Sibelius oder Finale können Noten als <b>MusicXML</b> exportieren
+          (Dateien mit .musicxml, .xml oder .mxl). Leg die Datei in „Dateien“ ab und wähle sie hier aus. Fotos und PDFs gehen nicht.</p>
+        <div class="btn-row"><label class="btn" for="im-file">Datei auswählen …</label><input id="im-file" type="file" hidden></div>
+        <p class="note-msg" id="im-msg" role="status" hidden></p>
+        <p class="muted small">Die Noten bleiben nur auf diesem Gerät. Importiere nur Dateien, die du benutzen darfst: selbst geschriebene,
+          gemeinfreie oder solche, für die du die Erlaubnis hast.</p>
+      </section>
+      <section class="panel" id="im-box" hidden></section>
+    </main>`;
+  const $ = (s) => root.querySelector(s);
+  const say = (t) => { $('#im-msg').textContent = t; $('#im-msg').hidden = !t; };
+
+  function draw() {
+    const box = $('#im-box');
+    if (!doc) { box.hidden = true; box.innerHTML = ''; return; }
+    let read = null, error = '';
+    try { read = readVoice(doc, voices[at]); } catch (e) { error = e.message || 'Diese Stimme lässt sich nicht lesen.'; }
+    const adapted = read && adaptPiece(read.piece, read.transpose, { clef: env.clef, transpose: env.transpose });
+    const wrongClef = read && (read.piece.clef === 'bass' ? 'bass' : 'treble') !== env.clef;
+    const choice = adapted && !adapted.same;
+    const piece = !read ? null : choice && (!asFile || wrongClef) ? adapted.piece : read.piece;
+    result = piece && cleanPiece(piece);
+    const warnings = read ? read.warnings.slice() : [];
+    if (piece && adapted.off && piece === adapted.piece) warnings.push(`Die genau passende Tonart gibt es in Notenfink nicht. Das Stück klingt ${Math.abs(adapted.off) === 1 ? 'einen Halbton' : 'einen Ganzton'} ${adapted.off > 0 ? 'höher' : 'tiefer'} als das Original.`);
+    if (read && !read.qpmFromFile) warnings.push('In der Datei steht kein Tempo. Eingestellt sind 80 Viertel pro Minute, das lässt sich im Editor ändern.');
+    let info = '';
+    if (result) {
+      const ms = result.notes.filter((n) => !isBar(n) && n.m !== null).map((n) => n.m);
+      const [lo, hi] = keyRange(result);
+      const low = Math.min(...ms), high = Math.max(...ms);
+      if (low < lo || high > hi) warnings.push(`Einige Töne liegen außerhalb der Klaviatur im Editor (${rawNoteName(lo)} bis ${rawNoteName(hi)}). Im Editor kannst du eine Kopie in anderer Lage anlegen.`);
+      pieceAbc(result).bad.slice(0, 4).forEach((b) => warnings.push(b.text));
+      info = `${keyById(result.key).name} · ${result.meter}-Takt · ♩ = ${result.qpm} · ${ms.length} Noten · ${rawNoteName(low)} – ${rawNoteName(high)}`;
+    }
+    box.hidden = false;
+    box.innerHTML = `
+      ${voices.length > 1 ? `<label class="im-field">Welche Stimme? <select id="im-voice">${voices.map((v, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${esc(v.name)} – ${v.notes} Noten</option>`).join('')}</select></label>` : ''}
+      ${error ? `<p class="note-msg">${esc(error)}</p>` : ''}
+      ${choice && !wrongClef ? `<div class="seg" id="im-how"><button type="button" data-file="0" class="${asFile ? '' : 'on'}">Für mein Instrument</button><button type="button" data-file="1" class="${asFile ? 'on' : ''}">Noten wie in der Datei</button></div>
+        <p class="muted small">Die Stimme ist für ein Instrument mit anderer Stimmung geschrieben. „Für mein Instrument“ schreibt sie so um, dass sie auf ${esc(env.dative)} klingt wie das Original.
+          „Noten wie in der Datei“ lässt die Noten stehen, dann klingt alles in einer anderen Tonart.</p>` : ''}
+      ${choice && wrongClef ? '<p class="muted small">Die Stimme ist in einen Schlüssel umgeschrieben, den dein Instrument liest.</p>' : ''}
+      ${result ? `<label class="im-field">Titel <input id="im-title" type="text" maxlength="60" value="${esc(result.title)}"></label>
+        <p class="muted">${esc(info)}</p>
+        ${warnings.length ? `<details class="im-warn" open><summary>Bitte beachten (${warnings.length})</summary><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
+        <div class="sheet"><div id="im-notes"></div></div>
+        <div class="btn-row"><button class="play" id="im-take" type="button">Übernehmen</button><button class="btn" id="im-cancel" type="button">Abbrechen</button></div>` : ''}`;
+    if (result) window.ABCJS.renderAbc($('#im-notes'), pieceAbc(result).abc, { responsive: 'resize', staffwidth: 740,
+      wrap: { minSpacing: 1.5, maxSpacing: 2.4, preferredMeasuresPerLine: 4 }, format: { gchordfont: 'Helvetica 14 bold' } });
+  }
+
+  $('#im-box').addEventListener('change', (e) => { if (e.target.id === 'im-voice') { at = Number(e.target.value); asFile = false; draw(); } });
+  $('#im-box').addEventListener('click', async (e) => {
+    const how = e.target.closest('#im-how button');
+    if (how) { const t = $('#im-title').value; asFile = how.dataset.file === '1'; draw(); if ($('#im-title')) $('#im-title').value = t; return; }
+    if (e.target.id === 'im-cancel') { doc = null; draw(); say(''); return; }
+    if (e.target.id !== 'im-take' || !result) return;
+    e.target.disabled = true;
+    const piece = cleanPiece({ ...result, title: $('#im-title').value });
+    let made = null;
+    try { await env.mutate((d) => { made = addShared(d, piece); }); } catch (err) { if (!gone) { say('Speichern hat nicht geklappt – es wurde nichts übernommen.'); e.target.disabled = false; } return; }
+    if (!gone) location.hash = `#/stueck/${made.id}`;
+  });
+  $('#im-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    say(''); doc = null; draw();
+    try {
+      const next = await openScore(await f.arrayBuffer());
+      if (gone) return;
+      voices = listVoices(next);
+      if (!voices.length) throw new Error('In dieser Datei stehen keine Noten mit Tonhöhe.');
+      doc = next; at = 0; asFile = false;
+    } catch (err) { if (!gone) say(err.message || 'Die Datei lässt sich nicht lesen.'); }
+    e.target.value = '';
+    if (!gone) draw();
+  });
+  return () => { gone = true; };
+}
