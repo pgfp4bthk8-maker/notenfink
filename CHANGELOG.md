@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.84.3 – 31.12.2026
+- **Offline-Speicher:** Ein Update löscht nicht mehr den Offline-Speicher deiner anderen Apps, die im selben Browser laufen. Sie starten danach weiterhin ohne Internet.
+
 ## 0.84.2 – 31.12.2026
 - **Eigene Stücke abtippen:** Die Tasten sollen am iPad jetzt zuverlässig klingen, auch beim ersten Antippen und wenn das iPad auf „stumm“ steht. Willst du leise tippen, stell im Editor „Tasten klingen“ auf „Tasten stumm“.
 
