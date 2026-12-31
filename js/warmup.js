@@ -490,7 +490,7 @@ export function viewWarmup(root, env) {
     setFinch('happy');
     say(`Aufgewärmt! Jetzt bist du bereit zum ${voice ? 'Singen' : 'Üben'}. ${cello ? '🎻' : voice ? '🎤' : isRecorder() ? '🎶' : '🎺'}`);
     stageEl.innerHTML = '';
-    setGo('Zu den Übungen ›', () => { location.hash = '#/'; });
+    setGo('Weiter ›', () => { location.hash = '#/'; });
     finished = true;
     if (recorded) showCheer(cheerLater.splice(0), env.profile.id);
     saveTime();

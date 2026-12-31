@@ -68,7 +68,7 @@ const RULES = `
     <li><b>Wie streng gezählt wird</b> (locker, normal, streng), steht unter Einstellungen → „Wie streng?“ – für jedes Kind extra.</li>
     <li><b>Gehör mit dem Fink</b>: gleiche Prozent-Stufen, gezählt werden die richtigen Antworten. Jede Gehör-Stufe hat ihre eigenen Sterne.</li>
     <li><b>Noten-Blitz</b>: gleiche Prozent-Stufen; den 3. Stern gibt es, wenn du im Schnitt höchstens 3 Sekunden pro Note brauchst.</li>
-    <li>Die Zahl auf der Startseite ist die <b>Summe</b> aus allen Liedern, Übungen, Gehör-Stufen und Blitz-Runden.</li>
+    <li>Die Zahl bei „Heute“ ist die <b>Summe</b> aus allen Liedern, Übungen, Gehör-Stufen und Blitz-Runden.</li>
   </ul>`;
 
 /** Seite #/sterne. env = { profile, getState, titleOf } → Aufräum-Funktion */
