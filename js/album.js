@@ -189,6 +189,15 @@ export function markSeen(d, pid) {
   if (e) Object.keys(e.got).forEach((k) => { if (isObj(e.got[k])) e.got[k].seen = true; });
   if (e) { const n = featherColors(totalStars(d, pid)).length; if (n > posInt(e.colorsSeen)) e.colorsSeen = n; }
 }
+/** Was der Fink als Nächstes bekommt: die Sache, die am nächsten am Ziel ist (Seite 1 zuerst) → { item, percent, progress } | null */
+export function nextGoal(d, p) {
+  const got = finchState(p).got, c = albumContext(d, p.id);
+  const list = ITEMS.filter((it) => !got[it.id]).map((item) => {
+    const [a, b] = item.need(c);
+    return { item, share: Math.min(1, a / b), percent: Math.round(100 * Math.min(1, a / b)), progress: item.progress ? item.progress(c) : `${Math.min(a, b)} von ${b}` };
+  });
+  return list.sort((x, y) => pageOf(x.item) - pageOf(y.item) || y.share - x.share)[0] || null;
+}
 /** Anziehen oder (gleiche Sache nochmal) ausziehen */
 export function toggleWear(d, pid, id) {
   const it = itemById(id), e = finchEntry(d, pid);
@@ -210,6 +219,7 @@ export function viewAlbum(root, env) {
   const got0 = finchState(p).got;
   const full1 = ITEMS.filter((it) => pageOf(it) === 1).every((it) => got0[it.id]);
   let page = [...newOnes].some((id) => pageOf(itemById(id)) === 2) ? 2 : newOnes.size ? 1 : featherNew ? 3 : full1 ? 2 : 1;
+  if (/[?&]farben/.test(location.hash)) page = 3;   // Link „Federfarben“ von „Mein Fink“ (seit 0.84.0)
   // Weihnachtsbaum (seit 0.32.0, js/xmas.js): 1. bis 26. Dezember, zum Prüfen #/album?weihnachten
   const xmas = xmasSeason() || /[?&]weihnachten/.test(location.hash);
   const stars = totalStars(env.getState(), p.id);
