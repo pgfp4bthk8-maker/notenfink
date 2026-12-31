@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.84.0 – 31.12.2026
+- **Der Lernpfad ist jetzt ein Weg mit Stationen.** Geschaffte Stufen sind grün. Deine Stufe ist aufgeklappt und zeigt Übungen mit Sternen, passende Stücke und was bis zur nächsten Stufe noch fehlt.
+- **Gitarre:** Im Lernpfad wechselst du oben zwischen „Melodie“ und „Begleiten“.
+- **Mein Fink:** Hier siehst du, was dein Fink als Nächstes bekommt und wie weit du schon bist. Album, Federfarben, Sterne, Feuerwerk und Reise haben eigene Felder.
+- **Schlagzeug und Gitarre begleiten:** Beim Üben gibt es jetzt dieselbe schmale Leiste wie bei den Liedern, alles andere steht unter „Einstellen“. Beim Spielen siehst du nur Stopp, Ball und Noten.
+- **Einstellungen aufgeräumt:** Vier Gruppen statt einer langen Seite: Zuhören und Mikrofon, Noten und Anzeige, Töne, Sicherung und Geräte. Es ist nichts weggefallen.
+
 ## 0.83.0 – 31.12.2026
 - **Neue Leiste unten mit vier Bereichen: Heute, Lernpfad, Lieder und Mein Fink.** Du musst nicht mehr lange scrollen, um etwas zu finden. Beim Üben verschwindet die Leiste.
 - **Heute – dein Plan für den Tag:** Die App schlägt dir Aufwärmen, eine Übung und ein Lied vor. „Los geht’s“ startet, was als Nächstes dran ist, Geschafftes bekommt einen Haken. Spielst du etwas anderes, zählt das auch.

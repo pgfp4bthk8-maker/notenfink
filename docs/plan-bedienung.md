@@ -1,6 +1,6 @@
 # Plan: Neue Darstellung und Bedienung
 
-Stand 31.12.2026. **Schritt 1 (Übe-Seite und Farben) ist mit 0.82.0 gebaut, Schritt 2 (Leiste, Heute, Lieder) mit 0.83.0; Schritte 3 und 4 noch nicht.** „Lernpfad“ und „Mein Fink“ sind seit Schritt 2 einfache Sammelseiten, der gezeichnete Weg kommt mit Schritt 3. Anklickbarer Entwurf: `docs/entwurf-bedienung.html` (Doppelklick genügt).
+Stand 31.12.2026. **Schritt 1 (Übe-Seite und Farben) ist mit 0.82.0 gebaut, Schritt 2 (Leiste, Heute, Lieder) mit 0.83.0, Schritte 3 und 4 zusammen mit 0.84.0.** Anklickbarer Entwurf: `docs/entwurf-bedienung.html` (Doppelklick genügt).
 
 ## Ziel
 

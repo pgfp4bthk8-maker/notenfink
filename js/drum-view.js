@@ -7,7 +7,8 @@ import { createPlayer } from './player.js';
 import { startMetro } from './metronome.js';
 import { finchSvg } from './finch.js';
 import { LEVELS } from './judge.js';
-import { loadSettings, songTempo, saveSongTempo, TEMPO_MIN, TEMPO_MAX, TEMPO_STEP } from './settings.js';
+import { loadSettings, songTempo } from './settings.js';
+import { practiceHtml, choiceHtml, wirePractice } from './practice-bar.js';
 import { createClicker, countInClicks } from './click.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { DRUM_STAGES, DRUM_TYPES, DRUM_PIECES, DRUM_RUNS, drumState, drumProgress, drumUnlock, setDrumStage, drumExerciseId, makeDrum, createHitFinder, judgeHits } from './drums.js';
@@ -62,22 +63,6 @@ export function createDrumKit() {
 }
 
 // ---------- Bereich „Lernpfad“ und Stufen-Seite ----------
-export function drumHome(p, d, { starsHtml, songResult }) {
-  if (!p) return '';
-  const st = drumState(p), n = st.stage;
-  const stars = (id) => starsHtml(songResult(d, p.id, id).stars || 0);
-  const left = Math.max(0, DRUM_RUNS - drumProgress(d, p.id, n));
-  return `<section>
-      <h2>🥁 Trommeln · Stufe ${n}: ${esc(DRUM_STAGES[n - 1].title)}</h2>
-      <p class="stage-link"><a href="#/trommeln">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
-      <div class="cards">
-        ${st.unlocked > n ? `<a class="card new-stage" href="#/trommeln"><span class="card-title">✨ Freigeschaltet: Stufe ${st.unlocked}</span><span class="card-meta">${esc(DRUM_STAGES[st.unlocked - 1].title)} – tippen zum Ausprobieren</span></a>` : ''}
-        ${DRUM_TYPES.map((t) => `<a class="card ex" href="#/trommeln/${drumExerciseId(n, t.id)}"><span class="card-title">${t.icon} ${esc(t.title)}</span>
-          <span class="card-meta">${esc(t.text)}${t.id === 'blatt' && n === st.unlocked && n < DRUM_STAGES.length ? ` Noch ${left}× mit 2 Sternen bis Stufe ${n + 1}.` : ''}</span>${stars(drumExerciseId(n, t.id))}</a>`).join('')}
-      </div>
-    </section>`;
-}
-
 export function viewDrumStages(root, env) {
   const p = env.profile, st = drumState(p), n = st.stage, stage = DRUM_STAGES[n - 1];
   const ex = makeDrum(drumExerciseId(n, 'muster'), 3);
@@ -91,9 +76,8 @@ export function viewDrumStages(root, env) {
       </section>
       ${DRUM_PIECES.some((x) => x.st === n) ? `<section class="panel"><h2>🎵 ${DRUM_PIECES.filter((x) => x.st === n).length === 1 ? 'Ein Stück' : 'Stücke'} auf dieser Stufe</h2>
         <p class="btn-row">${DRUM_PIECES.filter((x) => x.st === n).map((x) => `<a class="btn" href="#/trommeln/tr-st-${x.id}">${esc(x.title)} ›</a>`).join('')}</p></section>` : ''}
-      <section class="panel"><h2>Alle Stufen</h2>
-        <ul class="stage-list acc-stages">${DRUM_STAGES.map((x, i) => (i < st.unlocked
-    ? `<li><button class="linkish${i + 1 === n ? ' on' : ''}" type="button" data-n="${i + 1}">${i + 1 === n ? '▶ ' : ''}Stufe ${i + 1}: ${esc(x.title)}</button></li>` : `<li>🔒 Stufe ${i + 1}: ${esc(x.title)}</li>`)).join('')}</ul>
+      <p><a class="btn" href="#/pfad">Alle Stufen im Lernpfad ›</a></p>
+      <section class="panel">
         <p class="muted">Die nächste Stufe wird frei, wenn du ${DRUM_RUNS}× „Vom Blatt“ deiner höchsten Stufe mit 2 Sternen geschafft hast
           (jetzt: ${drumProgress(env.getState(), p.id, st.unlocked)} von ${DRUM_RUNS}).</p>
         <p class="muted">Du trommelst schon länger? <button class="linkish" type="button" id="dr-skip">Alle Stufen freischalten</button></p>
@@ -103,7 +87,6 @@ export function viewDrumStages(root, env) {
   window.ABCJS.renderAbc(root.querySelector('#dr-ex'), ex.abc.replace(/^((?:.*\n){5})((?:[^|]*\|){2})[\s\S]*$/, '$1$2]'),
     { responsive: 'resize', staffwidth: 560, format: { annotationfont: 'Helvetica 13 bold' } });
   const again = () => env.reroute();
-  root.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', async () => { await env.mutate((d) => setDrumStage(d, p.id, Number(b.dataset.n))); again(); }));
   root.querySelector('#dr-skip').addEventListener('click', async () => {
     if (!window.confirm('Alle Trommel-Stufen freischalten? Du kannst dann jede Stufe frei wählen.')) return;
     await env.mutate((d) => { const q = d.profiles.find((x) => x.id === p.id); if (q) q.drums = { ...(q.drums || {}), stage: n, unlocked: DRUM_STAGES.length }; });
@@ -122,24 +105,13 @@ export function viewDrum(root, env) {
   const tapping = modeOf.now === 'tippen';
   const level = (env.prefs && env.prefs.level) || 'locker', tol = LEVELS[level].onsetMs;
   root.innerHTML = `
-    <header class="bar"><a class="back" href="#/" aria-label="Zurück">‹ Start</a><h1 class="bar-title">🥁 ${esc(song.title)}</h1></header>
-    <div class="controls">
-      <button class="play" id="play" type="button">▶ Los</button>
-      <button class="demo" id="demo" type="button">🔊 Vorspielen</button>
-      ${piece ? '' : '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>'}
-      <div class="tempo"><div class="tempo-row">
-        <button class="step" id="slower" type="button" aria-label="Langsamer">−</button>
-        <input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${songTempo(p.id, env.id, TEMPO_START)}" aria-label="Tempo">
-        <button class="step" id="faster" type="button" aria-label="Schneller">+</button></div>
-        <div class="tempo-label" id="tempo-label"></div></div>
-    </div>
-    <div class="duet-bar"><span class="duet-label">So üben</span>
-      <button class="chip${tapping ? '' : ' on'}" type="button" data-mode="trommel" aria-pressed="${!tapping}">🥁 Trommeln</button>
-      <button class="chip${tapping ? ' on' : ''}" type="button" data-mode="tippen" aria-pressed="${tapping}">👆 Auf dem Bildschirm tippen</button></div>
-    <p class="ex-tip">${tapping ? '👆 Tippe mit beiden Händen auf die zwei Flächen unten. So kannst du leise üben. Sterne gibt es dabei nicht, die Übe-Zeit zählt.'
-    : '🥁 Schlag genau dann, wenn der Ball landet. Die App hört, <b>wann</b> du schlägst.'}${song.set ? ' Noten übereinander schlägst du gleichzeitig.' : ' R = rechte Hand, L = linke Hand.'}</p>
-    <p class="note-msg" id="msg" hidden></p>
-    <div class="metro" id="metro" hidden></div>
+    ${practiceHtml({
+    back: ['#/', 'Heute'], title: song.title, how: `${tapping ? 'Auf dem Bildschirm tippen' : 'Trommeln'} · ${song.meter}-Takt`,
+    tools: piece ? '' : '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>',
+    sheet: `<h3>Wie spielst du?</h3>${choiceHtml([{ id: 'trommel', label: '🥁 Trommeln', sub: 'die App hört zu, mit Sternen' }, { id: 'tippen', label: '👆 Tippen', sub: 'leise auf dem Bildschirm, ohne Sterne' }], tapping ? 'tippen' : 'trommel', 'mode')}`,
+    tempo: songTempo(p.id, env.id, TEMPO_START),
+  })}
+    <div class="song-tips"><p class="ex-tip">${tapping ? '👆 Tippe mit beiden Händen auf die zwei Flächen unten.' : '🥁 Schlag genau dann, wenn der Ball landet. Die App hört, <b>wann</b> du schlägst.'}${song.set ? ' Noten übereinander schlägst du gleichzeitig.' : ' R = rechte Hand, L = linke Hand.'}</p></div>
     <main class="sheet acc-sheet drum-sheet"><div id="notes"></div></main>
     <p class="info">${esc(song.meter)}-Takt · Zuhören: ${tapping ? 'Tippen' : env.settings.listen ? `an (${esc(LEVELS[level].name)})` : 'aus'}${env.sim ? ' · <b>Simulation</b>' : ''}<br><span class="src">Von Notenfink</span></p>
     ${tapping ? '<div class="drum-pads" id="pads"><div class="drum-pad" data-pad="L">Links</div><div class="drum-pad" data-pad="R">Rechts</div></div>' : ''}
@@ -154,18 +126,11 @@ export function viewDrum(root, env) {
   let listener = null, unsub = null, stopMetro = null, grid = null, startedAt = null, demo = false, busy = false, gone = false;
   let targets = [], found = [], finder = null, gate = 0.01, quiet = null, painted = 0;
 
-  const tempo = $('#tempo');
-  const showTempo = (save) => {
-    const v = Number(tempo.value);
-    if (save) saveSongTempo(p.id, env.id, v);
-    $('#tempo-label').innerHTML = `Tempo <b>${v} %</b>${v === TEMPO_MAX ? ' <span class="muted">· Zieltempo</span>' : ''}`;
-  };
-  showTempo(false);
-  tempo.addEventListener('input', () => showTempo(true));
-  [['#slower', -1], ['#faster', 1]].forEach(([s, k]) => $(s).addEventListener('click', () => { tempo.value = String(Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, Number(tempo.value) + k * TEMPO_STEP))); showTempo(true); }));
-  const idle = () => !busy && player.state !== 'play' && player.state !== 'loading';
+  const idle = () => !busy && (!player || (player.state !== 'play' && player.state !== 'loading'));
+  const bar = wirePractice(root, { pid: p.id, id: env.id, idle, reroute: env.reroute });
+  cleanup.push(() => bar.close());
   const fresh = () => { seedOf.set(env.id, seedOf.get(env.id) + 1); env.reroute(); };
-  root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { if (idle()) { modeOf.now = b.dataset.mode; env.reroute(); } }));
+  root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { if (idle()) { modeOf.now = b.dataset.mode; bar.again(); } }));
   if ($('#newnotes')) $('#newnotes').addEventListener('click', () => { if (idle()) fresh(); });
 
   const player = createPlayer($('#notes'), song, {
@@ -183,6 +148,7 @@ export function viewDrum(root, env) {
     onState(s) {
       $('#play').textContent = s === 'play' ? '■ Stopp' : '▶ Los';
       $('#play').classList.toggle('stop', s === 'play');
+      bar.setBusy(s === 'play');
       $('#demo').disabled = s === 'play';
       if (s === 'done') finish(true);
       if (s === 'stop') finish(false);
@@ -271,7 +237,7 @@ export function viewDrum(root, env) {
       try {
         await env.mutate((d) => {
           const before = cheerBefore(d, p.id);
-          earned = env.recordPlay(d, p.id, { song: env.id, tempo: Number(tempo.value), ms, ...(starred ? { ok: r.ok, total: r.total, level } : {}) });
+          earned = env.recordPlay(d, p.id, { song: env.id, tempo: bar.tempo(), ms, ...(starred ? { ok: r.ok, total: r.total, level } : {}) });
           if (starred && !piece) unlocked = drumUnlock(d, p.id);
           cards = cheerAfter(before, d, p.id, { stage: unlocked ? { label: `Trommel-Stufe ${unlocked}`, title: DRUM_STAGES[unlocked - 1].title, href: '#/trommeln', link: 'Ansehen ›' } : null });
         });
@@ -314,7 +280,7 @@ export function viewDrum(root, env) {
       if (listener) unsub = listener.onFrame(onFrame);
     }
     demo = false; startedAt = performance.now();
-    player.start(Number(tempo.value), null);
+    player.start(bar.tempo(), null);
   }
   $('#play').addEventListener('click', go);
   $('#again').addEventListener('click', go);
@@ -326,7 +292,7 @@ export function viewDrum(root, env) {
     busy = false;
     if (gone) return;
     demo = true; startedAt = null;
-    player.start(Number(tempo.value), null);
+    player.start(bar.tempo(), null);
   });
   const onHide = () => { if (document.visibilityState === 'hidden' && player.state === 'play') player.stop(); };
   document.addEventListener('visibilitychange', onHide);

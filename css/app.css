@@ -109,7 +109,6 @@ button.card { font: inherit; text-align: left; cursor: pointer; color: inherit; 
 .phones-vol .step:disabled, .phones-vol input:disabled { opacity: .4; }
 .phones-vol-val { min-width: 3.2em; text-align: right; }
 .card.profile .card-title { display: flex; align-items: center; gap: 8px; }
-.home-inst { display: inline-block; vertical-align: middle; margin-left: 4px; line-height: 0; }
 .new-profile select { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); max-width: 100%; }
 .panel .new-profile { justify-content: flex-start; }
 
@@ -139,7 +138,6 @@ label.btn { cursor: pointer; }
 }
 .bar-title { font-size: 26px; line-height: 1.2; }
 
-.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-bottom: 10px; }
 .play {
   min-width: 170px; min-height: 64px; padding: 0 26px;
   border: 0; border-radius: 32px; cursor: pointer;
@@ -163,15 +161,11 @@ label.btn { cursor: pointer; }
 .todo-chip.on { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }   /* 📌 Zum Üben (seit 0.59.0) kräftiger als andere Schalter */
 .hint { font-size: 14px; margin-top: 10px; }
 
-.tempo { flex: 1 1 280px; max-width: 520px; }
-.tempo-row { display: flex; align-items: center; gap: 10px; }
-.tempo input[type=range] { flex: 1; height: 44px; accent-color: var(--orange); }
 .step {
   width: 52px; height: 52px; flex: none; border-radius: 50%; border: 0; cursor: pointer;
   background: var(--card); color: var(--orange-dark); font-size: 30px; font-weight: 800; box-shadow: var(--shadow);
 }
-.step:disabled, .tempo input:disabled { opacity: .4; }
-.tempo-label { margin-top: 2px; font-size: 18px; }
+.step:disabled { opacity: .4; }
 .muted { color: var(--muted); }
 
 /* Einzählen und Metronom: Leiste über den Noten, bleibt beim Scrollen oben stehen */
@@ -274,7 +268,49 @@ label.btn { cursor: pointer; }
 .sg-orch { display: block; color: var(--orange-dark); font-weight: 700; white-space: nowrap; }
 .sg-stars { flex: none; text-align: right; white-space: nowrap; line-height: 1.35; }
 .sg-stars small { font-size: 14px; font-weight: 700; color: var(--muted); }
+/* Lernpfad als Weg (seit 0.84.0) */
+.pt-path { list-style: none; margin: 0 0 24px; padding: 0; }
+.pt-stop { position: relative; padding-bottom: 14px; }
+.pt-stop::before { content: ''; position: absolute; left: 30px; top: 40px; bottom: -20px; width: 6px; background: var(--line); }
+.pt-stop.ok::before { background: var(--green); }
+.pt-stop:last-child::before { display: none; }
+.pt-stop > a, .pt-stop > div:not(.pt-box) { display: flex; align-items: center; gap: 18px; min-height: 66px; color: var(--ink); text-decoration: none; border-radius: 33px; }
+.pt-stop > a:active { background: var(--soft); }
+.pt-stop > a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.pt-dot { position: relative; flex: none; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 23px; background: var(--well); color: var(--muted); }
+.ok > a .pt-dot { background: var(--green); color: var(--on-green); }
+.free .pt-dot { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 4px var(--orange); }
+.pt-stop.cur { display: flex; align-items: flex-start; gap: 18px; }
+.cur > .pt-dot { background: var(--orange); color: var(--on-orange); box-shadow: 0 0 0 6px var(--soft); }
+.pt-text { line-height: 1.3; }
+.pt-text b { font-size: 20px; }
+.pt-text small { display: block; color: var(--muted); font-size: 16px; }
+.free .pt-text small { color: var(--orange-dark); font-weight: 700; }
+.pt-box { flex: 1; min-width: 0; padding: 16px 20px 20px; background: var(--card); border: 2px solid var(--orange); border-radius: 20px; }
+.home .pt-box h2 { margin: 0; font-size: 24px; }
+.pt-box h3 { margin: 20px 0 8px; font-size: 18px; }
+.pt-box > p { margin: 4px 0 0; }
+.pt-ex { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 14px 0; }
+.pt-ex a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; padding: 8px 14px; background: var(--bg); border-radius: 14px; color: var(--ink); text-decoration: none; font-size: 18px; line-height: 1.2; }
+.pt-ex small { display: block; font-size: 15px; color: var(--muted); }
+.pt-ex .stars { flex: none; }
+.pt-runs { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--muted); font-size: 17px; }
+.pt-runs i { width: 16px; height: 16px; border-radius: 50%; background: var(--star-off); }
+.pt-runs i.on { background: var(--green); }
+.pt-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+.pt-btns .play { min-width: 150px; min-height: 58px; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; text-decoration: none; }
+.pt-box .acc-grips { margin: 12px 0 0; }
+.pt-box .sg-row { background: var(--bg); box-shadow: none; }
+.pt-more { min-height: 48px; margin: 0 0 16px; }
 /* Mein Fink */
+.fk-goal { display: flex; align-items: center; gap: 18px; padding: 14px 20px; }
+.home .fk-goal h2 { margin: 0; font-size: 21px; }
+.fk-goal > div { flex: 1; min-width: 0; }
+.fk-goal p { margin: 2px 0 8px; }
+.fk-goal small { font-size: 15px; color: var(--muted); }
+.fk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.fk-tile { min-height: 84px; }
+.fk-tile.off { background: none; border: 2px dashed var(--line); box-shadow: none; }
 .fink-big { text-align: center; margin: 0 0 20px; }
 .fink-big .lead { margin-top: 6px; }
 @media (max-width: 600px) {
@@ -285,6 +321,11 @@ label.btn { cursor: pointer; }
   .td-days > span > span:first-child { width: 36px; height: 36px; }
   .td-plan { padding: 16px; }
   .sg-rows { grid-template-columns: 1fr; }
+  .pt-dot { width: 48px; height: 48px; font-size: 19px; }
+  .pt-stop::before { left: 21px; }
+  .pt-stop.cur { gap: 10px; }
+  .pt-box { padding: 14px; }
+  .pt-ex { grid-template-columns: 1fr; }
   .nav a { font-size: 14px; }
 }
 @media print { .nav { display: none; } }
@@ -361,6 +402,9 @@ body:not(.nf-playing) .song-top .mic { display: none; }   /* nur beim Spielen �
 .sw.on i { background: var(--green); }
 .sw.on i::after { left: 27px; }
 .opts .phones-bar { margin: 10px 0 0; }
+.opts-gap { margin-top: 10px; }
+.set-group[hidden] { display: none; }
+.set-group .sw-list { margin-bottom: 14px; }
 .opts-more { display: flex; flex-wrap: wrap; gap: 10px; }
 .opts .todo-note { margin: 10px 0 0; }
 .stepper button:focus-visible, .opt:focus-visible, .sw:focus-visible, .opts .chip:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
@@ -421,9 +465,6 @@ body.nf-follow .sheet, body.nf-follow .sheet.example { margin-bottom: 50vh; }
 .seg button.on { background: var(--orange); color: var(--on-orange); }
 .btn:disabled { opacity: .5; }
 button.btn { cursor: pointer; }
-.cal-dots { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
-.cal-dots[hidden] { display: none; }
-.cal-dots .dot.join { border: 3px solid var(--blue); }
 .tuner { text-align: center; margin: 6px 0 12px; }
 .tuner[hidden] { display: none; }
 .tuner-note { font-size: 54px; font-weight: 800; }
@@ -465,9 +506,6 @@ button.btn { cursor: pointer; }
 }
 
 /* ---------- Übungen und Lernpfad (seit 0.8.0) ---------- */
-.stage-link { margin: -6px 0 12px; }
-.stage-link a { color: var(--blue); font-weight: 700; text-decoration: none; }
-.card.new-stage { background: var(--soft); border-color: var(--orange); }
 .ex-tip { background: var(--soft-blue); border-left: 5px solid var(--blue); padding: 10px 14px; border-radius: 10px; margin: 0 0 10px; font-size: 16px; }
 .explain-head { display: flex; align-items: center; gap: 10px; }
 .explain p { font-size: 19px; }
@@ -477,10 +515,6 @@ button.btn { cursor: pointer; }
 .stage-progress .pdot { color: var(--star-off); font-size: 20px; margin-left: 2px; }
 .stage-progress .pdot.on { color: var(--orange); }
 .stage.settings .cards { margin-bottom: 14px; }
-.stage-list { margin: 4px 0; padding-left: 22px; line-height: 1.9; }
-.stage-list a { color: var(--blue); text-decoration: none; font-weight: 700; }
-.stage-list .here a { color: var(--orange-dark); }
-.stage-list .locked { color: var(--muted); list-style: none; margin-left: -22px; }
 .unlock { font-size: 19px; margin: 0 0 16px; }
 .unlock[hidden] { display: none; }
 .unlock a { color: var(--blue); font-weight: 700; }
@@ -662,7 +696,6 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .bz-weak { font-size: 17px; }
 
 /* Problem-Töne (seit 0.24.0) */
-.card.prob-card { border-color: var(--orange); }
 .prob-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
 .prob-row { display: grid; grid-template-columns: 90px 1fr auto; align-items: baseline; gap: 4px 12px; padding: 10px 14px; border-radius: 16px; background: var(--well); }
 .prob-name { font-size: 30px; font-weight: 800; }
@@ -771,6 +804,8 @@ body.tapping { padding-bottom: 160px; }
 .alb-big .finch, .alb-pic .finch { border-radius: 12px; }
 
 /* ---------- Wochenziel (seit 0.29.0) ---------- */
+.goal-bar { display: block; height: 10px; background: var(--well); border-radius: 5px; overflow: hidden; }
+.goal-bar i { display: block; height: 100%; background: var(--orange); border-radius: 5px; }
 .goal-form select { flex: 1; min-width: 0; }
 .week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 14px 0 6px; text-align: center; }
 .week-days > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -1028,8 +1063,6 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 .acc-grips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .acc-grip { background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font: 700 13px var(--font); }
 .acc-grip .chord-svg { box-shadow: 0 1px 4px rgba(0,0,0,.15); }
-.acc-new .acc-grips { margin: 4px 0 0; }
-.acc-stages { list-style: none; padding-left: 0; }
 
 /* ---------- Feier-Fenster (seit 0.68.0, js/cheer.js) ---------- */
 .cheer { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay); overflow: hidden; padding: 16px; }
@@ -1080,7 +1113,6 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 .todo-note span { overflow-wrap: anywhere; }
 .todo-note form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
 .todo-note input { flex: 1 1 260px; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 3px solid var(--line); background: var(--card); color: var(--ink); }
-.print-link { font-weight: 700; }
 .print-sheet .rp-sub { margin-bottom: 14px; }
 .print-sheet svg { display: block; }
 /* abcjs setzt inline-block und feste Höhen – damit würde das ganze Blatt als ein Block umbrechen und Zeilen zerschneiden */
@@ -1098,10 +1130,10 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 
 /* Schlagzeug (seit 0.81.0) */
 .acc-near path { fill: var(--near); stroke: var(--near); }
-.drum-pads { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 130px; z-index: 8; display: flex; gap: 12px; }
+.drum-pads { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 130px; z-index: 6; display: flex; gap: 12px; }
 .drum-pad { flex: 1; display: flex; align-items: center; justify-content: center; border: 3px dashed var(--blue); border-radius: 26px; background: var(--card);
-  color: var(--blue-dark); font: 800 20px var(--font); box-shadow: var(--shadow); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
-.drum-pad.on { background: var(--blue); color: #fff; border-style: solid; }
+  color: var(--ink); font: 800 20px var(--font); box-shadow: var(--shadow); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.drum-pad.on { background: var(--blue); color: var(--on-blue); border-style: solid; }
 
 /* Neue Töne eines Stücks auf den Karten (seit 0.81.0) */
 .new-tone { color: var(--orange-dark, var(--ink)); }
