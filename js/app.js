@@ -81,7 +81,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.84.0';
+export const APP_VERSION = '0.84.1';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -7,6 +7,7 @@
 // gerechnet; gespeichert wird nur, was das Kind schon gesehen hat (profile.silvester, darf fehlen).
 // Raketen werden nie verbraucht: In der großen Show steigen alle, einzelne darf das Kind beliebig oft starten.
 
+import { createFxAudio } from './fx-audio.js';
 import { finchSvg, finchWear } from './finch.js';
 import { starsFor, dayKey, wholeStars } from './store.js';
 import { loadSettings, saveSettings } from './settings.js';
@@ -199,52 +200,45 @@ const SHAPE_POINTS = {
 
 // ---------- Ton: Zischen und Knall, selbst erzeugt; nur auf dieser Seite, nie beim Üben ----------
 function createSound() {
-  let ctx = null, noise = null, live = 0;
-  const unlock = () => {
-    try {
-      if (!ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        ctx = new AC();
-        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-        const d = noise.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      }
-      if (ctx.state !== 'running') ctx.resume();
-    } catch (e) { ctx = null; }
-  };
-  const burst = (type, f0, f1hz, dur, vol, q) => {
-    if (!ctx || ctx.state !== 'running' || live > 9 || !loadSettings().fireSound) return;
+  const fx = createFxAudio(() => loadSettings().fireSound, 2.4);
+  let noise = null, ends = [];   // ends = Uhrzeit (performance.now), bis zu der jedes Geräusch klingt
+  const burst = (type, f0, f1hz, dur, vol, q) => fx.play((ctx, out) => {
+    const now = performance.now();
+    ends = ends.filter((x) => x > now);
+    if (ends.length > 9) return;
+    ends.push(now + dur * 1000);
+    if (!noise || noise.sampleRate !== ctx.sampleRate) {
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
     const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; s.loop = true;
     f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1hz, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (type === 'bandpass' ? dur * 0.6 : 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(ctx.destination);
-    live++;
-    s.onended = () => { live--; };
+    s.connect(f); f.connect(g); g.connect(out);
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
-  };
-  const ready = () => ctx && ctx.state === 'running' && loadSettings().fireSound;
-  const tone = (hz, vol, dur, { type = 'sine', to = hz, delay = 0 } = {}) => {
-    if (!ready()) return;
+  });
+  const tone = (hz, vol, dur, { type = 'sine', to = hz, delay = 0 } = {}) => fx.play((ctx, out) => {
     const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(hz, t); if (to !== hz) o.frequency.exponentialRampToValueAtTime(to, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
-  };
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  });
   const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
-  return { unlock,
+  return { unlock: fx.unlock,
     // Glockenspiel fürs Melodie-Feuerwerk, Kirchenglocke, Tierstimmen
     chime: (m) => { const f = hzOf(m); tone(f, 0.2, 1.5); tone(f * 2.76, 0.05, 0.5); tone(f * 2, 0.05, 0.9); },
-    bell: () => { [[1, 0.2, 2.6], [2, 0.12, 2], [2.4, 0.08, 1.5], [3, 0.05, 1.1], [4.2, 0.03, 0.7]].forEach(([k, v, d]) => tone(196 * k, v, d)); },
+    bell: () => { [[1, 0.2, 2.6], [2, 0.12, 2], [2.4, 0.08, 1.5], [3, 0.05, 1.1], [4.2, 0.03, 0.7]].forEach(([k, v, d]) => tone(196 * k, v * 0.65, d)); },
     voice: { fink: () => { [[2300, 3300, 0], [2800, 3600, 0.13], [3300, 2500, 0.26]].forEach(([a, b, d]) => tone(a, 0.12, 0.11, { to: b, delay: d })); },
       schwein: () => { tone(170, 0.1, 0.14, { type: 'sawtooth', to: 330 }); tone(260, 0.1, 0.18, { type: 'sawtooth', to: 140, delay: 0.16 }); },
       igel: () => { [0, 0.09, 0.18].forEach((d) => burst('bandpass', 1500, 2600, 0.08 + d, 0.08, 4)); },
       hase: () => { tone(900, 0.08, 0.09, { to: 1500 }); tone(900, 0.08, 0.09, { to: 1600, delay: 0.14 }); },
       schneemann: () => { [72, 76, 79].forEach((m, i) => tone(hzOf(m), 0.08, 0.5, { delay: i * 0.09 })); },
       klee: () => { [84, 88, 91, 96].forEach((m, i) => tone(hzOf(m), 0.06, 0.5, { delay: i * 0.07 })); } },
-    whoosh: () => burst('bandpass', 500, 1900, 0.7, 0.05, 3), pop: (big) => burst('lowpass', big ? 900 : 1500, 90, big ? 0.9 : 0.5, big ? 0.4 : 0.22, 0.6),
+    whoosh: () => burst('bandpass', 500, 1900, 0.7, 0.05, 3), pop: (big) => burst('lowpass', big ? 900 : 1500, 90, big ? 0.9 : 0.5, big ? 0.6 : 0.36, 0.6),
     crackle: () => { for (let i = 0; i < 5; i++) setTimeout(() => burst('highpass', 3000, 5000, 0.05, 0.05, 0.5), 250 + i * 110 + Math.random() * 60); },
-    close() { if (ctx) { try { ctx.close(); } catch (e) { /* schon zu */ } ctx = null; } } };
+    close: fx.close };
 }
 
 // ---------- Feuerwerk auf der Zeichenfläche über dem Bild ----------
@@ -374,7 +368,7 @@ export function viewSilvester(root, env) {
       <div class="sv-sky" id="sv-sky">${sceneSvg(st.got)}<div class="sv-snowfall" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-duration:${9 + (i * 7) % 8}s;animation-delay:-${(i * 5) % 16}s;--s:${2 + i % 3}px"></i>`).join('')}</div><canvas id="sv-canvas" aria-hidden="true"></canvas><div class="sv-bubble" id="sv-bubble" aria-live="polite" hidden></div>
         <div class="sv-title" id="sv-title" hidden></div>
         <div class="sv-bar"><button type="button" id="sv-again" hidden>🎆 Nochmal</button><button type="button" id="sv-close">✕ Zurück</button></div></div>
-      <p class="sv-tip muted">Tippe in den Himmel – dort platzt deine Rakete. Tippe auch mal deinen Fink und seine Freunde an!</p>
+      <p class="sv-tip muted">Tippe in den Himmel – dort platzt deine Rakete. Tippe auch mal deinen Fink und seine Freunde an! Kein Ton? Das iPad lauter stellen.</p>
       <div class="sv-row">
         <button class="play" id="sv-show" type="button">🎆 Große Show starten</button>
         <button class="chip" id="sv-sound" type="button"></button>
