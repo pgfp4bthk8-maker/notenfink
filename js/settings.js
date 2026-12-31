@@ -25,6 +25,9 @@ export const DEFAULTS = {
   recBackup: false,    // Aufnahmen in die Sicherung (seit 0.25.0, CLAUDE.md: abwählbar)
   waitSongs: [],       // Lieder/Übungen mit eingeschaltetem Warte-Modus (Ids, seit 0.30.1 – vorher nur in der Sitzung)
   seenVersion: '',     // „Was ist neu?“ für diese App-Version schon weggeklickt (seit 0.50.0)
+  // Klavier begleiten (seit 0.86.0, js/piano-view.js): Ansicht, wer die Melodie spielt, Noten dazu, Klavier transponiert selbst,
+  // Instrument der Melodie ('' = das vom Profil)
+  pianoView: 'akkorde', pianoWho: 'app', pianoMelody: false, pianoWritten: false, pianoInst: '',
   guitarTab: false,    // Gitarre: Tabulatur unter den Noten (seit 0.53.0)
   duetCello: false,    // Duett „Zusammen“/„Mitspielen“: dritte Stimme C (Cello-Bass) dazu (seit 0.49.0)
   duetPartner: {},     // Duett „Zusammen“/„Mitspielen“: Instrument der anderen Stimme je eigenem Instrument,
@@ -78,7 +81,10 @@ export function loadSettings() {
     if (raw.notation === 'de' || raw.notation === 'en') s.notation = raw.notation;
     if (typeof raw.duetCello === 'boolean') s.duetCello = raw.duetCello;
     if (typeof raw.guitarTab === 'boolean') s.guitarTab = raw.guitarTab;
-    ['phones', 'phonesClick', 'phonesOwn', 'phonesAsked'].forEach((k) => { if (typeof raw[k] === 'boolean') s[k] = raw[k]; });
+    if (['akkorde', 'noten'].includes(raw.pianoView)) s.pianoView = raw.pianoView;
+    if (['app', 'kind'].includes(raw.pianoWho)) s.pianoWho = raw.pianoWho;
+    if (PIANO_CHOICES.includes(raw.pianoInst)) s.pianoInst = raw.pianoInst;
+    ['pianoMelody', 'pianoWritten', 'phones', 'phonesClick', 'phonesOwn', 'phonesAsked'].forEach((k) => { if (typeof raw[k] === 'boolean') s[k] = raw[k]; });
     if (Number.isFinite(raw.phonesVol) && raw.phonesVol >= 10 && raw.phonesVol <= 100) s.phonesVol = Math.round(raw.phonesVol);
     if (typeof raw.seenVersion === 'string' && raw.seenVersion.length < 20) s.seenVersion = raw.seenVersion;
     if (raw.songTempo && typeof raw.songTempo === 'object') {
@@ -188,6 +194,8 @@ export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posa
 // Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0);
 // auch nicht die Blockflöte (seit 0.71.0): spielt nur mit einer zweiten Blockflöte, in eigener Tonart
 export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'blockfloete' && c !== 'gesang' && c !== 'schlagzeug');
+// Melodie-Instrument beim Klavier (seit 0.86.0): alle mit Liedern, zu denen es Akkorde gibt
+export const PIANO_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'schlagzeug');
 export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
 export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
 /** Profil-Felder zu einer Auswahl: { instrument, clef } */
