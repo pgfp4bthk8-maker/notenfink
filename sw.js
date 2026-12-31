@@ -2,7 +2,7 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.84.3';
+const CACHE = 'notenfink-v0.85.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
@@ -13,6 +13,8 @@ const FILES = [
 // Trompetenklang zum Vorspielen: ein MP3 je Ton, klingend E3 bis G5 (MIDI 52–79), Namen wie in abcjs (C4, Db4 …)
 const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 for (let m = 52; m <= 79; m++) FILES.push(`./sounds/trumpet-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
+// Flügelhorn-Klang für ruhige Stücke (seit 0.85.0, tools/make-trumpet.py), gleicher Umfang
+for (let m = 52; m <= 79; m++) FILES.push(`./sounds/flugelhorn-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Posaunenklang (seit 0.38.0): klingend E2 bis G4 (MIDI 40–67) = notiert fis bis a'' für die Posaune in B
 for (let m = 40; m <= 67; m++) FILES.push(`./sounds/trombone-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Klarinettenklang (seit 0.39.0): klingend D3 bis B5 (MIDI 50–82) = notiert e bis c''' für die Klarinette in B

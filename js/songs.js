@@ -14,6 +14,16 @@
 // ABC kurz: C = c' (eingestrichenes c), c = c'', G, = g (eine Oktave tiefer), ^ = Kreuz, _ = b,
 // Zahl hinter der Note = Länge in Einheiten von L:, > = punktiert + kurz, z = Pause, | = Taktstrich.
 
+// Ruhige Stücke klingen beim Vorspielen weicher (seit 0.85.0, Nutzer-Wunsch 31.12.2026: die Trompete klang manchmal
+// schrill): Flügelhorn-Klang sounds/flugelhorn-mp3 statt der Trompete. Neue ruhige Lieder hier eintragen.
+const SOFT_SONGS = ['stille-nacht', 'alle-jahre-wieder', 'leise-rieselt', 'suesser-die-glocken', 'es-ist-ein-ros', 'ihr-kinderlein',
+  'der-mond', 'kommt-ein-vogel', 'muss-i-denn', 'amazing-grace', 'auld-lang-syne', 'fink-blues'];
+export const FLUGELHORN = 59;   // freier Platz in der Klang-Liste von abcjs, siehe player.js
+/** Klang-Nummer (General MIDI) für ein Lied: Trompete 56 wird bei ruhigen Stücken zum Flügelhorn. id auch 'zw-…' und 'zw-…-a' */
+export function songProgram(program, id) {
+  return program === 56 && SOFT_SONGS.includes(String(id || '').replace(/^zw-/, '').replace(/-[abc]$/, '')) ? FLUGELHORN : program;
+}
+
 export const SONGS = [
   {
     id: 'stille-nacht',

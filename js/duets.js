@@ -11,7 +11,7 @@
 // Jede Stimme ist für Sterne und Verlauf ein eigenes Lied: Kennung <Stück>-a bzw. <Stück>-b.
 // check: B-Stimme noch nicht von einem Menschen gegengehört.
 
-import { songById, minorName } from './songs.js';
+import { songById, minorName, songProgram, FLUGELHORN } from './songs.js';
 import { instShift, inst } from './settings.js';
 import { transposeAbc } from './concert.js';
 import { isRecorder, isVoice } from './exercises.js';
@@ -1347,6 +1347,7 @@ export const VOICE_SOUND = { A: 'Trompete', B: 'Klarinette' };
  * Der Player bekommt dazu opts.mixed: keine weitere Verschiebung, Vorspielen ohne midiTranspose.
  */
 // opts.programs: Klang je Stimme statt dem des Instruments (ohne gewählten Partner: seit 0.57.1 beide wie das eigene Instrument).
+// opts.id: Id des Stücks – ruhige klingen mit Flügelhorn statt Trompete (seit 0.85.0).
 // opts.bass (seit 0.49.0): Cello-Bass aus duetBass() als dritte Stimme C (klingend, Bassschlüssel, Cello-Klang).
 export function pairAbc(abc, insts, opts = {}) {
   const { head, body } = splitAbc(abc);
@@ -1359,7 +1360,7 @@ export function pairAbc(abc, insts, opts = {}) {
     const k = lines.findIndex((l) => /^K:/.test(l));
     const key = lines[k].replace(/^K:\s*/, '').replace(/\s*clef=\S+/, '').trim();
     per[v] = { key, clef, lines: lines.slice(k + 1).filter((l) => l.trim()),
-      program: opts.programs ? opts.programs[v] : i.program, tr: s ? 0 : i.transpose };
+      program: songProgram(opts.programs ? opts.programs[v] : i.program, opts.id), tr: s ? 0 : i.transpose };
   });
   const voices = opts.bass ? TRIO : VOICES;
   if (opts.bass) per.C = { key: opts.bass.key, clef: 'bass', lines: opts.bass.lines.slice(), program: 42, tr: 0 };
@@ -1422,8 +1423,10 @@ export function duetSong(id) {
   // (spielt Stimme C, A und B klingen wie im Stück: Trompete und Klarinette).
   const me = inst();
   const own = !low && !duet.natural && me.id !== 'cello' && voice !== 'C' && me.program != null;
-  const programs = low ? { A: 57, B: 57 } : own ? { A: me.program, B: me.program } : duet.programs;
-  const sounds = low ? { A: 'Posaune', B: 'Posaune' } : own ? { A: me.short, B: me.short } : duet.sounds || VOICE_SOUND;
+  const pick = low ? { A: 57, B: 57 } : own ? { A: me.program, B: me.program } : duet.programs || VOICE_PROGRAM;
+  const programs = { A: songProgram(pick.A, duet.id), B: songProgram(pick.B, duet.id) };
+  const sounds = low ? { A: 'Posaune', B: 'Posaune' } : own ? { A: me.short, B: me.short } : { ...(duet.sounds || VOICE_SOUND) };
+  VOICES.forEach((v) => { if (programs[v] === FLUGELHORN) sounds[v] = 'Flügelhorn'; });
   // Stimme C (Cello, seit 0.49.0): klingend im Bassschlüssel, Tonart der Bläser (einen Ganzton unter den B-Noten)
   const cello = voice === 'C';
   const head = voiceAbc(duet.abc, 'A').split('\n');
@@ -1436,7 +1439,7 @@ export function duetSong(id) {
     abc: cello ? [...head.slice(0, k), `K:${bass.key} clef=bass`, ...bass.lines].join('\n') : voiceAbc(duet.abc, voice),
     duet: { id: duet.id, voice, title: duet.title, abc: duetAbc(duet.abc, programs), raw: duet.abc, index: TRIO.indexOf(voice),
       voiceText: cello ? 'der Bass – der Grundton jedes Akkords, lange Töne' : duet.voices[voice].text,
-      sounds, programs: programs || VOICE_PROGRAM, natural: !!duet.natural, bass },
+      sounds, programs, natural: !!duet.natural, bass },
   };
 }
 

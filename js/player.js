@@ -2,7 +2,7 @@
 // und färbt – wenn das Mikrofon zuhört – jede Note grün (richtig) oder rot (falsch).
 // Still: Die App macht dabei keinen Ton (CLAUDE.md, Regel 2). Den Takt zeigen Vorzähler und Cursor.
 
-import { meterBeats } from './songs.js';
+import { meterBeats, songProgram, FLUGELHORN } from './songs.js';
 import { inst, instShift } from './settings.js';
 import { showAbc } from './concert.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS, centsFor } from './judge.js';
@@ -56,6 +56,8 @@ function pickupQuarters(visual) {
 // onResult({ total, ok, reasons }) nach dem Ende, wenn zugehört wurde.
 // Vorspielen: Klang lokal aus sounds/ (Fluid R3, wie der Standardklang von abcjs, siehe sounds/LIZENZ.txt).
 // abcjs spielt Fluid R3 mit dreifacher Lautstärke ab – hier genauso. program 56 = Trompete (General MIDI).
+// Flügelhorn (seit 0.85.0): General MIDI hat keins – es nimmt den Platz der gedämpften Trompete, die App nutzt sie nicht.
+if (window.ABCJS && ABCJS.synth) ABCJS.synth.instrumentIndexToName[FLUGELHORN] = 'flugelhorn';
 export const SYNTH_OPTIONS = { soundFontUrl: './sounds/', soundFontVolumeMultiplier: 3, program: 56, chordsOff: true };
 
 // opts.transpose: Instrument (Trompete in B: -2) – beim Vorspielen klingt jede Note so, wie die echte Trompete sie spielt.
@@ -223,7 +225,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       visualObj: extra.visualObj || playVisual(), audioContext: audioCtx,
       millisecondsPerMeasure: beatMs * beats.count,
       // Klingend angezeigte Noten (Euphonium) brauchen keine Verschiebung mehr: transpose -14, shift -14 → 0
-      options: { ...SYNTH_OPTIONS, program: inst().program,   // Posaune: 57 (seit 0.38.0)
+      options: { ...SYNTH_OPTIONS, program: songProgram(inst().program, song.id),   // Posaune: 57 (seit 0.38.0)
         midiTranspose: extra.midiTranspose != null ? extra.midiTranspose : opts.mixed ? 0 : (opts.transpose || 0) - shift,
         ...(extra.volume != null ? { soundFontVolumeMultiplier: SYNTH_OPTIONS.soundFontVolumeMultiplier * extra.volume } : {}),
         ...(extra.voicesOff ? { voicesOff: extra.voicesOff } : {}),
