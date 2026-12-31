@@ -1,5 +1,5 @@
 // Notenfink – Oberfläche und Navigation.
-// Ansichten über den Hash: #/ (Liederliste), #/lied/<id> (Üben – auch erzeugte Übungen ue-<stufe>-<art>),
+// Ansichten über den Hash: #/ (Heute), #/pfad, #/lieder, #/fink (Leiste unten, seit 0.83.0), #/lied/<id> (Üben – auch erzeugte Übungen ue-<stufe>-<art>),
 // #/stufe/<n> (Lernpfad: Erklärung und Übungen einer Stufe), #/stueck/neu und #/stueck/<id> (eigenes Stück abtippen,
 // Üben dann unter #/lied/st-<id>), #/gehoer/<art> (Gehör mit dem Fink: nach, quiz, rhythmus), #/einstellungen,
 // #/profile (Wer übt?).
@@ -69,17 +69,18 @@ import { chordSvg, shapeById } from './guitar-chords.js';
 import { createTapListener } from './tap.js';
 import { viewShare } from './share.js';
 import { viewDrum, viewDrumStages, drumHome } from './drum-view.js';
-import { drumTitle, drumState, DRUM_STAGES, createHitFinder } from './drums.js';
+import { drumTitle, drumState, DRUM_STAGES, DRUM_PIECES, DRUM_RUNS, drumProgress, drumExerciseId, createHitFinder } from './drums.js';
 import { viewImport } from './import-view.js';
 import { viewPrint } from './print-view.js';
 import { viewSync } from './sync-view.js';
 import { placeSong, newTones } from './song-path.js';
+import { pickSong, doneToday, evenDay, weekDots, isSongId, pieceKey } from './today.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.82.0';
+export const APP_VERSION = '0.83.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -175,7 +176,7 @@ const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || drumTitle(
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 // Knopf „📌 Zum Üben“ (seit 0.59.0) auf der Übe-Seite
-const TODO_TITLE = (on) => (on ? 'Markiert zum Üben – nochmal tippen zum Entfernen' : 'Dieses Stück zum Üben markieren – es steht dann oben auf der Startseite');
+const TODO_TITLE = (on) => (on ? 'Markiert zum Üben – nochmal tippen zum Entfernen' : 'Dieses Stück zum Üben markieren – es steht dann im Bereich „Heute“');
 const todoChip = (on) => `<button class="chip todo-chip${on ? ' on' : ''}" id="todo" type="button" aria-pressed="${on}" title="${TODO_TITLE(on)}">📌 ${on ? 'Zum Üben ✓' : 'Zum Üben'}</button>`;
 function setTodoChip(btn, on) {
   btn.classList.toggle('on', on);
@@ -346,93 +347,47 @@ function mountMicBadge(box, l) {
 // ---------- Liederliste ----------
 // Fink-Album (seit 0.28.0): verdiente Sachen zählen, neue auf der Startseite zeigen
 const albumCount = (p) => { const got = finchState(p).got; return ALBUM_ITEMS.filter((it) => got[it.id]).length; };
-function albumGift(p) {
+// Hinweise rund um den Fink (seit 0.83.0 als Liste): „Heute“ zeigt höchstens einen, „Mein Fink“ alle → [{ fresh, html }]
+function finkNews(p) {
+  const out = [], add = (fresh, href, html) => out.push({ fresh, html: `<a class="album-gift" href="${href}">${html} ›</a>` });
   const list = unseenItems(p);
-  // Weihnachtsbaum (seit 0.32.0): neue Kugeln für neue Sterne
   const stars = Math.floor(totalStars(getState(), p.id));   // Album, Baum, Federn zählen ganze Sterne (seit 0.62.0)
-  const balls = xmasSeason() ? newBalls(p, stars) : 0;
-  const extras = xmasSeason() ? newExtras(p, stars) : [];   // Winterwelt (seit 0.33.0)
+  if (list.length) add(true, '#/album', `🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen`);
   const feathers = newFeathers(p, stars);                    // Federfarben (seit 0.58.0)
-  // Silvester-Feuerwerk (seit 0.77.0): in der Event-Zeit immer oben, mit neuen Raketen und Überraschungen
-  let fire = '';
+  if (feathers) add(true, '#/album', `🎨 <b>${feathers === 1 ? 'Eine neue Federfarbe' : `${feathers} neue Federfarben`}</b> für deinen Fink – ausprobieren`);
+  // Weihnachtsbaum (seit 0.32.0) und Winterwelt (seit 0.33.0)
+  const balls = xmasSeason() ? newBalls(p, stars) : 0, extras = xmasSeason() ? newExtras(p, stars) : [];
+  if (extras.length) add(true, '#/album', `❄️ <b>Neu in deiner Winterwelt:</b> ${extras.map((e) => esc(`${e.icon} ${e.name}`)).join(', ')} – ansehen`);
+  if (balls) add(true, '#/album', `🎄 <b>${balls === 1 ? 'Eine neue Kugel' : `${balls} neue Kugeln`}</b> für deinen Weihnachtsbaum – schmücken`);
+  // Silvester-Feuerwerk (seit 0.77.0) und Finken-Reise (seit 0.78.0): in ihrer Zeit immer dabei
   if (silvesterSeason()) {
     const s = silvesterState(getState(), p.id), n = silvesterNews(p, s);
-    fire = `<a class="album-gift" href="#/silvester">🎆 <b>Silvester-Feuerwerk:</b> Du hast ${s.rockets} Raketen${n.first || !n.rockets ? '' : `, ${n.rockets} neue`}${n.unlocks.length ? ` und neu: ${n.unlocks.slice(0, 3).map((u) => `${u.icon} ${esc(u.name)}`).join(', ')}${n.unlocks.length > 3 ? ` und ${n.unlocks.length - 3} mehr` : ''}` : ''} – Show starten ›</a>`;
+    add(!!(n.first || n.rockets || n.unlocks.length), '#/silvester', `🎆 <b>Silvester-Feuerwerk:</b> Du hast ${s.rockets} Raketen${n.first || !n.rockets ? '' : `, ${n.rockets} neue`}${n.unlocks.length ? ` und neu: ${n.unlocks.slice(0, 3).map((u) => `${u.icon} ${esc(u.name)}`).join(', ')}${n.unlocks.length > 3 ? ` und ${n.unlocks.length - 3} mehr` : ''}` : ''} – Show starten`);
   }
-  // Finken-Reise (seit 0.78.0): wie weit noch bis zum nächsten Ort, neue Postkarten
   if (reiseSeason()) {
     const s = reiseState(getState(), p.id), post = REISE_ORTE.filter((o) => s.km >= o.need && o.need > (s.seen === null ? 0 : s.seen)).length;
-    fire += `<a class="album-gift" href="#/reise">🗺️ <b>Die große Reise des Finken:</b> ${post ? `${post === 1 ? 'Eine neue Postkarte ist' : `${post} neue Postkarten sind`} da!` : s.next ? `noch ${s.next.need - s.km} Kilometer bis zum nächsten Ort (${esc(s.next.name)})` : `${s.km} Kilometer geflogen`} – zur Landkarte ›</a>`;
+    add(post > 0, '#/reise', `🗺️ <b>Die große Reise des Finken:</b> ${post ? `${post === 1 ? 'Eine neue Postkarte ist' : `${post} neue Postkarten sind`} da!` : s.next ? `noch ${s.next.need - s.km} Kilometer bis zum nächsten Ort (${esc(s.next.name)})` : `${s.km} Kilometer geflogen`} – zur Landkarte`);
   }
-  return fire + (list.length ? `<a class="album-gift" href="#/album">🎁 <b>Neu im Fink-Album:</b> ${list.map((x) => esc(x.name)).join(', ')} – ansehen ›</a>` : '')
-    + (feathers ? `<a class="album-gift" href="#/album">🎨 <b>${feathers === 1 ? 'Eine neue Federfarbe' : `${feathers} neue Federfarben`}</b> für deinen Fink – ausprobieren ›</a>` : '')
-    + (balls ? `<a class="album-gift" href="#/album">🎄 <b>${balls === 1 ? 'Eine neue Kugel' : `${balls} neue Kugeln`}</b> für deinen Weihnachtsbaum – schmücken ›</a>` : '')
-    + (extras.length ? `<a class="album-gift" href="#/album">❄️ <b>Neu in deiner Winterwelt:</b> ${extras.map((e) => esc(`${e.icon} ${e.name}`)).join(', ')} – ansehen ›</a>` : '');
+  return out.sort((a, b) => (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0));
 }
 // Nachholen, was außerhalb der Übe-Ansicht verdient wurde (Gehör, Noten-Blitz, Aufwärmen, Sicherung)
 async function earnOnHome(p) {
   let fresh = [];
   try { await mutate((d) => { fresh = earnItems(d, p.id); }); } catch (e) { return; }
-  if (fresh.length && (location.hash || '#/') === '#/') viewHome(false);
+  const tab = TAB_OF[hashParts()[0]];
+  if (fresh.length && (tab === 'heute' || tab === 'fink') && isTabPage()) { TAB_VIEWS[tab](false); drawNav(tab); }
 }
 
 // Wochenziel (seit 0.29.0): Fortschritt für das Kind, festgelegt von den Eltern unter „Wer übt?“
-const goalBar = (have, want, unit) => (want ? `<div class="goal-part"><span><b>${have}</b> von ${want} ${unit}</span>
-  <span class="goal-bar"><i style="width:${Math.min(100, Math.round(100 * have / want))}%"></i></span></div>` : '');
-function goalHome(p, d) {
-  const g = goalProgress(d, p);
-  if (!g) return '';
-  return `<section class="goal-card${g.done ? ' goal-done' : ''}">
-    <span class="goal-title">${g.done ? '🎉 Wochenziel geschafft – super!' : '🏁 Wochenziel'}</span>
-    ${goalBar(g.w.minutes, g.goal.minutes, 'Minuten')}${goalBar(g.w.days, g.goal.days, 'Tagen')}
+// Seit 0.83.0 eine Wochenkarte: sieben Kreise für die Tage, dazu das Ziel – ohne Ziel nur, was schon geübt ist
+function weekCard(p, d) {
+  const g = goalProgress(d, p), w = g ? g.w : weekSummary(d, p.id), st = streak(d, p.id);
+  const goal = g ? [g.goal.days ? `${w.days} von ${g.goal.days} Tagen` : '', g.goal.minutes ? `${w.minutes} von ${g.goal.minutes} Minuten` : ''].filter(Boolean) : [];
+  return `<section class="td-card td-week${g && g.done ? ' done-goal' : ''}">
+    <div class="td-days">${weekDots(d, p.id, w).map((x) => `<span class="${x.done ? 'on' : ''}${x.today ? ' now' : ''}"><span aria-hidden="true">${x.done ? '✓' : x.name}</span><small aria-hidden="true">${x.done ? x.name : '&nbsp;'}</small><span class="sr-only">${x.name}: ${x.done ? 'geübt' : 'noch nicht geübt'}</span></span>`).join('')}</div>
+    <div class="td-goal"><b>${g && g.done ? '🎉 Wochenziel geschafft!' : goal.length ? goal.join(' · ') : `${w.minutes} Minuten diese Woche`}</b>
+      <small>${[g && !g.done ? 'Wochenziel' : '', st.days > 1 ? `${st.days} Tage in Folge` : ''].filter(Boolean).join(' · ') || (st.today ? 'Heute schon geübt' : 'Heute noch nicht geübt')}</small></div>
   </section>`;
-}
-
-// Zweistimmige Stücke (seit 0.39.0) stehen seit 0.65.0 in ihren Gruppen (groupSongs); das Cello hat sie als Trio.
-// Cello (seit 0.49.0): die Lied-Duette als Trio – das Cello spielt Stimme C (Bass aus den Akkorden), klingend in der
-// Tonart der Bläser (meist B-, Es-, F-Dur). Wie bei den Liedern mit „ab Stufe …“, wenn Griffe noch fehlen.
-function trioHome(p, d) {
-  const u = p ? unlockedStage(p) : 1;
-  const list = DUETS.filter((x) => !x.natural).map((x) => ({ x, b: duetBass(x) })).filter((y) => y.b)
-    .map((y) => ({ ...y, ...placeSong(songFor(voiceId(y.x, 'C')), stageOfPitches(y.b.pitches)) }));
-  if (!list.length) return '';
-  const cards = list.map(({ x, b, st, neu }) => `
-      <a class="card" href="#/lied/${esc(voiceId(x, 'C'))}">
-        <span class="card-title">${esc(x.title)}</span>
-        <span class="card-meta">${esc((BASS_KEY[b.key] || [b.key])[0])} · ${esc(timeSig(x.abc))}${st <= u ? '' : ` · ab Stufe ${st}`}${neu ? ` · ${esc(neu)}` : ''}</span>
-        ${p ? starsHtml(songResult(d, p.id, voiceId(x, 'C')).stars || 0) : ''}
-      </a>`).join('');
-  return `<section><h2>Zusammenspielen: A + B + Bass</h2>
-    <p class="muted">Das Cello spielt den Bass – lange Töne, der Grundton jedes Akkords. Er steht in der Tonart, in der Trompete und Klarinette
-      klingen, deshalb kommen hier Töne wie b und es vor (oft mit dem 2. Finger). Allein üben, zu A und B aus der App
-      mitspielen – oder mit Geschwistern und Freunden zusammen.</p>
-    <div class="cards">${cards}</div></section>`;
-}
-
-// Lieder fürs Cello (seit 0.48.0, Nutzer-Entscheidung 18.12.2026: alle Lieder, passende oben, die anderen mit
-// „ab Stufe …“ – probieren darf das Kind sie trotzdem). Passend = alle Töne sind Griffe bis zur freigeschalteten Stufe.
-function celloSongsHome(p, d) {
-  const u = p ? unlockedStage(p) : 1;
-  const list = pathSongs();
-  const fits = (x) => x.st && x.st <= u;
-  const card = (x) => `
-      <a class="card" href="#/lied/${esc(x.s.id)}">
-        <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${esc(celloKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ab Stufe ${x.st}`}${newMark(x)}</span>
-        ${orchTag(x.s.id)}
-        ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
-      </a>`;
-  const now = list.filter(fits);
-  const later = list.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
-  const pizz = !!stageConfig(currentStage(p)).pizz;
-  const first = Math.min(...list.map((x) => x.st || 99));
-  return (now.length ? `<section><h2>Lieder für deine Stufe</h2>
-      <p class="muted">Diese Lieder brauchen nur Griffe, die du schon kennst (außer bei „neu“)${pizz ? ' – gezupft (pizz.), bis du in Stufe 6 den Bogen nimmst' : ''}.</p>
-      <div class="cards">${now.map(card).join('')}</div></section>`
-    : `<section><h2>Lieder</h2><p class="muted">Die ersten Lieder passen ab Stufe ${first} – dann kennst du genug Griffe auf der D-Saite.</p></section>`)
-    + (later.length ? `<section><h2>Lieder für später</h2>
-      <p class="muted">Hier fehlen dir noch Griffe – probieren darfst du sie trotzdem. „Griffe“ zeigt unter den Noten, welcher Finger auf welche Saite kommt.</p>
-      <div class="cards">${later.map(card).join('')}</div></section>` : '');
 }
 
 // Gitarre begleiten (seit 0.55.0): zweiter Lernpfad mit eigener Stufe (profile.acc), Akkordwechsel und Lieder begleiten
@@ -440,14 +395,6 @@ function accHome(p, d) {
   if (!p) return '';
   const st = accState(p), n = st.stage, stage = ACC_STAGES[n - 1];
   const id = accExerciseId(n);
-  const songs = accSongs();
-  const fits = (x) => x.st && x.st <= st.unlocked;
-  const card = (x) => `<a class="card" href="#/begleiten/${esc(x.s.id)}">
-        <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ${x.st ? `ab Stufe ${x.st}` : 'noch nicht im Lernpfad'}`}</span>
-        ${starsHtml(songResult(d, p.id, ACC_SONG_PREFIX + x.s.id).stars || 0)}
-      </a>`;
-  const now = songs.filter(fits), later = songs.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
   const shapes = (stage.chords || []).map(shapeById).filter(Boolean);
   return `<section>
       <h2>🎸 Begleiten · Stufe ${n}: ${esc(stage.title)}</h2>
@@ -461,96 +408,25 @@ function accHome(p, d) {
         </a>
         ${shapes.length ? `<a class="card ex acc-new" href="#/begleiten"><span class="card-title">✋ Neu: ${shapes.map((x) => esc(x.label)).join(', ')}</span><span class="acc-grips">${shapes.map((x) => chordSvg(x, 64)).join('')}</span></a>` : ''}
       </div>
-    </section>
-    ${now.length ? `<section><h2>🎸 Lieder begleiten</h2><p class="muted">Diese Lieder gehen mit den Akkorden, die du schon kennst. Allein (die App hört zu), zur Melodie aus der App – oder mit Geschwistern.</p><div class="cards">${now.map(card).join('')}</div></section>` : ''}
-    ${later.length ? `<section><h2>Begleiten für später</h2><p class="muted">Hier fehlen dir noch Akkorde – probieren darfst du trotzdem.</p><div class="cards">${later.map(card).join('')}</div></section>` : ''}`;
-}
-
-// Lieder für die Gitarre (seit 0.53.0, wie beim Cello): passende oben, die anderen mit „ab Stufe …“
-function guitarSongsHome(p, d) {
-  const u = p ? unlockedStage(p) : 1;
-  const list = pathSongs();
-  const fits = (x) => x.st && x.st <= u;
-  const card = (x) => `
-      <a class="card" href="#/lied/${esc(x.s.id)}">
-        <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${esc(guitarKey(x.s))} · ${esc(timeSig(x.s.abc))}${fits(x) ? '' : ` · ab Stufe ${x.st}`}${newMark(x)}</span>
-        ${orchTag(x.s.id)}
-        ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
-      </a>`;
-  const now = list.filter(fits);
-  const later = list.filter((x) => !fits(x)).sort((a, b) => (a.st || 99) - (b.st || 99));
-  const first = Math.min(...list.map((x) => x.st || 99));
-  return (now.length ? `<section><h2>🎵 Lieder für deine Stufe</h2>
-      <p class="muted">Diese Melodien brauchen nur Töne, die du schon kennst (außer bei „neu“). Mit „Tabulatur“ siehst du unter den Noten, auf welcher Saite und in welchem Bund sie liegen.</p>
-      <div class="cards">${now.map(card).join('')}</div></section>`
-    : `<section><h2>🎵 Lieder</h2><p class="muted">Die ersten Lieder passen ab Stufe ${first} – dann kennst du genug Töne auf den hohen Saiten.</p></section>`)
-    + (later.length ? `<section><h2>Lieder für später</h2>
-      <p class="muted">Hier fehlen dir noch Töne – probieren darfst du sie trotzdem. „Griffe“ zeigt unter den Noten Bund und Saite.</p>
-      <div class="cards">${later.map(card).join('')}</div></section>` : '');
-}
-
-// Lieder für die Blockflöte (seit 0.71.0): einstimmig in der leichtesten Tonart (passende oben), darunter die Fassungen für
-// zwei Blockflöten – die liegen höher, damit auch die zweite Stimme auf die Flöte passt.
-function recorderSongsHome(p, d) {
-  const u = p ? unlockedStage(p) : 1;
-  const fits = (x) => x.st && x.st <= u;
-  const byStage = (a, b) => (a.st || 99) - (b.st || 99) || a.s.title.localeCompare(b.s.title, 'de');
-  const meta = (x) => `${esc(recorderKey(x.s))} · ${esc(timeSig(x.s.abc))} · ab Stufe ${x.st}${newMark(x)}`;
-  const card = (x) => `
-      <a class="card" href="#/lied/${esc(x.s.id)}">
-        <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${meta(x)}</span>
-        ${orchTag(x.s.id)}
-        ${p ? starsHtml(songResult(d, p.id, x.s.id).stars || 0) : ''}
-      </a>`;
-  const duo = (x) => `
-      <a class="card" href="#/lied/${esc(voiceId(x.s, 'A'))}">
-        <span class="card-title">${esc(x.s.title)}</span>
-        <span class="card-meta">${meta(x)}</span>
-        ${orchTag(voiceId(x.s, 'A'))}
-        ${p ? `<span class="duet-stars">${VOICES.map((v) => `${v} ${starsHtml(songResult(d, p.id, voiceId(x.s, v)).stars || 0)}`).join(' ')}</span>` : ''}
-      </a>`;
-  const list = pathSongs().sort(byStage);
-  const duos = DUETS.filter(hasRecorderDuet).map((s) => ({ s, ...placeDuet(s) })).sort(byStage);
-  const now = list.filter(fits), later = list.filter((x) => !fits(x));
-  const first = Math.min(...list.map((x) => x.st || 99));
-  return (now.length ? `<section><h2>🎵 Lieder für deine Stufe</h2>
-      <p class="muted">Diese Lieder brauchen nur Töne und Rhythmen, die du schon kennst (außer bei „neu“).</p>
-      <div class="cards">${now.map(card).join('')}</div></section>`
-    : `<section><h2>🎵 Lieder</h2><p class="muted">Das erste Lied passt ab Stufe ${first} – dann kennst du genug Töne.</p></section>`)
-    + (later.length ? `<section><h2>Lieder für später</h2>
-      <p class="muted">Hier fehlt dir noch etwas – probieren darfst du sie trotzdem.${isVoice() ? '' : ' „Griffe“ zeigt unter den Noten, welche Löcher zu sind.'}</p>
-      <div class="cards">${later.map(card).join('')}</div></section>` : '')
-    + `<section><h2>${isVoice() ? 'Zweistimmig singen' : 'Für zwei Blockflöten'}</h2>
-      <p class="muted">A ist die Melodie, B die zweite Stimme. Allein üben, mit der App oder zu zweit. ${isVoice() ? 'Trompete und andere Instrumente passen hier nicht dazu, sie spielen in anderen Tonarten.'
-        : `Die Noten liegen höher als bei den
-        Liedern oben, damit auch die zweite Stimme auf die Flöte passt. Trompete und andere Instrumente passen hier nicht dazu.`}</p>
-      <div class="cards">${duos.map(duo).join('')}</div></section>`;
+    </section>`;
 }
 
 // Zum Üben markiert (seit 0.59.0): Bereich ganz oben, in der Reihenfolge des Markierens. Stücke, die es für dieses
 // Instrument nicht (mehr) gibt (gelöschtes eigenes Stück, Lied ohne Cello-Fassung …), fallen hier weg, bleiben aber gespeichert.
-const todoKey = (id) => id.replace(/^(zw-.+)-[abc]$/, '$1');   // Duett: beide Stimmen gehören zur selben Karte
+const todoKey = pieceKey;   // Duett: beide Stimmen gehören zur selben Karte
+const todoIds = (p) => todoList(p).map(canonId).filter((id, i, all) => all.indexOf(id) === i)
+  .filter((id) => { try { const s = songFor(id); return !!s && !s.empty; } catch (e) { return false; } });
 function todoHome(p, d) {
-  if (!p) return '';
-  const list = todoList(p).map(canonId).filter((id, i, all) => all.indexOf(id) === i)
-    .filter((id) => { try { const s = songFor(id); return !!s && !s.empty; } catch (e) { return false; } });
+  const list = todoIds(p);
   if (!list.length) return '';
-  const cards = list.map((id) => {
-    const stars = songResult(d, p.id, id).stars || 0;
-    const note = todoNote(p, id);
-    return `<a class="card todo" href="#/lied/${esc(id)}">
-        <span class="card-title">${esc(titleOf(id))}</span>
-        <span class="card-meta">${stars >= 3 ? '🎉 3 Sterne – geschafft!' : 'Zum Üben markiert'}</span>
-        ${orchTag(id)}
-        ${note ? `<span class="todo-text">✏️ ${esc(note)}</span>` : ''}
-        ${starsHtml(stars)}
-      </a>`;
-  }).join('');
-  return `<section class="todo-home"><h2>📌 Zum Üben</h2>
-      <p class="muted">Diese Stücke sind zum Üben markiert. Die Markierung entfernst du auf der Übe-Seite unter „Einstellen“.</p>
-      <div class="cards">${cards}</div></section>`;
+  return `<section class="todo-home"><h2>📌 Zum Üben markiert</h2>
+      <div class="sg-rows">${list.map((id) => {
+    const stars = songResult(d, p.id, id).stars || 0, note = todoNote(p, id);
+    return `<a class="card sg-row todo" href="#/lied/${esc(id)}"><span class="sg-text"><span class="card-title">${esc(titleOf(id))}</span>
+          ${note ? `<span class="todo-text">✏️ ${esc(note)}</span>` : stars >= 3 ? '<span class="card-meta">🎉 3 Sterne – geschafft!</span>' : ''}</span>
+        <span class="sg-stars">${starsHtml(stars)}</span></a>`;
+  }).join('')}</div>
+      <p class="muted small">Die Markierung entfernst du auf der Übe-Seite unter „Einstellen“.</p></section>`;
 }
 // Orchester zu einem Lied (Duett-Id 'zw-…') oder null: Stimme A eines Duetts – seit 0.80.0 auch die einstimmigen Lieder,
 // die Cello, Gitarre und Blockflöte in eigenen Tonarten haben
@@ -617,57 +493,273 @@ function groupSongs(group) {
   return list.sort((a, b) => (a.stage || 99) - (b.stage || 99) || a.title.localeCompare(b.title, 'de'));
 }
 
+// ---------- Vier Bereiche mit Leiste unten (seit 0.83.0, docs/plan-bedienung.md Schritt 2) ----------
+// #/ Heute · #/pfad Lernpfad · #/lieder Lieder · #/fink Mein Fink. „‹ Zurück“ aus allen anderen Seiten führt in den
+// Bereich, aus dem man kam (lastTab); die Rückwege href="#/" schreibt fixBack() um.
+const TAB_OF = { '': 'heute', pfad: 'pfad', lieder: 'lieder', fink: 'fink' };
+const NAV_ICON = {
+  heute: '<path d="M4 15 16 5l12 10M7 13v14h18V13M13 27v-8h6v8"/>',
+  pfad: '<circle cx="7" cy="26" r="3"/><circle cx="25" cy="6" r="3"/><path d="M10 26h11a5 5 0 0 0 0-10H11a5 5 0 0 1 0-10h11"/>',
+  lieder: '<path d="M12 24V6l15-3v18"/><circle cx="8.5" cy="24" r="3.5"/><circle cx="23.5" cy="21" r="3.5"/>',
+  fink: '<path d="M4 20c2 6 14 8 18 0 1-2 1-4 1-6l5-2-5-3c-2-5-10-5-11 1-1 5-4 6-8 10Z"/><circle cx="18.5" cy="10.5" r=".8" fill="currentColor"/>',
+};
+const tabName = (tab) => ({ heute: 'Heute', pfad: 'Lernpfad', lieder: isDrums() ? 'Stücke' : 'Lieder', fink: 'Mein Fink' }[tab]);
+const tabHref = (tab) => (tab === 'heute' ? '#/' : `#/${tab}`);
+const TAB_VIEWS = { heute: (earn) => viewHome(earn), pfad: () => viewPath(), lieder: () => viewSongs(), fink: (earn) => viewFink(earn) };
+let lastTab = 'heute', shownTab = null;
+const scrollOf = {};
+const hashParts = () => (location.hash || '#/').slice(2).split('?')[0].split('/');
+const isTabPage = () => { const q = hashParts(); return q.length === 1 && q[0] in TAB_OF; };
+// Auf diesen Seiten steht die Leiste (nie beim Üben); der Bereich, zu dem sie gehören, ist hervorgehoben
+const navTab = (q) => (q.length === 1 && q[0] in TAB_OF ? TAB_OF[q[0]]
+  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) ? 'pfad' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
+const nav = document.createElement('nav');
+nav.className = 'nav no-print';
+nav.setAttribute('aria-label', 'Bereiche');
+nav.hidden = true;
+document.body.appendChild(nav);
+function drawNav(tab) {
+  nav.hidden = !tab;
+  document.body.classList.toggle('has-nav', !!tab);
+  if (!tab) return;
+  const p = currentProfile(), fresh = p && finkNews(p).some((x) => x.fresh);
+  nav.innerHTML = Object.keys(NAV_ICON).map((k) => `<a href="${tabHref(k)}" class="${k === tab ? 'on' : ''}"${k === tab ? ' aria-current="page"' : ''}>
+      <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${NAV_ICON[k]}</svg>
+      <span>${tabName(k)}</span>${k === 'fink' && fresh ? '<i class="nav-dot" title="Neu"></i><span class="sr-only">, etwas Neues</span>' : ''}</a>`).join('');
+}
+// Schon im Bereich: nochmal antippen = nach oben
+nav.addEventListener('click', (e) => { if (e.target.closest('a.on') && isTabPage()) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+function fixBack() {
+  app.querySelectorAll('a.back[href="#/"]').forEach((a) => {
+    a.href = tabHref(lastTab);
+    a.textContent = `‹ ${tabName(lastTab)}`;
+    a.setAttribute('aria-label', `Zurück zu „${tabName(lastTab)}“`);
+  });
+}
+new MutationObserver(fixBack).observe(app, { childList: true });
+// „Andere Lieder“, „Andere Übungen“, „Fertig“ am Ende einer Übung: ebenfalls zurück in den Bereich, aus dem man kam
+app.addEventListener('click', (e) => {
+  const a = e.target.closest('a.btn[href="#/"]');
+  if (a && lastTab !== 'heute') { e.preventDefault(); location.hash = tabHref(lastTab); }
+});
+
+const gearHtml = () => '<a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>';
+const tabHead = (title, sub) => `<header class="tab-head"><div><h1>${title}</h1>${sub ? `<p class="lead">${sub}</p>` : ''}</div>${gearHtml()}</header>${storageBanner()}`;
+
+// ----- Heute -----
+// Was heute dran ist → [{ title, text, href, min, done }]; Auswahl in js/today.js
+function planSteps(p, d) {
+  const did = (match) => doneToday(d, p.id, match), steps = [];
+  const add = (id, first, match, min) => {
+    const was = did(match);
+    // Heute etwas anderes derselben Art gespielt → das zählt und steht dann da
+    if (was && was !== first.id && titleOf(was)) steps.push({ title: titleOf(was), text: '', href: hrefOf(was), min, done: true });
+    else steps.push({ ...first, min, done: !!was });
+  };
+  const runs = (left, next) => (left > 0 ? `Noch ${left} × mit 2 Sternen, dann ist Stufe ${next} frei` : 'Neue Noten, jedes Mal anders');
+  if (isDrums()) {
+    const st = drumState(p), n = st.stage, a = drumExerciseId(n, 'muster'), b = drumExerciseId(n, 'blatt');
+    add('m', { id: a, title: titleOf(a), text: 'So gleichmäßig wie eine Uhr', href: hrefOf(a) }, (id) => /^tr-\d+-muster$/.test(id), 4);
+    add('b', { id: b, title: titleOf(b), href: hrefOf(b), text: n === st.unlocked && n < DRUM_STAGES.length ? runs(DRUM_RUNS - drumProgress(d, p.id, n), n + 1) : 'Neue Noten, jedes Mal anders' }, (id) => /^tr-\d+-blatt$/.test(id), 5);
+  } else {
+    if (!isGuitar()) add('w', { id: WARMUP_ID, title: 'Aufwärmen', href: '#/aufwaermen',
+      text: isCello() ? 'Lockern, stimmen, lange Bogenstriche' : isVoice() ? 'Atmen, summen, lange Töne' : isRecorder() ? 'Atmen, Kopfstück, stimmen, lange Töne' : 'Atmen, Mundstück, stimmen, lange Töne' }, (id) => id === WARMUP_ID, 5);
+    const n = currentStage(p), u = unlockedStage(p), isEx = (id) => /^(ue|pt)-/.test(id);
+    const probs = problemNotes(d, p.id).map((x) => x.midi);
+    const tried = d.log.some((e) => e.p === p.id && String(e.song).startsWith(`ue-${u}-`));
+    const blatt = exerciseId(n, 'blatt'), pt = probs.length ? problemId(probs) : '';
+    if (u > n && !tried) add('e', { id: 'neu', title: `Neu: Stufe ${u}`, text: `${esc(STAGES[u - 1].title)} – erst anschauen, dann ausprobieren`, href: `#/stufe/${u}` }, isEx, 5);
+    else if (pt && evenDay()) add('e', { id: pt, title: 'Problem-Töne üben', text: `Heute dran: ${probs.map((m) => esc(noteName(m))).join(', ')}`, href: hrefOf(pt) }, isEx, 4);
+    else add('e', { id: blatt, title: titleOf(blatt), href: hrefOf(blatt), text: n === u && n < MAX_STAGE ? runs(UNLOCK_RUNS - stageProgress(d, p.id, n), n + 1) : 'Neue Noten, jedes Mal anders' }, isEx, 4);
+    if (isGuitar()) {
+      const a = accExerciseId(accState(p).stage);
+      add('a', { id: a, title: titleOf(a), text: 'Auf jeden Schlag anschlagen, rechtzeitig umgreifen', href: hrefOf(a) }, (id) => id.startsWith('ak-'), 4);
+    }
+  }
+  const items = songItems(d).filter((x) => x.group !== 'acc' && x.group !== 'duo' && !x.empty);
+  const u = isDrums() ? drumState(p).unlocked : unlockedStage(p);
+  const pick = pickSong(d, p.id, items, isDrums() ? [] : todoIds(p).filter(isSongId), u, { canon: canonId });
+  if (pick) {
+    const it = items.find((x) => x.id === pick.id), stars = songResult(d, p.id, pick.id).stars || 0, note = todoNote(p, pick.id);
+    const left = 3 - stars;
+    add('l', { id: pick.id, title: titleOf(pick.id), href: hrefOf(pick.id),
+      text: note ? `„${esc(note)}“` : pick.why === 'marked' ? '📌 zum Üben markiert' : pick.why === 'fresh' ? 'Ein neues Stück für dich'
+        : left > 0 && stars > 0 ? `Bis zum 3. Stern ${left === 0.5 ? 'fehlt noch ein halber' : left === 1 ? 'fehlt noch einer' : `fehlen noch ${starNum(left)}`}` : it && it.stage ? `Stufe ${it.stage}` : '' },
+    isSongId, 6);
+  } else if (!isDrums()) {   // Anfänger ohne passendes Lied: Gehör
+    const ear = EAR_TYPES[0];
+    add('l', { id: 'ohr', title: ear.title, text: 'Der Fink pfeift, du spielst nach', href: `#/gehoer/${ear.id}` }, (id) => id.startsWith('ohr-') || isSongId(id), 5);
+  }
+  return steps;
+}
+const hrefOf = (id) => (/^tr-/.test(id) ? `#/trommeln/${esc(id)}` : id.startsWith(ACC_SONG_PREFIX) ? `#/begleiten/${esc(id.slice(ACC_SONG_PREFIX.length))}`
+  : id.startsWith('ohr-') ? `#/gehoer/${esc(id.split('-')[1])}`
+  : id.startsWith('ak-') ? `#/begleiten/${esc(id)}` : id === WARMUP_ID ? '#/aufwaermen' : `#/lied/${esc(id)}`);
+
+function planHtml(p, d) {
+  const steps = planSteps(p, d), next = steps.findIndex((s) => !s.done), min = steps.filter((s) => !s.done).reduce((a, s) => a + s.min, 0);
+  return `<section class="td-card td-plan${next < 0 ? ' all' : ''}">
+    <h2>${next < 0 ? `${finchSvg(54, 'happy')} Alles geschafft – super!` : 'Dein Plan für heute'}</h2>
+    <p class="muted">${next < 0 ? 'Wenn du noch Lust hast: Spiel einfach, was dir Spaß macht.' : `${steps.some((s) => s.done) ? 'Noch etwa' : 'Etwa'} ${min} Minuten. Du kannst auch etwas anderes ${isVoice() ? 'singen' : 'spielen'}.`}</p>
+    ${steps.map((s, i) => `<a class="td-step${s.done ? ' ok' : i === next ? ' now' : ''}" href="${s.href}">
+      <span class="td-num" aria-hidden="true">${s.done ? '✓' : i + 1}</span>
+      <span class="td-text"><b>${esc(s.title)}</b>${s.done || !s.text ? '' : `<small>${s.text}</small>`}</span>
+      <span class="td-end">${s.done ? 'geschafft' : `${s.min} Min.`}</span></a>`).join('')}
+    ${next < 0 ? '<a class="btn" href="#/lieder">Etwas aussuchen</a>' : `<a class="play td-go" href="${steps[next].href}">▶ ${steps.some((s) => s.done) ? 'Weiter' : 'Los geht’s'}</a>`}
+  </section>`;
+}
+function quickHtml(p, d) {
+  const tile = (href, icon, name, sub) => `<a class="card td-quick" href="${href}"><span class="card-title">${icon} ${name}</span><span class="card-meta">${sub}</span></a>`;
+  const list = [];
+  if (!isDrums() && !isVoice()) list.push(tile('#/stimmen', '🎚️', 'Stimmen', `Klingt ${instDie()} ${esc(instrument.short)} richtig?`));
+  if (isGuitar()) list.push(tile('#/akkord-test', '🧪', 'Akkord-Test', 'Welchen Akkord hört die App?'));
+  if (!isDrums() && !isVoice()) list.push(tile('#/blitz', '⚡', 'Noten-Blitz', '20 Noten, die Uhr läuft'));
+  // Schlagzeug: nur das Hör-Quiz – Nachspielen und Rhythmus-Echo brauchen ein Instrument mit Tönen
+  EAR_TYPES.filter((t) => !isDrums() || t.id === 'quiz').forEach((t) => list.push(tile(`#/gehoer/${t.id}`, t.icon, esc(t.title), 'Gehör mit dem Fink')));
+  return `<section><h2>Schnell mal</h2><div class="td-quicks">${list.join('')}</div></section>`;
+}
 function viewHome(earn = true) {
-  const p = currentProfile();
-  const d = getState();
-  // Jagdhorn (seit 0.43.0): nur die Jagdhorn-Stücke – die Lieder brauchen Töne, die es ohne Ventile nicht gibt
-  // Cello (seit 0.48.0): eigene Lieder-Liste nach Stufe (celloSongsHome), keine Duette
-  const nat = isNatural(), cello = isCello();
-  const groups = isDrums() ? '' : ownKeys() ? recorderSongsHome(p, d) : isGuitar() ? guitarSongsHome(p, d) : cello ? celloSongsHome(p, d) + trioHome(p, d) : GROUPS.filter((g) => !!g.natural === nat).map((g, gi) => {
-    const cards = groupSongs(g.id).map((x) => `
-      <a class="card" href="#/lied/${esc(x.id)}">
-        <span class="card-title">${esc(x.title)}</span>
-        <span class="card-meta">${esc(x.key)} · ${esc(timeSig(x.abc))} · ab Stufe ${x.stage}${newMark(x)}</span>
-        ${orchTag(x.id)}
-        ${!p ? '' : x.duet ? `<span class="duet-stars">${VOICES.concat(playsBass() && duetBass(x.duet) ? ['C'] : []).map((v) => `${v === 'C' ? 'Bass' : v} ${starsHtml(songResult(d, p.id, voiceId(x.duet, v)).stars || 0)}`).join(' ')}</span>`
-    : starsHtml(songResult(d, p.id, x.id).stars || 0)}
-      </a>`).join('');
-    return `<section><h2>${esc(g.title)}</h2>${gi === 0 && !nat ? `<p class="muted">Jedes Lied gibt es zweistimmig: A ist die Melodie, B die zweite Stimme.
-      Allein üben, mit der App oder zu zweit. Sortiert nach Schwierigkeit – „ab Stufe …“ heißt: ab dieser Stufe im Lernpfad
-      kennst du alle Töne und Rhythmen. Probieren darfst du jedes Lied. Bei „🎻 Mit Orchester“ kannst du als Solist mit einem ganzen Orchester spielen.</p>` : ''}${g.id === 'jagdsignale' ? `<p class="muted">Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), zweistimmig: A ist die 1. Stimme, B die 2. Stimme
-      (Aufbruch zur Jagd hat bei Rosner nur eine Stimme). Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.</p>` : ''}${g.id === 'jagdhorn' ? `<p class="muted">Kleine Stücke im Stil von Jagdsignalen,
-      nur mit den Naturtönen c' g' c'' e'' g''. Weitere Jagdsignale aus deinen Noten kannst du oben unter
-      „Meine Stücke“ → „＋ Stück abtippen“ eingeben – sie bleiben nur auf diesem Gerät.</p>` : ''}<div class="cards">${cards}</div></section>`;
-  }).join('');
-  const st = p ? streak(d, p.id) : null;
-  const b = backupStatus();
+  const p = currentProfile(), d = getState(), b = backupStatus();
+  const st = p ? streak(d, p.id) : null, news = p ? finkNews(p)[0] : null;
   app.innerHTML = `
     <header class="home-head">
-      ${p ? `<a class="home-finch" href="#/album" aria-label="Fink-Album">${finchSvg(96, 'normal', finchWear())}</a>` : finchSvg(96)}
+      ${p ? `<a class="home-finch" href="#/fink" aria-label="Mein Fink">${finchSvg(96, 'normal', finchWear())}</a>` : finchSvg(96)}
       <div class="home-titles">
-        <h1>${p ? `Hallo ${esc(p.name)}! <span class="home-inst" title="${esc(instLabel(instrument))}">${instIcon(choiceOf(p), 44)}</span>` : 'Notenfink'}</h1>
-        <p class="lead">Was möchtest du heute ${isVoice() ? 'singen' : 'spielen'}?</p>
-        ${p ? `<p class="badges">
-          <a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${starWord(totalStars(d, p.id))}</a>
-          <span class="badge${st.today ? ' hot' : ''}">${st.days ? `🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge` : '🗓 Heute schon geübt?'}</span>
-          <a class="badge link" href="#/album">🐦 Album ${albumCount(p)}/${ALBUM_ITEMS.length}</a>
-          <a class="badge link" href="#/profile">👤 Wechseln</a>
-        </p>` : ''}
+        <h1>${p ? `Hallo ${esc(p.name)}!` : 'Notenfink'}</h1>
+        <p class="lead">${!p ? 'Schön, dass du da bist.' : st.today ? 'Schön, dass du wieder da bist.' : `Was möchtest du heute ${isVoice() ? 'singen' : 'spielen'}?`}</p>
+        ${p ? `<p class="badges"><a class="badge link" href="#/sterne" title="Wie gibt es Sterne?">⭐ ${starWord(totalStars(d, p.id))}</a></p>` : ''}
       </div>
-      <a class="gear" href="#/einstellungen" aria-label="Einstellungen">⚙</a>
+      ${p ? `<a class="who" href="#/profile" aria-label="Wer übt? Kind oder Instrument wechseln, jetzt ${esc(instLabel(instrument))}">${instIcon(choiceOf(p), 48)}<small>Wechseln</small></a>` : ''}
+      ${gearHtml()}
     </header>
     ${storageBanner()}
-    <div id="album-gift">${p ? albumGift(p) : ''}</div>
-    ${p ? goalHome(p, d) : ''}
-    <main class="home">${isDrums() ? drumHome(p, d, { starsHtml, songResult }) + earHome(p, d) : `${todoHome(p, d)}${exercisesHome(p, d)}${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}${piecesHome(p, d)}${groups}`}</main>
+    <main class="home">
+      ${p ? `${weekCard(p, d)}${planHtml(p, d)}${news ? news.html : ''}${isDrums() ? '' : todoHome(p, d)}${quickHtml(p, d)}` : '<p><a class="btn" href="#/lieder">Zu den Liedern</a></p>'}
+    </main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
-  if (p) markTodoCards(p);
   if (p && earn && !storageProblem()) earnOnHome(p);
   showNewsOnce();
 }
 
-// Übungen der aktuellen Stufe auf der Startseite. Ist eine höhere Stufe freigeschaltet, lädt ein Feld dazu ein –
+// ----- Lernpfad ----- (als Weg mit Stationen kommt mit Schritt 3)
+function viewPath() {
+  const p = currentProfile(), d = getState();
+  if (!p) { location.replace('#/'); return; }
+  const n = isDrums() ? drumState(p).stage : currentStage(p), max = isDrums() ? DRUM_STAGES.length : MAX_STAGE;
+  const pieces = isDrums() ? [] : songItems(d).filter((x) => x.stage === n && !['acc', 'duo', 'trio', 'meine'].includes(x.group));
+  app.innerHTML = `${tabHead('Lernpfad', `${esc(instLabel(instrument))} · Stufe ${n} von ${max}`)}
+    <main class="home">${isDrums() ? drumHome(p, d, { starsHtml, songResult }) : exercisesHome(p, d)}
+      ${pieces.length ? `<section><h2>🎵 Stücke auf dieser Stufe</h2><div class="sg-rows">${pieces.map((x) => songRow(x, p, d)).join('')}</div></section>` : ''}
+      ${isGuitar() ? accHome(p, d) : ''}${earHome(p, d)}</main>`;
+  markTodoCards(p);
+}
+
+// ----- Lieder ----- eine Liste für alle Instrumente mit Filtern
+// → [{ id, href, title, key, meter, stage, neu, group, orch, voices: [{ v, id }] }]; group: Gruppen aus songs.js,
+//   'trio' (Cello-Bass), 'duo' (zwei Blockflöten/Stimmen), 'acc' (Gitarre begleiten), 'drum', 'meine'
+const itemCache = new Map();
+function songItems(d) {
+  const p = currentProfile(), key = `${choiceOf(p || {})}|${(p && p.fingers) || ''}`;
+  if (!itemCache.has(key)) itemCache.set(key, builtInSongs());
+  const own = isDrums() ? [] : d.pieces.filter(pieceVisible).map((x) => {
+    const s = pieceSong(x);
+    return { id: s.id, href: s.empty ? `#/stueck/${esc(x.id)}` : `#/lied/${esc(s.id)}`, title: s.title, key: s.empty ? '' : shownInfo(s).key, meter: `${x.meter}-Takt`, group: 'meine', empty: s.empty };
+  });
+  return itemCache.get(key).concat(own);
+}
+function builtInSongs() {
+  if (isDrums()) return DRUM_PIECES.map((x) => ({ id: `tr-st-${x.id}`, href: `#/trommeln/tr-st-${x.id}`, title: x.title, key: '', meter: `${x.meter}-Takt`, stage: x.st, group: 'drum' })).sort((a, b) => a.stage - b.stage);
+  const row = (id, title, key, abc, pl, group, more = {}) => ({ id, href: `#/lied/${esc(id)}`, title, key, meter: timeSig(abc), stage: pl.st, neu: pl.neu, group, orch: !!orchIdOf(id), ...more });
+  const byStage = (a, b) => (a.stage || 99) - (b.stage || 99) || a.title.localeCompare(b.title, 'de');
+  if (isCello() || isGuitar() || ownKeys()) {
+    const keyOf = isCello() ? celloKey : isGuitar() ? guitarKey : recorderKey;
+    const list = pathSongs().map((x) => row(x.s.id, x.s.title, keyOf(x.s), x.s.abc, x, x.s.group));
+    // Cello (seit 0.49.0): Lied-Duette als Trio, das Cello spielt den Bass – klingend in der Tonart der Bläser
+    if (isCello()) DUETS.filter((x) => !x.natural).forEach((x) => { const b = duetBass(x); if (b) { const id = voiceId(x, 'C');
+      list.push(row(id, x.title, (BASS_KEY[b.key] || [b.key])[0], x.abc, placeSong(songFor(id), stageOfPitches(b.pitches)), 'trio')); } });
+    // Blockflöte und Gesang: Fassungen für zwei – liegen höher, damit auch die zweite Stimme passt
+    if (ownKeys()) DUETS.filter(hasRecorderDuet).forEach((x) => list.push(row(voiceId(x, 'A'), x.title, recorderKey(x), x.abc, placeDuet(x), 'duo', { voices: VOICES.map((v) => ({ v, id: voiceId(x, v) })) })));
+    if (isGuitar()) accSongs().forEach((x) => list.push({ id: ACC_SONG_PREFIX + x.s.id, href: `#/begleiten/${esc(x.s.id)}`, title: x.s.title, key: '', meter: timeSig(x.s.abc), stage: x.st, group: 'acc' }));
+    return list.sort(byStage);
+  }
+  return GROUPS.filter((g) => !!g.natural === isNatural()).reduce((all, g) => all.concat(groupSongs(g.id).map((x) => row(x.id, x.title, x.key, x.abc, { st: x.stage, neu: x.neu }, g.id,
+    x.duet ? { voices: VOICES.concat(playsBass() && duetBass(x.duet) ? ['C'] : []).map((v) => ({ v, id: voiceId(x.duet, v) })) } : {}))), []).sort(byStage);
+}
+function songRow(x, p, d) {
+  const stars = (id) => (p ? songResult(d, p.id, id).stars || 0 : 0);
+  // Duett: rechts die Sterne der Melodie, darunter nur die Stimmen, die schon Sterne haben
+  const more = (x.voices || []).filter((v) => v.id !== x.id && stars(v.id));
+  const meta = [x.group === 'acc' ? (x.stage ? `Begleit-Stufe ${x.stage}` : 'noch nicht im Lernpfad') : x.stage ? `Stufe ${x.stage}` : '', x.key, x.empty ? 'noch keine Noten – weiter abtippen' : x.meter].filter(Boolean).map(esc).join(' · ');
+  return `<a class="card sg-row" href="${x.href}"><span class="sg-text"><span class="card-title">${esc(x.title)}</span>
+      <span class="card-meta">${meta}${newMark(x)}${x.orch ? '<span class="sg-orch">🎻 Mit Orchester</span>' : ''}</span></span>
+    ${x.empty || !p ? '' : `<span class="sg-stars">${more.length ? '<small>A</small> ' : ''}${starsHtml(stars(x.id))}${more.map((v) => `<br><small>${v.v === 'C' ? 'Bass' : v.v}</small> ${starsHtml(stars(v.id))}`).join('')}</span>`}</a>`;
+}
+// Kurze Namen für die Filter; Text steht über der Liste
+const FILTERS = {
+  dich: ['Für dich', ''], alle: ['Alle', 'Von leicht nach schwer. Probieren darfst du jedes Stück.'],
+  orch: ['🎻 Orchester', 'Hier spielst du als Solist mit einem ganzen Orchester: auf der Übe-Seite unter „Einstellen“ → „Mit Orchester“.'],
+  weihnachten: ['Weihnachten', ''], klassiker: ['Klassiker', ''], volkslieder: ['Volkslieder', ''], eigene: ['Notenfink', 'Extra für Notenfink geschrieben.'],
+  jagdsignale: ['Jagdsignale', 'Die klassischen Signale aus J. Rosners Sammlung (Pless 1898), A ist die 1. Stimme, B die 2. Stimme. Heute werden manche etwas anders geblasen – im Zweifel gilt, was deine Bläsergruppe spielt.'],
+  jagdhorn: ['Jagdhorn-Stücke', 'Kleine Stücke im Stil von Jagdsignalen, nur mit Naturtönen. Weitere Signale aus deinen Noten kannst du unter „Meine“ abtippen.'],
+  trio: ['Bass spielen', 'Du spielst den Bass zu zwei anderen Stimmen: lange Töne, der Grundton jedes Akkords. Er steht in der Tonart, in der Trompete und Klarinette klingen, deshalb kommen Töne wie b und es vor.'],
+  duo: ['Zu zweit', ''], acc: ['Begleiten', 'Du spielst die Akkorde: allein, zur Melodie aus der App oder mit anderen.'], meine: ['Meine', ''],
+};
+let songFilter = 'dich';
+function viewSongs() {
+  const p = currentProfile(), d = getState(), items = songItems(d);
+  const u = !p ? 1 : isDrums() ? drumState(p).unlocked : unlockedStage(p);
+  const has = (k) => k === 'dich' || k === 'alle' || (k === 'meine' && !isDrums()) || (k === 'orch' ? items.some((x) => x.orch) : items.some((x) => x.group === k));
+  const keys = Object.keys(FILTERS).filter(has);
+  if (!keys.includes(songFilter)) songFilter = 'dich';
+  const rows = (list) => `<div class="sg-rows">${list.map((x) => songRow(x, p, d)).join('')}</div>`;
+  const solo = items.filter((x) => !['acc', 'duo', 'trio', 'meine'].includes(x.group));
+  const listHtml = () => {
+    const f = songFilter;
+    if (f === 'dich') {
+      // auch höhere Stücke, für die es schon Sterne gibt
+      const can = (x) => x.stage <= u || (p && (x.voices || [x]).some((v) => songResult(d, p.id, v.id).stars));
+      const now = solo.filter(can), soon = solo.filter((x) => !can(x)).slice(0, 6);
+      return `${now.length ? `<h2>Das kannst du schon spielen</h2>${rows(now)}` : `<h2>Bald geht es los</h2><p class="muted">Das erste Stück passt ab Stufe ${Math.min(...solo.map((x) => x.stage || 99))}. Bis dahin helfen dir die Übungen im Lernpfad.</p>`}
+        ${soon.length ? `<h2>Bald dran</h2><p class="muted">Hier fehlt dir noch etwas – probieren darfst du trotzdem.</p>${rows(soon)}` : ''}`;
+    }
+    const list = f === 'alle' ? solo : f === 'orch' ? items.filter((x) => x.orch && x.group !== 'duo') : items.filter((x) => x.group === f);
+    const text = f === 'duo' ? `A ist die Melodie, B die zweite Stimme. ${isVoice() ? 'Andere Instrumente passen hier nicht dazu, sie spielen in anderen Tonarten.' : 'Die Noten liegen etwas höher. Trompete und andere Instrumente passen hier nicht dazu.'}` : FILTERS[f][1];
+    return `${text ? `<p class="muted">${text}</p>` : ''}${list.length ? rows(list) : '<p class="muted">Hier ist noch nichts. So kommen eigene Stücke dazu:</p>'}${f === 'meine' ? pieceTools() : ''}`;
+  };
+  app.innerHTML = `${tabHead(tabName('lieder'))}
+    <div class="sg-filter" role="group" aria-label="Auswahl">${keys.map((k) => `<button class="chip" type="button" data-f="${k}">${FILTERS[k][0]}</button>`).join('')}</div>
+    <main class="home" id="sg-list"></main>`;
+  const draw = () => {
+    app.querySelector('#sg-list').innerHTML = `<section>${listHtml()}</section>`;
+    app.querySelectorAll('[data-f]').forEach((b) => { const on = b.dataset.f === songFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    if (p) markTodoCards(p);
+  };
+  app.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { songFilter = b.dataset.f; draw(); }));
+  draw();
+}
+
+// ----- Mein Fink -----
+function viewFink(earn = true) {
+  const p = currentProfile(), d = getState();
+  if (!p) { location.replace('#/'); return; }
+  const stars = totalStars(d, p.id), look = finkNews(p), has = (x) => look.some((n) => n.fresh && n.html.includes(x));
+  const tile = (href, icon, name, sub, fresh) => `<a class="card" href="${href}"><span class="card-title">${icon} ${name}${fresh ? ' <span class="alb-dot">Neu</span>' : ''}</span><span class="card-meta">${sub}</span></a>`;
+  app.innerHTML = `${tabHead('Mein Fink')}
+    <main class="home fink">
+      <div class="fink-big">${finchSvg(230, 'happy', finchWear())}<p class="lead"><b>${starWord(stars)}</b> gesammelt</p></div>
+      ${look.filter((x) => x.fresh).map((x) => x.html).join('')}
+      <div class="cards">
+        ${tile('#/album', '🐦', 'Fink-Album', `${albumCount(p)} von ${ALBUM_ITEMS.length} Sachen, Federfarben${xmasSeason() ? ', Weihnachtsbaum' : ''}`, has('#/album'))}
+        ${tile('#/sterne', '⭐', 'Deine Sterne', 'Wofür es Sterne gibt und wo noch welche fehlen')}
+        ${silvesterSeason() ? tile('#/silvester', '🎆', 'Silvester-Feuerwerk', 'Raketen sammeln, noch bis zum 6. Januar', has('#/silvester')) : ''}
+        ${reiseSeason() ? tile('#/reise', '🗺️', 'Die große Reise', 'Kilometer sammeln und Postkarten bekommen', has('#/reise')) : ''}
+      </div>
+    </main>`;
+  if (earn && !storageProblem()) earnOnHome(p);
+}
+
+// Übungen der aktuellen Stufe im Bereich „Lernpfad“. Ist eine höhere Stufe freigeschaltet, lädt ein Feld dazu ein –
 // das Kind entscheidet selbst, wann es sie ausprobiert.
 function exercisesHome(p, d) {
   if (!p) return '';
@@ -679,16 +771,7 @@ function exercisesHome(p, d) {
         <span class="card-meta">${esc(t.text)}</span>
         ${starsHtml(songResult(d, p.id, id).stars || 0)}
       </a>`;
-  }).join('') + (isGuitar() ? '' : `<a class="card ex warm-card" href="#/aufwaermen">
-        <span class="card-title">☀️ Aufwärmen</span>
-        <span class="card-meta">${isCello() ? 'Lockern, stimmen, lange Bogenstriche' : isVoice() ? 'Atmen, summen, lange Töne' : isRecorder() ? 'Atmen, Kopfstück, stimmen, lange Töne' : 'Atmen, Mundstück, stimmen, lange Töne'} – etwa 5 Minuten.</span>
-      </a>`) + (isVoice() ? '' : `<a class="card ex tune-card" href="#/stimmen">
-        <span class="card-title">🎚️ Stimmen</span>
-        <span class="card-meta">Klingt ${instDie()} ${esc(instrument.short)} richtig? Die Nadel zeigt es.</span>
-      </a>${isGuitar() ? `<a class="card ex chordtest-card" href="#/akkord-test">
-        <span class="card-title">🧪 Akkord-Test</span>
-        <span class="card-meta">Akkord anschlagen – welchen hört die App? Kommst du im Takt?</span>
-      </a>` : ''}<a class="card ex blitz-card" href="#/blitz">
+  }).join('') + (isVoice() ? '' : `<a class="card ex blitz-card" href="#/blitz">
         <span class="card-title">⚡ Noten-Blitz</span>
         <span class="card-meta">Noten lesen um die Wette – 20 Noten, die Uhr läuft.</span>
         ${starsHtml(songResult(d, p.id, blitzId(n)).stars || 0)}
@@ -705,6 +788,7 @@ function exercisesHome(p, d) {
       </a>` : '';
   return `<section>
       <h2>${isGuitar() ? '🎵 Melodie' : 'Übungen'} · Stufe ${n}: ${esc(STAGES[n - 1].title)}</h2>
+      ${n === u && n < MAX_STAGE ? `<p class="stage-progress">Bis Stufe ${n + 1}: noch ${Math.max(0, UNLOCK_RUNS - stageProgress(d, p.id, n))} × „Vom Blatt“ mit mindestens 2 Sternen</p>` : ''}
       <p class="stage-link"><a href="#/stufe/${n}">📖 Was ist neu? Erklärung und alle Stufen ›</a></p>
       <div class="cards">${next}${cards}${probCard}</div>
     </section>`;
@@ -734,31 +818,14 @@ function earHome(p, d) {
 const readsBass = () => isCello() || !!instShift();
 const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : !isCello());
 
-// Eigene Stücke (abgetippt, nur auf diesem Gerät) auf der Startseite
-function piecesHome(p, d) {
-  const cards = d.pieces.filter(pieceVisible).map((x) => {
-    const song = pieceSong(x);
-    const href = song.empty ? `#/stueck/${esc(x.id)}` : `#/lied/${esc(song.id)}`;
-    return `<a class="card" href="${href}">
-        <span class="card-title">${esc(song.title)}</span>
-        <span class="card-meta">${song.empty ? 'noch keine Noten – weiter abtippen' : `${esc(shownInfo(song).key)} · ${esc(x.meter)}-Takt`}</span>
-        ${p && !song.empty ? starsHtml(songResult(d, p.id, song.id).stars || 0) : ''}
-      </a>`;
-  }).join('');
-  return `<section>
-      <h2>Meine Stücke</h2>
-      <div class="cards">${cards}<a class="card add-piece" href="#/stueck/neu">
-        <span class="card-title">＋ Stück abtippen</span>
-        <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span>
-      </a><a class="card add-piece" href="#/import">
-        <span class="card-title">🎼 Noten importieren</span>
-        <span class="card-meta">MusicXML-Datei aus einem Notenprogramm einlesen</span>
-      </a><a class="card add-piece" href="#/teilen">
-        <span class="card-title">📤 Teilen und einlesen</span>
-        <span class="card-meta">Eigene Stücke als Datei weitergeben oder von anderen übernehmen</span>
-      </a></div>
-    </section>`;
-}
+// Eigene Stücke: Wege zum Anlegen (Bereich „Lieder“, Filter „Meine“)
+const pieceTools = () => `<div class="cards">
+      <a class="card add-piece" href="#/stueck/neu"><span class="card-title">＋ Stück abtippen</span>
+        <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span></a>
+      <a class="card add-piece" href="#/import"><span class="card-title">🎼 Noten importieren</span>
+        <span class="card-meta">MusicXML-Datei aus einem Notenprogramm einlesen</span></a>
+      <a class="card add-piece" href="#/teilen"><span class="card-title">📤 Teilen und einlesen</span>
+        <span class="card-meta">Eigene Stücke als Datei weitergeben oder von anderen übernehmen</span></a></div>`;
 
 // Neues Stück anlegen und gleich zur Eingabe
 async function createPiece() {
@@ -811,7 +878,7 @@ async function viewStage(n) {
     ${storageBanner()}
     <main class="settings stage">
       ${locked ? `<section class="panel"><p>🔒 Diese Stufe ist noch gesperrt. Sie wird frei, wenn du Stufe ${u} geschafft hast.</p>
-        <p class="muted small">Für Eltern: Den Startwert stellt man unter „👤 Wechseln“ → Profil ändern ein.</p></section>` : `
+        <p class="muted small">Für Eltern: Den Startwert stellt man unter „Heute“ oben rechts beim Instrument ein (Wer übt? → Profil ändern).</p></section>` : `
       <section class="panel explain">
         <div class="explain-head">${finchSvg(64, 'happy')}<h2>Neu in dieser Stufe</h2></div>
         ${stageExplain(st).map((t) => `<p>${esc(t)}</p>`).join('')}
@@ -903,7 +970,7 @@ function viewWelcome() {
         ${instSelect('inst', 'trompete')}
         <button class="play" type="submit">Los geht's</button>
       </form>
-      <p class="muted small">Der Name bleibt nur auf diesem Gerät. Weitere Kinder lassen sich später unter „Wechseln“ dazunehmen.</p>
+      <p class="muted small">Der Name bleibt nur auf diesem Gerät. Weitere Kinder lassen sich später im Bereich „Heute“ oben rechts beim Instrument dazunehmen.</p>
     </main>`;
   const form = app.querySelector('#new');
   wireInstPickers(app);
@@ -983,7 +1050,7 @@ function viewProfiles() {
         ${weekDays(w)}
         ${weekSongs ? `<p>Geübt: ${weekSongs}</p>` : '<p class="muted">Diese Woche noch nichts geübt.</p>'}
         <h3>Wochenziel</h3>
-        <p class="muted">${esc(cur.name)} sieht auf der Startseite, wie weit es schon ist. Ein Teil auf „aus“ zählt nicht mit.</p>
+        <p class="muted">${esc(cur.name)} sieht im Bereich „Heute“, wie weit es schon ist. Ein Teil auf „aus“ zählt nicht mit.</p>
         <form id="goal-form" class="new-profile goal-form">
           <select id="goal-min" aria-label="Minuten pro Woche">${GOAL_MINUTES.map((m) => `<option value="${m}"${m === goal.minutes ? ' selected' : ''}>${m ? `${m} Minuten pro Woche` : 'Minuten: aus'}</option>`).join('')}</select>
           <select id="goal-days" aria-label="Tage pro Woche">${GOAL_DAYS.map((n) => `<option value="${n}"${n === goal.days ? ' selected' : ''}>${n ? `an ${n} Tagen pro Woche` : 'Tage: aus'}</option>`).join('')}</select>
@@ -1371,7 +1438,8 @@ function viewSong(id) {
         <div class="done-buttons">
           <button class="play" id="again" type="button">↺ Nochmal</button>
           ${ex ? '<button class="btn" id="again-new" type="button">🎲 Neue Noten</button>' : ''}
-          ${ex ? `<a class="btn" href="#/stufe/${ex.stage}">Zur Stufe</a>` : '<a class="btn" href="#/">Andere Lieder</a>'}
+          ${ex ? `<a class="btn" href="#/stufe/${ex.stage}">Zur Stufe</a>` : lastTab === 'heute' ? '' : '<a class="btn" href="#/">Andere Lieder</a>'}
+          ${lastTab === 'heute' ? '<a class="btn" href="#/">Zum Tagesplan</a>' : ''}
         </div>
         <p class="diag-row"><button class="linkish" id="diag" type="button" hidden>Messdaten speichern (für die Fehlersuche)</button></p>
       </div>
@@ -2483,6 +2551,8 @@ function viewSettings() {
 let routeSeq = 0;
 async function route() {
   const seq = ++routeSeq;
+  if (shownTab) scrollOf[shownTab] = window.scrollY;   // Bereich verlassen: Rollstelle merken
+  const cameFrom = shownTab;
   if (player) { player.destroy(); player = null; }
   cleanup.forEach((fn) => { try { fn(); } catch (e) { /* egal */ } });
   cleanup = [];
@@ -2491,9 +2561,11 @@ async function route() {
   if (seq !== routeSeq) return;   // inzwischen weiternavigiert
   const path = (location.hash || '#/').slice(2).split('?')[0];
   const parts = path.split('/');
+  shownTab = null;
   window.scrollTo({ top: 0 });
   const noProfile = !getState().profiles.length && !storageProblem();
   applyLook();
+  drawNav(noProfile ? null : navTab(parts));
   // Schlagzeug: Seiten, die Tonhöhen brauchen, führen zur Startseite
   if (isDrums() && !noProfile && (['lied', 'stufe', 'stueck', 'import', 'teilen', 'noten', 'problemtoene', 'aufwaermen', 'stimmen', 'blitz', 'begleiten', 'akkord-test'].includes(parts[0])
     || (parts[0] === 'gehoer' && parts[1] !== 'quiz'))) { location.replace('#/'); return; }
@@ -2593,7 +2665,15 @@ async function route() {
       prefer: q ? q[1].split(',').map(Number).filter((m) => m > 40 && m < 90) : [],
     }));
   }
-  else { keepAwake(false); viewHome(); }
+  else {
+    keepAwake(false);
+    const tab = isTabPage() ? TAB_OF[parts[0]] : 'heute';
+    const back = !cameFrom && lastTab === tab && tab !== 'heute';   // aus einem Lied zurück: dieselbe Stelle der Liste
+    lastTab = shownTab = tab;
+    if (nav.hidden) drawNav(noProfile ? null : tab);
+    TAB_VIEWS[tab]();
+    if (back) window.scrollTo({ top: scrollOf[tab] || 0 });
+  }
 }
 window.addEventListener('hashchange', route);
 document.addEventListener('click', primeCheer, true);   // Jubel-Pfiff: Ton-Kanal im ersten Fingertipp holen (Safari)
@@ -2602,7 +2682,7 @@ initStore().then(route, route);
 // ---------- Offline-Betrieb ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // Ist kurz nach dem Start eine neue Version fertig geladen, lädt sich die App einmal neu –
-  // aber nur auf der Liederliste und in den ersten 30 Sekunden, nie mitten im Üben.
+  // aber nur in den vier Bereichen und in den ersten 30 Sekunden, nie mitten im Üben.
   const hadWorker = !!navigator.serviceWorker.controller;
   const startedAt = Date.now();
   let reloaded = false;
@@ -2610,7 +2690,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadWorker || reloaded) return;
     if (Date.now() - startedAt > 30000 || document.visibilityState !== 'visible') return;
-    if ((location.hash || '#/') !== '#/') return;
+    if (!isTabPage()) return;
     reloaded = true;
     try { sessionStorage.setItem('nf-reloaded', '1'); } catch (e) { return; }
     location.reload();

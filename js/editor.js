@@ -654,7 +654,7 @@ export function viewEditor(root, id) {
     if (!confirm(`Stück „${name}“ wirklich löschen?\n\nDie Noten und die Sterne dazu werden auf diesem Gerät gelöscht. Zurückholen geht nur aus einer Sicherung, die vorher gespeichert wurde.`)) return;
     clearTimeout(saveTimer); dirty = false;
     try { await mutate((d) => deletePiece(d, id)); } catch (err) { /* Banner auf der Startseite zeigt den Grund */ }
-    location.hash = '#/';
+    location.hash = '#/lieder';
   });
 
   // Beim Verlassen der App (iPad: Home-Taste) sofort speichern

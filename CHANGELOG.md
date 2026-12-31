@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.83.0 – 31.12.2026
+- **Neue Leiste unten mit vier Bereichen: Heute, Lernpfad, Lieder und Mein Fink.** Du musst nicht mehr lange scrollen, um etwas zu finden. Beim Üben verschwindet die Leiste.
+- **Heute – dein Plan für den Tag:** Die App schlägt dir Aufwärmen, eine Übung und ein Lied vor. „Los geht’s“ startet, was als Nächstes dran ist, Geschafftes bekommt einen Haken. Spielst du etwas anderes, zählt das auch.
+- Oben siehst du deine Woche: An welchen Tagen hast du geübt, und wie weit ist dein Wochenziel?
+- **Lieder:** Alle Lieder stehen in einer Liste, mit Auswahl nach „Für dich“, „Alle“, „Orchester“, „Weihnachten“ und mehr. „Für dich“ zeigt, was du schon spielen kannst und was bald dran ist.
+- **Wo ist was?** Übungen und Gehör findest du unter „Lernpfad“. Stimmen und Noten-Blitz stehen bei „Heute“ unter „Schnell mal“. Eigene Stücke, Import und Teilen sind unter „Lieder“ → „Meine“. Album, Sterne und das Silvester-Feuerwerk sind bei „Mein Fink“. Kind oder Instrument wechselst du bei „Heute“ oben rechts.
+- Der Knopf „Zurück“ führt dorthin, wo du herkommst, in der Liederliste sogar an dieselbe Stelle.
+
 ## 0.82.0 – 31.12.2026
 - **Neue Übe-Seite:** Oben stehen nur noch „Los“, das Tempo, „Vorspielen“ und „Einstellen“. Die Noten fangen dadurch viel weiter oben an.
 - **Alles andere findest du unter „Einstellen“:** Allein, Mit der App, Zu zweit und Mit Orchester, die Stimme, Griffe und Namen, Warte-Modus, Tippen, Akkorde, Kopfhörer, Stelle üben, „Zum Üben“ und Drucken. Es ist nichts weggefallen.

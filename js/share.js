@@ -127,7 +127,7 @@ export function viewShare(root, env) {
         <p class="muted small">${env.canShare ? '„Teilen …“ öffnet das Menü deines Geräts, z. B. AirDrop, Mail oder „In Dateien sichern“. ' : 'Die gespeicherte Datei kannst du z. B. an eine Mail anhängen. '}
           Bitte gib nur weiter, was du selbst geschrieben hast oder was gemeinfrei ist, zum Beispiel alte Volkslieder.
           Abgetippte Noten aus gekauften Heften sind meist geschützt.</p>`
-    : '<p class="muted">Du hast noch kein eigenes Stück mit Noten. Auf der Startseite unter „Meine Stücke“ kannst du eines eingeben.</p>'}
+    : '<p class="muted">Du hast noch kein eigenes Stück mit Noten. Unter „Lieder“ → „Meine“ kannst du eines eingeben.</p>'}
       </section>
     </main>`;
 
@@ -181,7 +181,7 @@ export function viewShare(root, env) {
       }
       if (gone) return;
       incoming = null;
-      const text = `${count(added.length)} übernommen: ${added.map((p) => `„${p.title}“`).join(', ')}. Du findest ${added.length === 1 ? 'es' : 'sie'} auf der Startseite unter „Meine Stücke“.`;
+      const text = `${count(added.length)} übernommen: ${added.map((p) => `„${p.title}“`).join(', ')}. Du findest ${added.length === 1 ? 'es' : 'sie'} unter „Lieder“ → „Meine“.`;
       cleanup = viewShare(root, { ...env, only: null });   // Liste unten neu aufbauen
       say('#sh-in-msg', text);
     });

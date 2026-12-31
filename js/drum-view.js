@@ -61,13 +61,11 @@ export function createDrumKit() {
   };
 }
 
-// ---------- Startseite und Lernpfad ----------
+// ---------- Bereich „Lernpfad“ und Stufen-Seite ----------
 export function drumHome(p, d, { starsHtml, songResult }) {
   if (!p) return '';
   const st = drumState(p), n = st.stage;
   const stars = (id) => starsHtml(songResult(d, p.id, id).stars || 0);
-  const card = (x) => `<a class="card" href="#/trommeln/tr-st-${x.id}"><span class="card-title">${esc(x.title)}</span>
-      <span class="card-meta">${x.meter}-Takt · ab Stufe ${x.st}</span>${stars(`tr-st-${x.id}`)}</a>`;
   const left = Math.max(0, DRUM_RUNS - drumProgress(d, p.id, n));
   return `<section>
       <h2>🥁 Trommeln · Stufe ${n}: ${esc(DRUM_STAGES[n - 1].title)}</h2>
@@ -77,9 +75,7 @@ export function drumHome(p, d, { starsHtml, songResult }) {
         ${DRUM_TYPES.map((t) => `<a class="card ex" href="#/trommeln/${drumExerciseId(n, t.id)}"><span class="card-title">${t.icon} ${esc(t.title)}</span>
           <span class="card-meta">${esc(t.text)}${t.id === 'blatt' && n === st.unlocked && n < DRUM_STAGES.length ? ` Noch ${left}× mit 2 Sternen bis Stufe ${n + 1}.` : ''}</span>${stars(drumExerciseId(n, t.id))}</a>`).join('')}
       </div>
-    </section>
-    <section><h2>🎵 Trommel-Stücke</h2><p class="muted">Kleine Stücke zum Vorspielen, extra für Notenfink geschrieben. Probieren darfst du alle.</p>
-      <div class="cards">${DRUM_PIECES.map(card).join('')}</div></section>`;
+    </section>`;
 }
 
 export function viewDrumStages(root, env) {
@@ -152,7 +148,7 @@ export function viewDrum(root, env) {
       <p class="done-detail" id="done-detail"></p><p class="unlock" id="done-unlock" hidden></p>
       <div class="done-buttons"><button class="play" id="again" type="button">↺ Nochmal</button>
         ${piece ? '' : '<button class="btn" id="again-new" type="button">🎲 Neue Noten</button>'}
-        <a class="btn" href="#/">Zur Startseite</a></div></div></div>`;
+        <a class="btn" href="#/">Fertig</a></div></div></div>`;
   const $ = (s) => root.querySelector(s);
   const kit = createDrumKit(), clicker = createClicker(), cleanup = [() => kit.close(), () => clicker.close()];
   let listener = null, unsub = null, stopMetro = null, grid = null, startedAt = null, demo = false, busy = false, gone = false;
