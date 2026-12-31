@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.85.0 – 31.12.2026
+- **Die Trompete klingt nicht mehr schrill:** Einige Töne der mittleren Lage, vor allem das g', waren viel schärfer als ihre Nachbarn. Sie sind jetzt angeglichen – beim Vorspielen, beim Mitspielen, beim Antippen von Noten und im Orchester.
+- **Neuer weicher Klang wie ein Flügelhorn** bei zwölf ruhigen Stücken: Stille Nacht, Alle Jahre wieder, Leise rieselt der Schnee, Süßer die Glocken nie klingen, Es ist ein Ros entsprungen, Ihr Kinderlein kommet, Der Mond ist aufgegangen, Kommt ein Vogel geflogen, Muss i denn, Amazing Grace, Auld Lang Syne und Der Fink hat den Blues.
+
 ## 0.84.3 – 31.12.2026
 - **Offline-Speicher:** Ein Update löscht nicht mehr den Offline-Speicher deiner anderen Apps, die im selben Browser laufen. Sie starten danach weiterhin ohne Internet.
 

@@ -10,6 +10,7 @@
 // Speicher: profile.acc = { stage, unlocked } (darf fehlen → Stufe 1; seit 0.55.0). Freigeschaltet wird wie im
 // Melodie-Pfad: 3 Durchgänge „Akkordwechsel“ der höchsten Stufe mit mindestens 75 %.
 
+import { songProgram } from './songs.js';
 import { shapeById } from './guitar-chords.js';
 import { rngFrom, pick } from './exercises.js';
 
@@ -273,7 +274,7 @@ export function songAccompaniment(song, pattern = 'q') {
   const kLine = head[head.length - 1].replace(/\s*clef=\S+/, '');
   const out = [...head.slice(0, -1).filter((l) => !/^V:/.test(l)), '%%MIDI chordprog 24', '%%MIDI bassprog 24', kLine];
   body.forEach((l, i) => {
-    if (i === 0) out.push('V:M name="Melodie"', '%%MIDI program 56'); else out.push('V:M');
+    if (i === 0) out.push('V:M name="Melodie"', `%%MIDI program ${songProgram(56, song.id)}`); else out.push('V:M');
     out.push(strip(l));
     if (i === 0) out.push('V:S name="Gitarre" style=rhythm', '%%MIDI program 24'); else out.push('V:S');
     out.push(outLines[i]);

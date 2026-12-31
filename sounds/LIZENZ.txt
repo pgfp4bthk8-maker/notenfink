@@ -11,8 +11,24 @@ Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
            https://creativecommons.org/licenses/by/3.0/
            Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
 
-Umfang:    28 Töne, klingend E3 bis G5 (MIDI 52–79). Unverändert übernommen.
+Umfang:    28 Töne, klingend E3 bis G5 (MIDI 52–79).
            Für die B-Trompete entspricht das notiert fis bis a''.
+
+Bearbeitet (31.12.2026, mit tools/make-trumpet.py): scharfe hohe Anteile je Ton abgesenkt, gleich laut,
+           einkanalig neu als MP3 gespeichert. Bis Version 0.84.2 lagen hier die unveränderten Töne.
+
+
+Flügelhorn-ähnlicher Klang (sounds/flugelhorn-mp3/*.mp3)
+========================================================
+
+Quelle:    aus dem Trompetenklang oben gerechnet (tools/make-trumpet.py), kein echtes Flügelhorn:
+           zusätzlich dunkler (Tiefpass) und mit weicherem Anfang.
+
+Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0), wie das Original
+           https://creativecommons.org/licenses/by/3.0/
+           Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
+
+Umfang:    28 Töne, klingend E3 bis G5 (MIDI 52–79).
 
 
 Posaunenklang (sounds/trombone-mp3/*.mp3)

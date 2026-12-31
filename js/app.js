@@ -7,7 +7,7 @@
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
-import { SONGS, GROUPS, songById } from './songs.js';
+import { SONGS, GROUPS, songById, songProgram } from './songs.js';
 import { DUETS, duetOf, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass, voiceAbc, playsBass, bassName } from './duets.js';
 import { orchestraFor, introAbc, orchestraAbc, orchestraPan } from './orchestra.js';
 import { createPlayer } from './player.js';
@@ -81,7 +81,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.84.3';
+export const APP_VERSION = '0.85.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1714,7 +1714,7 @@ function viewSong(id) {
     // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Akkorde klingend wie die Noten (steps = instShift())
     // Zwei Instrumente: Akkorde gehören zu Stimme A und stehen in deren Schreibweise (pairAbc verschiebt sie nicht mehr)
     abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst,
-      { programs: pairPrograms, bass: trio ? duet.bass : null })
+      { id: duet.id, programs: pairPrograms, bass: trio ? duet.bass : null })
       : bassView ? song.abc.replace(/^(K:.*)$/m, '$1\n%%MIDI program 42')   // nur ansehen/anhören: klingend, Cello-Klang
       : sungAbc(chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: song.clef === 'bass' ? 0 : instShift(), notation: settings.notation }), both ? '' : id),
     mixed: mixed || bassView,
@@ -2007,7 +2007,7 @@ function viewSong(id) {
   function plainMix(entry) {
     if (!entry || !entry.blob) return null;
     return { entry, choices: [], planFor: () => null, title: `${duet ? duet.title : base.title} ${orch ? 'mit Orchester' : dmode === 'zusammen' ? (trio ? 'zu dritt' : 'zu zweit') : 'mit der App'}`,
-      minHz: instrument.minHz, maxHz: instrument.maxHz, program: instrument.program };
+      minHz: instrument.minHz, maxHz: instrument.maxHz, program: songProgram(instrument.program, song.id) };
   }
 
   function mixFor(entry) {
@@ -2023,7 +2023,7 @@ function viewSong(id) {
       if (duet.bass && !celloVoice) choices.push({ id: 'cello', label: '🎻 + Bass', on: !!s.duetCello });
     } else if (!ex && hasChordSyms(song.abc)) choices.push({ id: 'piano', label: '🎹 Klavier', on: true });
     if (!choices.length) return null;
-    return { entry, choices, planFor: mixPlan, title: song.title, minHz: instrument.minHz, maxHz: instrument.maxHz, program: instrument.program };
+    return { entry, choices, planFor: mixPlan, title: song.title, minHz: instrument.minHz, maxHz: instrument.maxHz, program: songProgram(instrument.program, song.id) };
   }
   function mixPlan(sel) {
     const s = loadSettings();
@@ -2039,7 +2039,7 @@ function viewSong(id) {
     const pt = canPair ? s.duetPartner[myChoice] || '' : '';
     const pi = pt && pt !== myChoice ? choiceInst(pt) : null;
     if (sel.cello || pi) {
-      return { abc: pairAbc(plain(duet.raw), { [duet.voice]: instrument, [other]: pi || instrument }, { programs: pi ? null : duet.programs, bass: sel.cello ? duet.bass : null }),
+      return { abc: pairAbc(plain(duet.raw), { [duet.voice]: instrument, [other]: pi || instrument }, { id: duet.id, programs: pi ? null : duet.programs, bass: sel.cello ? duet.bass : null }),
         voicesOff: off, midiTranspose: 0 };
     }
     return { abc: plain(duet.abc), voicesOff: off, midiTranspose: instrument.transpose };
@@ -2047,7 +2047,7 @@ function viewSong(id) {
 
   // Orchester (seit 0.75.0): Noten zum Abspielen; die Melodie des Kindes (Stimme 0) ist darin stumm
   function orchPlan(volume) {
-    return { abc: orchestraAbc(base.abc, orchOk, instrument, orchFrom), voicesOff: [0], midiTranspose: 0, volume, pan: orchestraPan(orchOk), hall: true };
+    return { abc: orchestraAbc(base.abc, orchOk, { ...instrument, program: songProgram(instrument.program, song.id) }, orchFrom), voicesOff: [0], midiTranspose: 0, volume, pan: orchestraPan(orchOk), hall: true };
   }
 
   // Kopfhörer-Modus (seit 0.56.0): Was die App in den Kopfhörer spielt – null = nichts (nur Klick oder ganz still)
@@ -2059,7 +2059,7 @@ function viewSong(id) {
     let abc = null, voicesOff = null, midiTranspose = songTr;
     if (phonesMit) {
       // die anderen Stimmen wie beim Mitspielen; die eigene klingt nicht (oder leise über own)
-      abc = mixedAcc ? pairAbc(chordsForDisplay(duet.raw, { show: false, steps: 0, notation: s.notation }), pairInst, { programs: pairPrograms, bass: trio ? duet.bass : null })
+      abc = mixedAcc ? pairAbc(chordsForDisplay(duet.raw, { show: false, steps: 0, notation: s.notation }), pairInst, { id: duet.id, programs: pairPrograms, bass: trio ? duet.bass : null })
         : chordsForDisplay(duet.abc, { show: false, steps: 0, notation: s.notation });
       voicesOff = [duet.index];
       if (mixedAcc) midiTranspose = 0;
