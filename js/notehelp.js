@@ -204,8 +204,9 @@ export function slideSvg(z) {
 }
 
 // Kurzer Ton aus den MP3 des Instruments (sounds/trumpet-mp3/ bzw. trombone-mp3/, dieselben Klänge wie beim Vorspielen)
-export function createTone() {
-  let ctx = null, src = null;
+// fx (darf fehlen): Ton-Kanal aus fx-audio.js – nötig, wenn play() schon beim Aufsetzen des Fingers läuft (pointerdown, Editor)
+export function createTone(fx = null) {
+  let ctx = null, src = null, closed = false;
   const buffers = new Map();
   function stop() {
     if (src) { try { src.stop(); } catch (e) { /* schon aus */ } src = null; }
@@ -216,10 +217,13 @@ export function createTone() {
       stop();
       const ins = inst();
       if (sounding < ins.soundRange[0] || sounding > ins.soundRange[1]) return false;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return false;
-      if (!ctx) ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
+      if (fx) { fx.unlock(); ctx = fx.context(); if (!ctx) return false; }
+      else {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        if (!ctx) ctx = new AC();
+        if (ctx.state !== 'running') ctx.resume();
+      }
       const key = `${ins.sounds}/${sounding}`;
       let buf = buffers.get(key);
       if (!buf) {
@@ -228,27 +232,30 @@ export function createTone() {
         buf = await new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail));
         buffers.set(key, buf);
       }
-      if (!ctx) return false;   // inzwischen geschlossen
-      stop();
-      const s = ctx.createBufferSource();
-      const g = ctx.createGain();
-      const t = ctx.currentTime + 0.02;
-      const end = Math.min(TONE_SECONDS, buf.duration);
-      g.gain.setValueAtTime(TONE_GAIN, t);
-      g.gain.setValueAtTime(TONE_GAIN, t + end - 0.3);
-      g.gain.linearRampToValueAtTime(0, t + end);
-      s.buffer = buf;
-      s.connect(g);
-      g.connect(ctx.destination);
-      s.start(t);
-      s.stop(t + end + 0.05);
-      src = s;
-      s.onended = () => { if (src === s) src = null; };
+      if (closed) return false;
+      if (fx) fx.play((c, out) => start(c, out, buf)); else start(ctx, ctx.destination, buf);
       return true;
     },
     stop,
-    close() { stop(); if (ctx) ctx.close(); ctx = null; },
+    close() { closed = true; stop(); if (fx) fx.close(); else if (ctx) ctx.close(); ctx = null; },
   };
+  function start(c, out, buf) {
+    stop();
+    const s = c.createBufferSource();
+    const g = c.createGain();
+    const t = c.currentTime + 0.02;
+    const end = Math.min(TONE_SECONDS, buf.duration);
+    g.gain.setValueAtTime(TONE_GAIN, t);
+    g.gain.setValueAtTime(TONE_GAIN, t + end - 0.3);
+    g.gain.linearRampToValueAtTime(0, t + end);
+    s.buffer = buf;
+    s.connect(g);
+    g.connect(out);
+    s.start(t);
+    s.stop(t + end + 0.05);
+    src = s;
+    s.onended = () => { if (src === s) src = null; };
+  }
 }
 
 /**
