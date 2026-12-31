@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.86.0 – 31.12.2026
+- **Neu: am Klavier begleiten.** Unter „Lieder“ gibt es die Auswahl „🎹 Klavier“ mit allen Liedern, die Akkorde haben. Auf der Übe-Seite findest du den Knopf unter „Einstellen“ → „Mehr“.
+- **Große Akkorde, Takt für Takt:** Der Akkord, der gerade dran ist, leuchtet orange, der nächste hat einen blauen Rahmen. Auf Wunsch stehen kleine Melodie-Noten darüber. Oder du nimmst „Noten + Akkorde“, wenn alle auf ein iPad schauen.
+- **Wer spielt die Melodie?** Entweder die App oder jemand von euch. Dann bleibt die App still und zeigt nur den Takt. Bewertet wird beim Begleiten nichts.
+- **Akkorde, wie sie klingen:** Das Klavier muss nicht mehr transponieren. Wer lieber mit „Transpose −2“ spielt, stellt das um. In der Akkord-Ansicht lässt sich ein Lied auch höher oder tiefer setzen, zum Beispiel zum Singen.
+
 ## 0.85.0 – 31.12.2026
 - **Die Trompete klingt nicht mehr schrill:** Einige Töne der mittleren Lage, vor allem das g', waren viel schärfer als ihre Nachbarn. Sie sind jetzt angeglichen – beim Vorspielen, beim Mitspielen, beim Antippen von Noten und im Orchester.
 - **Neuer weicher Klang wie ein Flügelhorn** bei zwölf ruhigen Stücken: Stille Nacht, Alle Jahre wieder, Leise rieselt der Schnee, Süßer die Glocken nie klingen, Es ist ein Ros entsprungen, Ihr Kinderlein kommet, Der Mond ist aufgegangen, Kommt ein Vogel geflogen, Muss i denn, Amazing Grace, Auld Lang Syne und Der Fink hat den Blues.

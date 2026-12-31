@@ -82,7 +82,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const base = voiceCount(abc) >= 2 ? { ...RENDER, staffwidth: COMPACT_STAFFWIDTH } : RENDER;
   const { wrap, ...noWrap } = base;
   const render = { ...(opts.tab ? { ...noWrap, tablature: [TAB] } : base) };
-  if (smallMarks(opts.marks)) render.format = { ...RENDER.format, annotationfont: HOLES_FONT };   // Blockflöte (seit 0.71.0)
+  if (opts.chordFont) render.format = { ...RENDER.format, gchordfont: opts.chordFont };   // Klavier begleiten (seit 0.86.0): große Akkorde
+  if (smallMarks(opts.marks)) render.format = { ...(render.format || RENDER.format), annotationfont: HOLES_FONT };   // Blockflöte (seit 0.71.0)
   let drawnAbc = abc;   // genau der gezeichnete Text (Zeichen-Stellen für die Sprünge)
   const draw = (extra) => { drawnAbc = withBeatSpace(abc, extra); return ABCJS.renderAbc(el, drawnAbc, { ...render, paddingbottom: BEAT_PADDING })[0]; };
   let visual;
@@ -272,6 +273,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // gescrollt wird) und über der Tipp-Fläche. Damit auch die letzte Zeile in die Mitte kann, bekommt die Seite
   // beim Spielen unten Platz (body.nf-follow).
   function followLine(top, height) {
+    if (opts.follow === false) return;   // Noten nicht zu sehen (Klavier begleiten, nur Akkorde)
     document.body.classList.add('nf-follow');
     const box = svg.getBoundingClientRect();
     const vb = svg.viewBox && svg.viewBox.baseVal;

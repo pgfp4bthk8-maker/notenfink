@@ -1138,3 +1138,31 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 /* Neue Töne eines Stücks auf den Karten (seit 0.81.0) */
 .new-tone { color: var(--orange-dark, var(--ink)); }
 .stage-songs { margin: 8px 0 20px; }
+
+/* ---------- Klavier begleiten (seit 0.86.0, js/piano-view.js) ---------- */
+.pc-sheet { display: grid; gap: 10px; }
+.pc-bars { display: flex; gap: 8px; }
+.pc-bar { position: relative; flex: 4 1 0; min-width: 0; display: flex; align-items: stretch; gap: 4px; min-height: 92px; padding: 5px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 14px; }
+.pc-bar.pickup { flex-grow: 1.6; }
+.pc-bar.empty { visibility: hidden; }
+.pc-bar.rep-start { border-left: 7px double var(--ink); }
+.pc-bar.rep-end { border-right: 7px double var(--ink); }
+.pc-chord { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; padding: 0 2px; border-radius: 10px;
+  font-size: clamp(19px, 4.9vw, 46px); font-weight: 800; line-height: 1; white-space: nowrap; }
+.pc-bar:has(> .pc-chord:nth-of-type(3)) .pc-chord { font-size: clamp(14px, 3.3vw, 31px); }
+.pc-bar:has(> .pc-chord:nth-of-type(4)) { gap: 0; }
+.pc-bar:has(> .pc-chord:nth-of-type(4)) .pc-chord { font-size: clamp(12px, 2.6vw, 25px); }
+.pc-chord.held { color: var(--muted); font-weight: 600; opacity: .7; }
+.pc-chord.pc-next { box-shadow: inset 0 0 0 3px var(--blue); }
+.pc-chord.pc-on { background: var(--orange); color: var(--on-orange); opacity: 1; font-weight: 800; }
+.pc-mark { position: absolute; top: -9px; left: 10px; padding: 0 6px; border-radius: 6px; background: var(--card); color: var(--muted); font-size: 14px; font-weight: 700; }
+.pc-melody { margin-bottom: 4px; padding: 2px 4px; background: #fff; color: #2b2b2b; border-radius: 10px; }
+.pc-melody[hidden] { display: none; }
+.pc-hidden { position: absolute; left: -9999px; top: 0; width: 700px; height: 1px; overflow: hidden; }
+.pc-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.pc-key p { flex: 1 1 200px; margin: 0; }
+.pc-key .stepper-val { min-width: 150px; padding: 0 6px; }
+.pc-notes .abcjs-chord.pc-on { fill: #b35c00; }
+.pc-notes .abcjs-chord.pc-next { fill: #2f5fc4; }
+.nf-playing .pc-sheet { padding-bottom: 40vh; }

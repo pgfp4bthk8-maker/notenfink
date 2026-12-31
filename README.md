@@ -21,6 +21,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Schläge unter den Noten**: Zählzeiten unter jedem Takt, die im Takt aufleuchten
 - **Tempo-Regler** von 40 % bis 100 % des Zieltempos (Start 85 %)
 - **Vorspielen** mit Trompetenklang, im eingestellten Tempo
+- **Am Klavier begleiten:** große Akkorde, die im Takt mitlaufen; die Melodie spielt die App oder jemand von euch
 - **Klavier-Akkorde** über den Noten, in der Tonart der Trompetennoten – das Klavier transponiert selbst (deutsche oder englische Schreibweise)
 - **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
 - **Mitlaufende Bewertung auf „locker“:** Wer insgesamt etwas hinter dem Ball ist, bekommt richtige Töne trotzdem grün, solange der Rhythmus in sich stimmt – mit einem Hinweis, um wie viel man hinterher war
@@ -60,6 +61,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/ear.js` | Gehör-Übungen: Aufgaben, Stufen, Pfiff des Finken, Erkennen und Bewerten |
 | `js/ear-view.js` | Ansicht der Gehör-Übungen |
 | `js/chords.js` | Klavier-Akkorde: Schreibweise deutsch/englisch, ein-/ausblenden |
+| `js/piano-view.js`, `js/piano-sheet.js` | Am Klavier begleiten: Akkord-Blatt und Noten mit großen Akkorden |
 | `js/store.js` | Profile, Sterne, Übe-Verlauf, Sicherung (IndexedDB) |
 | `js/pitch.js` | Tonhöhen-Erkennung (YIN-Verfahren) |
 | `js/listen.js` | Mikrofon und Simulation zum Testen |
