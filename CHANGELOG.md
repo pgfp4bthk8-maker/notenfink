@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.93.0 – 01.01.2027
+
+- **Gitarre: Akkordblätter einfügen.** Kopiere einen Text mit Akkorden oder öffne eine Datei (.txt, .cho, .pro). Die App macht daraus eine Begleitung zum Üben, mit Text, Akkorden und Schlagpfeilen. Du findest es unter „Lieder“ bei „Begleiten“ und „Meine“.
+- **Takt und Akkorde werden gehört:** Wähle Takt, Tempo und Schlagmuster und spiel los. Steht im Blatt nicht, wie lange ein Akkord dauert, nimmt die App einen Takt. Tippe einen Akkord an, um ihn zu ändern.
+- **Kapodaster:** Die App schlägt vor, in welchem Bund die Griffe am leichtesten sind, und schreibt die Akkorde um.
+- **Mehr Griffbilder:** Auch Akkorde, die nicht im Lernpfad vorkommen, haben jetzt ein Griffbild, wenn nötig mit Barré.
+- **Weichere Melodie bei der Gitarre:** Beim Begleiten spielt jetzt ein Flügelhorn die Melodie statt der Trompete. Sehr hohe Lieder wie „Ode an die Freude“ klingen eine Oktave tiefer.
+- Akkordblätter bleiben auf deinem Gerät und sind in der Sicherung mit dabei.
+
+## 0.92.1 – 01.01.2027
+
+- **Gitarre wird besser gehört:** Leise Gitarren gingen bisher unter, weil die App eine Mindestlautstärke wie bei der Trompete verlangt hat. Jetzt richtet sie sich nach deinem Zimmer und deiner Gitarre. Du darfst auch schon beim Einzählen mitschlagen.
+- **Aufnahmen beim Begleiten:** Schlagmuster, Griffe und Liedbegleitungen werden jetzt aufgenommen. Nach dem Spielen kannst du dich anhören und die Aufnahme als Datei speichern.
+- **Messdaten beim Begleiten:** Wird etwas falsch erkannt, kannst du nach dem Spielen „Messdaten speichern“ antippen. Die Datei enthält auch die Aufnahme.
+
 ## 0.92.0 – 01.01.2027
 
 - **Lautstärke-Zeichen in Liedern:** In neun Liedern stehen jetzt Piano, Forte und die Gabeln für lauter und leiser, zum Beispiel in „Stille Nacht“, „Kuckuck“, „Paukenschlag“ und „In der Halle des Bergkönigs“. Beim Vorspielen hörst du den Unterschied. Über den Noten steht, was die Zeichen heißen. Bewertet wird die Lautstärke nicht.

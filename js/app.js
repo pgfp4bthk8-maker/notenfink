@@ -49,7 +49,7 @@ import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
   restorePrevious, rescueText, startOver, BACKUP_DUE_DAYS, currentStage, unlockedStage, setStageCap, stageProgress, checkUnlock,
-  UNLOCK_RUNS, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
+  UNLOCK_RUNS, sheetsOf, addPiece, LOOKS, earState, recordNotes, problemNotes, recordingsForBackup, recordingCount,
   todoList, isTodo, toggleTodo, todoNote, setTodoNote, TODO_NOTE_MAX, setResultAlias,
 } from './store.js';
 import { problemSong, problemTitle, problemId, problemTip } from './problems.js';
@@ -69,6 +69,8 @@ import { attachChordTap } from './chord-tap.js';
 import { viewPlacement } from './placement.js';
 import { STRUM_STAGES, patternHtml, patternArrows } from './strum.js';
 import { gripSeg, wireGrips, viewAccompany, viewAccStages, viewStrumStages, accSongs, accTitle, ACC_SONG_PREFIX } from './acc-view.js';
+import { viewSheet } from './sheet-view.js';
+import { cleanSheet } from './chord-sheet.js';
 import { ACC_STAGES, accExplain, accState, accExerciseId, accProgress, setAccStage, strumState, strumExerciseId, strumProgress, setStrumStage, setFullGrips, ACC_UNLOCK_RUNS } from './accompany.js';
 import { chordSvg, shapeById, createStrummer } from './guitar-chords.js';
 import { viewPiano } from './piano-view.js';
@@ -88,7 +90,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.92.0';
+export const APP_VERSION = '0.93.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -326,9 +328,9 @@ let micWay = {};       // Weg zum Mikrofon, der zuletzt geklappt hat (js/listen.
 let micReport = '';    // Technik-Zeile zum letzten stummen Mikrofon
 async function openListener(way = {}) {
   // ?sim=leise (seit 0.58.1): spielt so leise wie in den Messdaten vom 19.12.2026 (Effektivwert ≈ 0,0045)
-  listener = await createListener({ way, sim: !!simMode(), simDead: ['stumm', 'ausfall'].includes(simMode()) ? simMode() : false, reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET : 1,
+  listener = await createListener({ way, sim: !!simMode(), simDead: ['stumm', 'ausfall'].includes(simMode()) ? simMode() : false, reverb: simMode() === 'hall', simGain: simMode() === 'leise' ? SIM_QUIET * (isGuitar() ? 0.25 : 1) : 1,
     a4: prefs().a4, transpose: instrument.transpose,
-    minHz: instrument.minHz, maxHz: instrument.maxHz, timbre: instrument.id, chroma: isGuitar() });   // Gitarre: Akkord-Erkennung (seit 0.54.0)
+    minHz: instrument.minHz, maxHz: instrument.maxHz, timbre: instrument.id, chroma: isGuitar(), soft: isGuitar() });   // Gitarre: Akkord-Erkennung (seit 0.54.0)
   return listener;
 }
 function closeListener() { if (listener) { listener.close(); listener = null; } }
@@ -855,7 +857,8 @@ function viewSongs() {
     }
     const list = f === 'alle' ? solo : f === 'orch' ? items.filter((x) => x.orch && x.group !== 'duo') : items.filter((x) => x.group === f);
     const text = f === 'duo' ? `A ist die Melodie, B die zweite Stimme. ${isVoice() ? 'Andere Instrumente passen hier nicht dazu, sie spielen in anderen Tonarten.' : 'Die Noten liegen etwas höher. Trompete und andere Instrumente passen hier nicht dazu.'}` : FILTERS[f][1];
-    return `${text ? `<p class="muted">${text}</p>` : ''}${list.length ? rows(list) : '<p class="muted">Hier ist noch nichts. So kommen eigene Stücke dazu:</p>'}${f === 'meine' ? pieceTools() : ''}`;
+    const sheets = f === 'acc' || f === 'meine' ? sheetsHtml(p, d, f === 'acc') : '';
+    return `${f === 'acc' ? `${sheets}${sheets ? '<h2>Lieder in Notenfink</h2>' : ''}` : ''}${text ? `<p class="muted">${text}</p>` : ''}${list.length ? rows(list) : isGuitar() && sheetsOf(d).length ? '' : '<p class="muted">Hier ist noch nichts. So kommen eigene Stücke dazu:</p>'}${f === 'meine' ? sheets + pieceTools() : ''}`;
   };
   app.innerHTML = `${tabHead(tabName('lieder'))}
     <div class="sg-filter" role="group" aria-label="Auswahl">${keys.map((k) => `<button class="chip" type="button" data-f="${k}">${FILTERS[k][0]}</button>`).join('')}</div>
@@ -927,7 +930,15 @@ const isHorn = () => !!instrument.horn;
 const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : x.clef === 'horn' ? isHorn() : !isCello());
 
 // Eigene Stücke: Wege zum Anlegen (Bereich „Lieder“, Filter „Meine“)
-const pieceTools = () => `<div class="cards">
+// Akkordblätter (seit 0.93.0): eigene Blätter zum Begleiten, nur beim Gitarren-Profil
+const sheetCard = '<a class="card add-piece" href="#/akkordblatt"><span class="card-title">🎸 Akkordblatt einfügen</span><span class="card-meta">Text mit Akkorden aus dem Internet oder ChordPro</span></a>';
+function sheetsHtml(p, d, card) {
+  if (!isGuitar()) return '';
+  const list = sheetsOf(d).map((x) => ({ id: x.id, ...cleanSheet(x) })).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+  return `${list.length || card ? '<h2>Deine Akkordblätter</h2>' : ''}<div class="sg-rows">${list.map((x) => `<a class="card sg-row" href="#/begleiten/ab-${esc(x.id)}"><span class="sg-text"><span class="card-title">${esc(x.title)}</span>
+      <span class="card-meta">${x.meter}-Takt${x.capo ? ` · Kapodaster ${x.capo}. Bund` : ''}</span></span>${p ? `<span class="sg-stars">${starsHtml(songResult(d, p.id, `${ACC_SONG_PREFIX}ab-${x.id}`).stars || 0)}</span>` : ''}</a>`).join('')}</div>${card ? `<div class="cards cs-add">${sheetCard}</div>` : ''}`;
+}
+const pieceTools = () => `<div class="cards">${isGuitar() ? sheetCard : ''}
       <a class="card add-piece" href="#/stueck/neu"><span class="card-title">＋ Stück abtippen</span>
         <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span></a>
       <a class="card add-piece" href="#/import"><span class="card-title">🎼 Noten importieren</span>
@@ -2738,6 +2749,11 @@ async function route() {
     keepAwake(false);
     cleanup.push(viewSync(app, { download: downloadText, canShare: canShareFiles(), onMerged: () => applyLook() }));
   }
+  else if (parts[0] === 'akkordblatt') {   // Akkordblätter (seit 0.93.0)
+    if (!isGuitar() || !currentProfile()) { location.replace('#/'); return; }
+    keepAwake(false);
+    cleanup.push(viewSheet(app, { id: parts[1] ? decodeURIComponent(parts[1]) : '', notation: loadSettings().notation, getState, mutate }));
+  }
   else if (parts[0] === 'import') {   // MusicXML (seit 0.81.0)
     keepAwake(false);
     const bass = readsBass();
@@ -2800,7 +2816,7 @@ async function route() {
     if (parts[1]) {
       keepAwake(true);
       cleanup.push(viewAccompany(app, { id: decodeURIComponent(parts[1]), profile: p, prefs: prefs(), settings: loadSettings(), getListener, sim: simMode(), micError,
-        mutate, recordPlay, earnItems, starsHtml, reroute: route }));
+        mutate, recordPlay, earnItems, starsHtml, reroute: route, download: downloadText, version: APP_VERSION }));
     } else { keepAwake(false); cleanup.push(viewAccStages(app, { profile: p, mutate, getState, reroute: route })); }
   }
   else if (parts[0] === 'schlagmuster' || parts[0] === 'einstieg') {   // Gitarre (seit 0.89.0)

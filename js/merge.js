@@ -131,16 +131,20 @@ export function mergeStates(mine, theirs, map = {}) {
   info.runs = add.filter((e) => kept.has(keyOf(e))).length;
 
   // Eigene Stücke: gleiche Kennung → der zuletzt geänderte Stand
-  const pieces = new Map(clone(mine.pieces || []).map((x) => [x.id, x]));
-  (d.theirs.pieces || []).forEach((x) => {
-    if (!isObj(x) || typeof x.id !== 'string') return;
-    const old = pieces.get(x.id);
-    const rank = (o) => String(o.updated || '') + JSON.stringify(o);   // gleiche Zeit: irgendeine feste Reihenfolge
-    if (old && !(rank(x) > rank(old))) return;
-    pieces.set(x.id, x);
-    info.pieces++;
-  });
-  out.pieces = [...pieces.values()];
+  const newest = (key) => {
+    const pieces = new Map(clone(mine[key] || []).filter(isObj).map((x) => [x.id, x]));
+    (d.theirs[key] || []).forEach((x) => {
+      if (!isObj(x) || typeof x.id !== 'string') return;
+      const old = pieces.get(x.id);
+      const rank = (o) => String(o.updated || '') + JSON.stringify(o);   // gleiche Zeit: irgendeine feste Reihenfolge
+      if (old && !(rank(x) > rank(old))) return;
+      pieces.set(x.id, x);
+      info.pieces++;
+    });
+    return [...pieces.values()];
+  };
+  out.pieces = newest('pieces');
+  if (mine.sheets || d.theirs.sheets) out.sheets = newest('sheets');   // Akkordblätter (seit 0.93.0)
 
   out.results = clone(mine.results || {});
   out.noteStats = clone(mine.noteStats || {});

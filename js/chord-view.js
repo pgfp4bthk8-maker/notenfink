@@ -4,6 +4,7 @@
 // bevor die Begleitung danach bewertet. Still während des Spielens (Regel 2): nur der Ball zeigt den Takt.
 
 import { isSteel } from './exercises.js';
+import { strumGate } from './strum.js';
 import { SHAPES, shapeById, shapeMidis, rankChords, confidence, meanChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
 import { startMetro } from './metronome.js';
 import { finchSvg } from './finch.js';
@@ -81,6 +82,7 @@ export function viewChordTest(root, env) {
   let pending = [];          // Anschläge, deren Akkord noch gemessen wird: { t, chromas: [] }
   let log = [];
   let finder = createStrumFinder(env.latencyMs || 0);
+  let gate = 0.01;
   let quietUntil = 0;
   let startedAt = 0;
 
@@ -103,7 +105,7 @@ export function viewChordTest(root, env) {
 
   function showLive(t) {
     while (recent.length && recent[0][0] < t - LIVE_MS) recent.shift();
-    const loud = recent.filter((r) => r[2] >= (listener ? listener.gate : 0.01));
+    const loud = recent.filter((r) => r[2] >= gate);
     const heard = $('#ct-heard'), bar = $('#ct-conf-bar'), txt = $('#ct-conf-text');
     if (loud.length < 3) { heard.textContent = '–'; heard.classList.remove('ok'); bar.style.width = '0%'; txt.innerHTML = '&nbsp;'; return; }
     const rank = rankChords(meanChroma(loud.map((r) => r[1])));
@@ -138,11 +140,11 @@ export function viewChordTest(root, env) {
   function onFrame(f) {
     if (f.t < quietUntil || !f.chroma) return;
     recent.push([f.t, f.chroma, f.rms]);
-    const hit = finder(f, listener.gate);
+    const hit = finder(f, gate);
     if (hit != null) pending.push({ t: hit, chromas: [], want });
     pending = pending.filter((p) => {
       const dt = f.t - p.t;
-      if (dt >= CHORD_FROM && dt <= CHORD_TO && f.rms >= listener.gate) p.chromas.push(f.chroma);
+      if (dt >= CHORD_FROM && dt <= CHORD_TO && f.rms >= gate) p.chromas.push(f.chroma);
       if (dt <= CHORD_TO) return true;
       if (p.chromas.length) {
         const rank = rankChords(meanChroma(p.chromas));
@@ -176,8 +178,7 @@ export function viewChordTest(root, env) {
     const q = listener.onFrame((f) => quiet.push(f.rms));
     await new Promise((r) => setTimeout(r, QUIET_MS));
     q();
-    quiet.sort((a, b) => a - b);
-    if (quiet.length > 5) listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
+    gate = strumGate(quiet);   // wie beim Begleiten (seit 0.92.1)
     off = listener.onFrame(onFrame);
     const frame = () => { showLive(performance.now()); raf = requestAnimationFrame(frame); };
     raf = requestAnimationFrame(frame);

@@ -82,7 +82,22 @@ export function sparkOf(db, sampleRate) {
   for (let k = lo; k < hi; k++) out[k - lo] = db[k] > -140 ? Math.pow(10, db[k] / 20) : 0;
   return out;
 }
-const SPARK_TH = 1.15;        // ab hier gilt der Zuwachs als Anschlag
+/**
+ * Ab welcher Lautstärke (Effektivwert) zählt ein Messpunkt bei der Gitarre? quiet = Messpunkte vor dem ersten Schlag.
+ * Seit 0.92.1 (Rückmeldung 01.01.2027, Western-Gitarre am iPad: Schlagmuster nicht erkannt). Die feste Untergrenze der
+ * Trompete (0,0025, dreifaches Raumgeräusch) verschluckte leise Gitarren. Und wer beim Einzählen schon mitschlug, hob die
+ * Schwelle auf das Dreifache der klingenden Saiten. Deshalb: leisestes Zehntel statt mittlerer Wert, kleiner Abstand, und
+ * wenn es in der Zeit deutlich lautere Stellen gab (da spielt jemand), höchstens ein Drittel davon.
+ */
+export function strumGate(quiet) {
+  const q = quiet.slice().sort((a, b) => a - b);
+  if (q.length < 6) return 0.0025;
+  const low = q[Math.floor(q.length * 0.1)], max = q[q.length - 1];
+  return Math.min(0.05, Math.max(0.0003, max > low * 2.5 ? Math.min(low * 1.6, max * 0.35) : low * 1.6));
+}
+const SPARK_TH = 1.15;        // ab hier gilt der Zuwachs als Anschlag, wenn es auch laut genug ist
+const SPARK_SURE = 2.5;       // ab hier ist es sicher ein Anschlag, egal wie laut (Raumrauschen kam in der Messung bis 1,9)
+const clear = (x, th, gate) => x.t != null && x.r > th && (x.rms >= gate || (x.r > SPARK_SURE && x.rms >= 0.0003));
 const SPARK_GAIN = 84;        // Verstärkung vor dem Logarithmus, bezogen auf die lauteste Stelle der letzten Sekunden
 const WINDOW_MS = 32;         // das Messfenster endet am Messpunkt, der Anschlag liegt etwas davor
 
@@ -124,11 +139,16 @@ export function createStrumTrack(latencyMs = 0) {
  */
 export function judgeStroke(track, at, gap, tol, gate) {
   const half = Math.min(tol, gap * 0.45), x = track.spark(at, half);
-  if (x.t != null && x.r > SPARK_TH && x.rms >= gate) return { ok: true, off: x.t - at, r: x.r, t: x.t };
+  if (clear(x, SPARK_TH, gate)) return { ok: true, off: x.t - at, r: x.r, t: x.t, rms: x.rms, sure: x.r > SPARK_SURE };
   const wide = Math.min(tol * 1.8, gap * 0.6);
   const y = wide > half + 20 ? track.spark(at, wide) : x;
-  if (y.t != null && y.r > SPARK_TH * 1.2 && y.rms >= gate) return { ok: false, reason: y.t < at ? 'zu früh' : 'zu spät', off: y.t - at };
+  if (clear(y, SPARK_TH * 1.2, gate)) return { ok: false, reason: y.t < at ? 'zu früh' : 'zu spät', off: y.t - at };
   return { ok: false, reason: 'nicht gehört' };
+}
+/** Schwelle nachziehen: Sind schon deutliche Schläge gehört (loud = ihre Lautstärken), reicht die Hälfte des Üblichen */
+export function easeGate(gate, loud) {
+  if (loud.length < 3) return gate;
+  return Math.min(gate, Math.max(0.0003, loud.slice().sort((a, b) => a - b)[loud.length >> 1] * 0.5));
 }
 /** In eine Lücke geschlagen? usual = übliche Stärke der gehörten Schläge; leichtes Streifen beim Luftschlag zählt nicht */
 export function hitInRest(track, at, eighthMs, gate, usual) {
