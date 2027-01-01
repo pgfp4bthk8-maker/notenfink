@@ -1240,10 +1240,13 @@ body[data-look="jugendlich"] .sm-ear { color: var(--blue); }
 .sm-live[hidden] { display: none; }
 .sm-live .sm-pat { margin: 0; flex-wrap: nowrap; gap: 6px; }
 .sm-live .sm-cell { width: 34px; }
+/* Ball und Pfeile nebeneinander nur, wenn beides passt – sonst bekommen die Pfeile eine eigene Zeile */
+.nf-playing .song-top:has(.sm-live:not([hidden])) { flex-wrap: wrap; }
 .sm-live .sm-cell i { font-size: 24px; }
 .sm-plek { position: absolute; left: 0; top: -6px; width: 18px; height: 20px; background: var(--blue); clip-path: polygon(0 12%, 50% 0, 100% 12%, 62% 92%, 50% 100%, 38% 92%); }
 .way-seg { margin: 0 0 10px; }
 body[data-look="jugendlich"] .sm-cell.up i { color: var(--blue); }
+@media (max-width: 600px) { .sm-live .sm-pat { flex-wrap: wrap; } }
 @media (max-width: 700px) { .sm-cell { width: 36px; } .sm-live .sm-cell { width: 25px; } .sm-live .sm-cell i { font-size: 19px; } .sm-live .sm-cell small { font-size: 11px; } }
 .ct-card .chord-svg { display: block; margin: 6px auto; }
 .ct-fingers { list-style: none; margin: 6px 0; padding: 0; font-size: 17px; line-height: 1.5; }

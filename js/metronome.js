@@ -47,7 +47,9 @@ export function startMetro(el, grid, opts = {}) {
     centers = slots.map((s) => { const r = s.getBoundingClientRect(); return r.left - tb.left + r.width / 2; });
   };
   measure();
-  window.addEventListener('resize', measure);
+  // Auch wenn die Leiste erst nach dem Start schmaler wird (Schlagmuster, Mikrofon-Anzeige) – sonst springt der Ball daneben
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(track);
 
   const frame = () => {
     const now = performance.now();
@@ -86,7 +88,7 @@ export function startMetro(el, grid, opts = {}) {
 
   function stop() {
     cancelAnimationFrame(raf);
-    window.removeEventListener('resize', measure);
+    sizes.disconnect();
   }
   return () => { stop(); el.hidden = true; };
 }

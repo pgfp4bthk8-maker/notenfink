@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.104.1 – 01.01.2027
+
+- **Behoben:** Gitarre begleiten: Bei langen Liedern mit vielen Anschlägen, zum Beispiel „Zwei Takte im Wechsel“, konnte „Vorspielen“ am iPad stottern.
+- **Behoben:** Beim Muster „Zwei Takte im Wechsel“ sprang der Ball über die Pfeile. Jetzt haben Ball und Pfeile genug Platz und stehen bei Bedarf untereinander.
+
 ## 0.104.0 – 01.01.2027
 
 - **Überrasch mich:** Unter „Schnell mal“ auf „Heute“ sucht dir der Fink ein Lied aus, das zu deiner Stufe passt. Am liebsten nimmt er eins, das du lange nicht oder noch nie gespielt hast.
