@@ -31,12 +31,19 @@ export function showAbc(abc) {
 export function transposeAbc(abc, s, clef, chords = false) {
   const ABCJS = window.ABCJS;
   // Akkorde vor strTranspose schützen (als Beschriftung „^§…“): sie sind schon transponiert
-  const prot = chords ? abc : abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
+  const src = tidyMarks(abc);
+  const prot = chords ? src : src.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
     : line.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : `"^§${t}"`)))).join('\n');
   const move = (abcIn, n) => fixAccidentals(abcIn, ABCJS.strTranspose(abcIn, ABCJS.renderAbc(document.createElement('div'), abcIn), n), n);
   // abcjs verliert bei mehr als zwei Oktaven eine davon (Tuba, -26; seit 0.88.0) → in zwei Schritten
   const out = s < -14 ? move(move(prot, s + 12), -12) : move(prot, s);
-  return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"'), clef);
+  return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"').replace(/\uE021/g, '!'), clef);
+}
+// strTranspose bricht ab, wenn ein Zeichen !…! zwischen Akkord und Note steht, und hält ein „!“ in einer Beschriftung
+// („Bumm!“) für den Anfang eines Zeichens (seit 0.92.0 beachtet): Zeichen vor den Akkord stellen, „!“ im Text ersetzen
+function tidyMarks(abc) {
+  return abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
+    : line.replace(/"[^"]*"/g, (t) => t.replace(/!/g, '\uE021')).replace(/((?:"[^"]*")+\(*|\(+)((?:![^!"]*!)+)/g, '$2$1'))).join('\n');
 }
 
 // ---------- Vorzeichen nach strTranspose nachprüfen (seit 0.73.0) ----------

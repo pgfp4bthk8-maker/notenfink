@@ -39,7 +39,7 @@ import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
 import { viewBlitz } from './blitz-view.js';
-import { viewSigns, signTitle, SIGN_QUIZ } from './signs.js';
+import { viewSigns, signTitle, loudTip, SIGN_QUIZ } from './signs.js';
 import { attachPatternPlay } from './pattern-play.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
@@ -88,7 +88,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.91.0';
+export const APP_VERSION = '0.92.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1539,6 +1539,7 @@ function viewSong(id) {
       ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
       ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
       ${isHorn() && duet && duet.voice === 'A' && !loop && !withOthers ? `<p class="ex-tip">📯 Liegt dir das zu hoch? Die zweite Stimme ist tiefer: <a href="#/lied/${esc(duet.id)}-b${simQ ? `?${simQ.slice(1)}` : ''}">Stimme B spielen</a></p>` : ''}
+      ${loudTip(song.abc)}
       ${freshTip}
     </div>
     <main class="sheet${both ? ` duet duet-own-${duet.index}${dmode === 'mit' ? ' duet-mit' : ''}` : ''}"><div id="notes"></div></main>

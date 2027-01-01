@@ -116,6 +116,48 @@ function normBar(x) {
   return b;
 }
 
+// Lautstärke-Zeichen an einer Note (seit 0.92.0, alle dürfen fehlen): dyn = ab hier so laut, hp = Gabel beginnt
+// ('<' lauter, '>' leiser), hpEnd = Gabel endet hier. Ohne hpEnd reicht sie bis vor das nächste Zeichen, sonst bis zum Schluss.
+export const DYN_LEVELS = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+export function cleanDyn(x) {
+  const out = {};
+  if (!x || isBar(x) || x.m == null) return out;
+  if (DYN_LEVELS.includes(x.dyn)) out.dyn = x.dyn;
+  if (x.hp === '<' || x.hp === '>') out.hp = x.hp;
+  if (x.hpEnd === true) out.hpEnd = true;
+  return out;
+}
+/** Gabeln eines Stücks: [{ from, to, kind }] (Indizes in notes) */
+export function hairpins(notes) {
+  const at = notes.map((x, i) => i).filter((i) => !isBar(notes[i]) && notes[i].m != null);
+  const out = [];
+  at.forEach((i, k) => {
+    const kind = cleanDyn(notes[i]).hp;
+    if (!kind || k === at.length - 1) return;
+    let to = k + 1;
+    for (let j = k + 1; j < at.length; j++) {
+      const d = cleanDyn(notes[at[j]]);
+      if (d.hpEnd) { to = j; break; }
+      if (d.dyn || d.hp) { to = Math.max(k + 1, j - 1); break; }
+      to = j;
+    }
+    out.push({ from: i, to: at[to], kind });
+  });
+  return out;
+}
+// Zeichen je Note als ABC
+function dynMarks(notes) {
+  const m = new Map(), add = (i, t) => m.set(i, (m.get(i) || '') + t);
+  const pins = hairpins(notes), word = { '<': 'crescendo', '>': 'diminuendo' };
+  notes.forEach((x, i) => {
+    pins.filter((h) => h.to === i).forEach((h) => add(i, `!${word[h.kind]})!`));
+    const d = cleanDyn(x).dyn;
+    if (d) add(i, `!${d}!`);
+    pins.filter((h) => h.from === i).forEach((h) => add(i, `!${word[h.kind]}(!`));
+  });
+  return m;
+}
+
 /** Was mit Wiederholungen und Sprüngen nicht zusammenpasst: Liste kurzer Meldungen (seit 0.64.0) */
 export function jumpProblems(piece) {
   const bars = (piece.notes || []).filter(isBar);
@@ -261,12 +303,14 @@ export function pieceAbc(piece, { chordText = String } = {}) {
     return t;
   };
   // Text einer Note (oder eines Teils davon) mit Akkord, Vorzeichen, Länge und Haltebogen
+  const marks = dynMarks(p.notes);
   const noteText = (n, len, first, tieOut) => {
     let txt = '';
     if (first && pendDeco) { txt += pendDeco; pendDeco = ''; }
     if (first && n.ch) txt += `"${chordText(n.ch).replace(/"/g, '')}"`;
     const before = tied;
     tied = null;
+    if (first && marks.has(p.notes.indexOf(n))) txt += marks.get(p.notes.indexOf(n));
     if (n.m === null) return txt + 'z' + (len === 1 ? '' : len);
     const s = spell(n.m, p.key, n.sp);
     const k = `${s.L}:${Math.floor((n.m - s.a) / 12)}`;

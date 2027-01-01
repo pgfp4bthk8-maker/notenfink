@@ -31,6 +31,14 @@ export const STEPS = [
   { id: 'pp', name: 'Pianissimo', say: 'sehr leise' }, { id: 'p', name: 'Piano', say: 'leise' }, { id: 'mp', name: 'Mezzopiano', say: 'halb leise' },
   { id: 'mf', name: 'Mezzoforte', say: 'halb laut' }, { id: 'f', name: 'Forte', say: 'laut' }, { id: 'ff', name: 'Fortissimo', say: 'sehr laut' },
 ];
+/** Zeile über den Noten (seit 0.92.0): welche Lautstärke-Zeichen im Stück stehen und was sie heißen */
+export function loudTip(abc) {
+  const has = (t) => abc.includes(`!${t}!`);
+  const list = STEPS.filter((s) => has(s.id)).map((s) => `<i class="dyn-sign">${s.id}</i> ${s.say}`);
+  if (has('crescendo(')) list.push('<b>&lt;</b> lauter werden');
+  if (has('diminuendo(')) list.push('<b>&gt;</b> leiser werden');
+  return list.length ? `<p class="ex-tip loud-tip">🔊 ${list.join(' · ')}. Die Lautstärke wird nicht bewertet. <a href="#/zeichen">Zeichen anhören</a></p>` : '';
+}
 const howTo = () => (inst().drums ? 'Leise heißt: kleine Bewegung, Stöcke nah am Fell. Laut heißt: weiter ausholen. Das Tempo bleibt gleich.'
   : isVoice() ? 'Leise heißt nicht hauchen: Stütze den Ton mit viel Atem. Laut heißt nicht schreien: Mach den Mund weit auf.'
     : isRecorder() ? 'Die Blockflöte kann nur wenig lauter und leiser werden: Bläst du zu stark, wird der Ton zu hoch. Spiel Leises deshalb weich und Lautes breit und klar.'

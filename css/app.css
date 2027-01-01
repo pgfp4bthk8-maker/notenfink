@@ -585,6 +585,11 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .ed-chords[hidden] { display: none; }
 .ed-chords .ed-lbl { flex: 1 1 100%; font-weight: 800; font-size: 15px; }
 .ed-chords .tool { min-width: 52px; }
+.dyn-sign { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: 1.15em; }
+.ed-dynhint { flex: 1 1 100%; }
+.ed-over { align-items: center; }
+.ed-over .ed-lbl { font-weight: 800; font-size: 15px; }
+.ed-over small { opacity: .75; }
 
 
 /* ---------- Gehör mit dem Fink (seit 0.13.0) ---------- */

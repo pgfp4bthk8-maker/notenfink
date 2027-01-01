@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.92.0 – 01.01.2027
+
+- **Lautstärke-Zeichen in Liedern:** In neun Liedern stehen jetzt Piano, Forte und die Gabeln für lauter und leiser, zum Beispiel in „Stille Nacht“, „Kuckuck“, „Paukenschlag“ und „In der Halle des Bergkönigs“. Beim Vorspielen hörst du den Unterschied. Über den Noten steht, was die Zeichen heißen. Bewertet wird die Lautstärke nicht.
+- **Eigene Stücke:** Beim Abtippen gibt es den neuen Knopf „Laut / leise“. Damit setzt du Zeichen von sehr leise bis sehr laut und Gabeln.
+- **Akkorde beim Abtippen:** Der Knopf „Akkord“ steht jetzt gut sichtbar direkt über der Klaviatur. Note antippen, Akkord wählen, fertig.
+- **Noten-Import:** Lautstärke-Zeichen aus MusicXML-Dateien kommen mit.
+
 ## 0.91.0 – 01.01.2027
 
 - **Musikzeichen verstehen:** Im Lernpfad gibt es die neue Seite „Musikzeichen“. Sie erklärt Piano, Forte, Crescendo und Decrescendo und spielt jedes Zeichen mit dem Klang deines Instruments vor.

@@ -184,6 +184,8 @@ export function patchTimer(tc, plan) {
   return tc;
 }
 
+const LOUD = /^!(?:pp|p|mp|mf|f|ff|(?:crescendo|diminuendo)[()])!$/;
+
 /** Ausgeschriebene Fassung (Takte in Spielreihenfolge, ohne Zeichen) – nur zum Abspielen. Ohne Sprünge: unverändert. */
 export function unrollAbc(abc, range) {
   const plan = jumpPlan(abc, range);
@@ -191,7 +193,7 @@ export function unrollAbc(abc, range) {
   let body = '';
   plan.order.forEach((mi, k) => {
     let txt = abc.slice(plan.measures[mi].from, plan.measures[mi].to)
-      .replace(/![^!\n]*!/g, '')                 // Verzierungen und Sprungzeichen
+      .replace(/![^!\n]*!/g, (t) => (LOUD.test(t) ? t : ''))   // Verzierungen und Sprungzeichen weg, Lautstärke bleibt (seit 0.92.0)
       .replace(/"[_^<>@][^"]*"/g, '')            // Anmerkungen (Akkorde bleiben)
       .trim();
     const next = plan.order[k + 1];

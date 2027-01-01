@@ -87,17 +87,17 @@ M:6/8
 L:1/8
 K:G
 V:A
-"G"D>ED B,3 | D>ED B,3 | "D7"A2 A F3 | "G"G2 G D3 |
+"G"!p!D>ED B,3 | D>ED B,3 | "D7"A2 A F3 | "G"G2 G D3 |
 V:B
-B,>CB, G,3 | B,>CB, G,3 | F2 F D3 | B,2 B, B,3 |
+!p!B,>CB, G,3 | B,>CB, G,3 | F2 F D3 | B,2 B, B,3 |
 V:A
-"C"E2 E G>FE | "G"D>ED B,3 | "C"E2 E G>FE | "G"D>ED B,3 |
+"C"!mp!E2 E G>FE | "G"D>ED B,3 | "C"!p!E2 E G>FE | "G"D>ED B,3 |
 V:B
-C2 C E>DC | B,>CB, G,3 | C2 C E>DC | B,>CB, G,3 |
+!mp!C2 C E>DC | B,>CB, G,3 | !p!C2 C E>DC | B,>CB, G,3 |
 V:A
-"D7"A2 A c>AF | "G"G3 B3 | G>DB, "D7"D>CA, | "G"G,6 |]
+"D7"!crescendo(!A2 A c>A!crescendo)!F | "G"!mf!G3 B3 | !diminuendo(!G>DB, "D7"D>C!diminuendo)!A, | "G"!p!G,6 |]
 V:B
-F2 F A>FD | B,3 D3 | B,>B,G, A,3 | G,6 |]`,
+!crescendo(!F2 F A>F!crescendo)!D | !mf!B,3 D3 | !diminuendo(!B,>B,G, !diminuendo)!A,3 | !p!G,6 |]`,
   },
   {
     id: 'zw-ode-an-die-freude',
@@ -197,13 +197,13 @@ M:6/8
 L:1/8
 K:C
 V:A
-"C"E2 E D E D | C3- C2 z | "Am"C2 A, C B, A, | "G"G,3- G,2 z |
+"C"!p!E2 E D E D | C3- C2 z | "Am"C2 A, C B, A, | "G"G,3- G,2 z |
 V:B
-C2 C B, C B, | G,3- G,2 z | A,3 A,3 | B,3- B,2 z |
+!p!C2 C B, C B, | G,3- G,2 z | A,3 A,3 | B,3- B,2 z |
 V:A
-"G7"D ^C D F E D | "C"C3- C2 z | "Dm"D>A A "G7"B A B | "C"c3- c2 z |]
+"G7"D ^C D F E D | "C"C3- C2 z | "Dm"!crescendo(!D>A A "G7"B A !crescendo)!B | "C"!mf!c3- c2 z |]
 V:B
-B,2 B, D C B, | G,3- G,2 z | A,>F F G F G | E3- E2 z |]`,
+B,2 B, D C B, | G,3- G,2 z | !crescendo(!A,>F F G F !crescendo)!G | !mf!E3- E2 z |]`,
   },
   {
     id: 'zw-o-du-froehliche',
@@ -221,21 +221,21 @@ M:C|
 L:1/8
 K:C
 V:A
-"C"G4 "F"A4 | "C"G3 F (E2 "G7"F2) | "C"G4 "F"A4 | "C"G3 F (E2 "G7"F2) |
+"C"!mf!G4 "F"A4 | "C"G3 F (E2 "G7"F2) | "C"G4 "F"A4 | "C"G3 F (E2 "G7"F2) |
 V:B
-E4 F4 | E3 D (C2 D2) | E4 F4 | E3 D (C2 D2) |
+!mf!E4 F4 | E3 D (C2 D2) | E4 F4 | E3 D (C2 D2) |
 V:A
-"C"G4 G4 | "F"A4 "G"B2 "C"c2 | "G"B4 "D7"A4 | "G"G8 |
+"C"!f!G4 G4 | "F"A4 "G"B2 "C"c2 | "G"B4 "D7"A4 | "G"G8 |
 V:B
-E4 E4 | F4 D2 E2 | G4 ^F4 | B,8 |
+!f!E4 E4 | F4 D2 E2 | G4 ^F4 | B,8 |
 V:A
-"G"(D3 E) D2 E2 | "G7"(F3 G) F4 | "C"(E3 F) E2 F2 | (G3 A) G4 |
+"G"(!p!D3 E) D2 E2 | "G7"(F3 G) F4 | "C"(!crescendo(!E3 F) E2 F2 | (G3 A) !crescendo)!G4 |
 V:B
-(B,3 C) B,2 C2 | (D3 E) D4 | (C3 D) C2 D2 | (E3 F) E4 |
+(!p!B,3 C) B,2 C2 | (D3 E) D4 | (!crescendo(!C3 D) C2 D2 | (E3 F) !crescendo)!E4 |
 V:A
-"C"(c2 B2) "F"(A2 "C"G2) | "F"c2 A2 "C"G2 "G7"F2 | "C"E4 "G7"D4 | "C"C8 |]
+"C"(!f!c2 B2) "F"(A2 "C"G2) | "F"c2 A2 "C"G2 "G7"F2 | "C"E4 "G7"D4 | "C"C8 |]
 V:B
-(E2 D2) (F2 E2) | A2 F2 E2 D2 | C4 B,4 | C8 |]`,
+(!f!E2 D2) (F2 E2) | A2 F2 E2 D2 | C4 B,4 | C8 |]`,
   },
   {
     id: 'zw-kling-gloeckchen',
@@ -347,17 +347,17 @@ M:3/4
 L:1/8
 K:G
 V:A
-"G"d2 B2 z2 | d2 B2 z2 | "D7"A2 G2 A2 | "G"G6 |
+"G"!f!d2 B2 z2 | !p!d2 B2 z2 | "D7"!mf!A2 G2 A2 | "G"G6 |
 V:B
-G2 D2 z2 | G2 D2 z2 | F2 E2 F2 | B,6 |
+!f!G2 D2 z2 | !p!G2 D2 z2 | !mf!F2 E2 F2 | B,6 |
 V:A
 "D7"A2 A2 B2 | c4 A2 | "G"B2 B2 c2 | d4 B2 |
 V:B
 F2 F2 G2 | A4 F2 | G2 G2 A2 | G4 G2 |
 V:A
-d4 B2 | d4 B2 | "D7"c2 B2 A2 | "G"G6 |]
+!f!d4 B2 | !p!d4 B2 | "D7"!mf!c2 B2 A2 | "G"G6 |]
 V:B
-G4 G2 | G4 D2 | A2 G2 F2 | B,6 |]`,
+!f!G4 G2 | !p!G4 D2 | !mf!A2 G2 F2 | B,6 |]`,
   },
   {
     id: 'zw-alle-voegel',
@@ -427,17 +427,17 @@ M:4/4
 L:1/8
 K:F
 V:A
-F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 | A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 |
+!p!F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 | A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 !mp!A2 |
 V:B
-C2 | E2 D2 G2 F2 | E4 C2 F2 | F2 F2 F2 A2 | D4 F2 F2 |
+!p!C2 | E2 D2 G2 F2 | E4 C2 F2 | F2 F2 F2 A2 | D4 F2 !mp!F2 |
 V:A
 A2 A2 "Bb"B2 "F"A2 | "C"G6 "F"F2 | "C"G2 "F"F2 "Bb"B2 "F"A2 | "C"G4 "F"F2 A2 |
 V:B
 F2 F2 D2 F2 | E6 C2 | E2 D2 G2 F2 | E4 C2 F2 |
 V:A
-A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 | A2 A2 "Bb"B2 "F"A2 | "C7"G2 G2 "F"F2 |]
+A2 A2 "Bb"d2 "F"c2 | "Bb"B4 "F"A2 A2 | !diminuendo(!A2 A2 "Bb"B2 "F"!diminuendo)!A2 | "C7"!p!G2 G2 "F"F2 |]
 V:B
-F2 F2 F2 A2 | D4 F2 F2 | F2 F2 D2 F2 | E2 E2 A,2 |]`,
+F2 F2 F2 A2 | D4 F2 F2 | !diminuendo(!F2 F2 D2 !diminuendo)!F2 | !p!E2 E2 A,2 |]`,
   },
   {
     id: 'zw-gedanken-frei',
@@ -929,33 +929,33 @@ M:2/4
 L:1/8
 K:C
 V:A
-"C"C C E E | G G E2 | "G7"F F D D | B, B, G,2 |
+"C"!p!C C E E | G G E2 | "G7"F F D D | B, B, G,2 |
 V:B
-G, G, C C | E E C2 | D D B, B, | G, G, G,2 |
+!p!G, G, C C | E E C2 | D D B, B, | G, G, G,2 |
 V:A
 "C"C C E E | G G E2 | "D7"c c ^F F | "G"G2 z2 |
 V:B
 G, G, C C | E E C2 | A A D D | B,2 z2 |
 V:A
-"C"C C E E | G G E2 | "G7"F F D D | B, B, G,2 |
+"C"!pp!C C E E | G G E2 | "G7"F F D D | B, B, G,2 |
 V:B
-G, G, C C | E E C2 | D D B, B, | G, G, G,2 |
+!pp!G, G, C C | E E C2 | D D B, B, | G, G, G,2 |
 V:A
-"C"C C E E | G G E2 | "D7"c c ^F F | "G"G z "^Bumm!"G2 |
+"C"C C E E | G G E2 | "D7"c c ^F F | "G"G z "^Bumm!"!ff!G2 |
 V:B
-G, G, C C | E E C2 | A A D D | B, z D2 |
+G, G, C C | E E C2 | A A D D | B, z !ff!D2 |
 V:A
-"C"CC/C/ EE/E/ | GG/G/ E2 | "G7"FF/F/ DD/D/ | B,B,/B,/ G,2 |
+"C"!mf!CC/C/ EE/E/ | GG/G/ E2 | "G7"FF/F/ DD/D/ | B,B,/B,/ G,2 |
 V:B
-G,G,/G,/ CC/C/ | EE/E/ C2 | DD/D/ B,B,/B,/ | G,G,/G,/ G,2 |
+!mf!G,G,/G,/ CC/C/ | EE/E/ C2 | DD/D/ B,B,/B,/ | G,G,/G,/ G,2 |
 V:A
 "C"CC/C/ EE/E/ | GG/G/ E2 | "D7"cB/A/ ^FA | "G"G2 z G |
 V:B
 G,G,/G,/ CC/C/ | EE/E/ C2 | AG/^F/ DF | B,2 z B, |
 V:A
-"C"EE/G/ c G | "F"A/G/F "C"E2 | "G7"D/E/F D B, | "C"C2 z2 |]
+"C"!f!EE/G/ c G | "F"A/G/F "C"E2 | "G7"D/E/F D B, | "C"C2 z2 |]
 V:B
-CC/E/ G E | F/E/D C2 | B,/C/D B, G, | C2 z2 |]`,
+!f!CC/E/ G E | F/E/D C2 | B,/C/D B, G, | C2 z2 |]`,
   },
   {
     id: 'zw-bergkoenig',
@@ -973,29 +973,29 @@ M:4/4
 L:1/8
 K:C
 V:A
-"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
+"Am"!p!A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
 V:B
-A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | C2 G2 C2 z2 |
+!p!A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | C2 G2 C2 z2 |
 V:A
 "Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
 V:B
 A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | C2 G2 C2 z2 |
+V:A
+"E"!mp!E^F ^GA B^G B2 | c^G c2 B^G B2 | E^F ^GA B^G B2 | c^G c2 B2 z2 |
+V:B
+!mp!E2 B,2 E2 B,2 | E2 B,2 E2 B,2 | E2 B,2 E2 B,2 | E2 B,2 E2 z2 |
 V:A
 "E"E^F ^GA B^G B2 | c^G c2 B^G B2 | E^F ^GA B^G B2 | c^G c2 B2 z2 |
 V:B
 E2 B,2 E2 B,2 | E2 B,2 E2 B,2 | E2 B,2 E2 B,2 | E2 B,2 E2 z2 |
 V:A
-"E"E^F ^GA B^G B2 | c^G c2 B^G B2 | E^F ^GA B^G B2 | c^G c2 B2 z2 |
+"Am"!mf!A,B, CD EC E2 | _EB, E2 D_B, D2 | !crescendo(!A,B, CD EC EA | "C"GE CE !crescendo)!G2 z2 |
 V:B
-E2 B,2 E2 B,2 | E2 B,2 E2 B,2 | E2 B,2 E2 B,2 | E2 B,2 E2 z2 |
+!mf!A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | !crescendo(!A,2 E2 A,2 E2 | C2 G2 !crescendo)!C2 z2 |
 V:A
-"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE G2 z2 |
+"Am"!f!A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE "Am"!ff!A,2 z2 |]
 V:B
-A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | C2 G2 C2 z2 |
-V:A
-"Am"A,B, CD EC E2 | _EB, E2 D_B, D2 | A,B, CD EC EA | "C"GE CE "Am"A,2 z2 |]
-V:B
-A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | C2 G2 A,2 z2 |]`,
+!f!A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | A,2 E2 A,2 E2 | C2 G2 !ff!A,2 z2 |]`,
   },
   {
     id: 'zw-fink-fanfare',
@@ -1013,25 +1013,25 @@ M:4/4
 L:1/8
 K:C
 V:A
-"C"G3 G G2 c2 | G2 E2 C4 | "F"A3 A A2 c2 | "G"G6 z2 |
+"C"!f!G3 G G2 c2 | G2 E2 C4 | "F"A3 A A2 c2 | "G"G6 z2 |
 V:B
-E3 E E2 G2 | E2 C2 G,4 | F3 F F2 A2 | D6 z2 |
+!f!E3 E E2 G2 | E2 C2 G,4 | F3 F F2 A2 | D6 z2 |
 V:A
 "C"G3 G G2 c2 | G2 E2 E4 | "Dm"F3 E "G7"D2 G2 | "C"C6 z2 |
 V:B
 E3 E E2 G2 | E2 C2 C4 | D3 C B,2 B,2 | C6 z2 |
 V:A
-"F"A3 G F2 A2 | "C"G3 F E2 C2 | "G7"D3 E D2 B,2 | "C"C2 E2 G4 |
+"F"!mp!A3 G F2 A2 | "C"G3 F E2 C2 | "G7"D3 E D2 B,2 | "C"C2 E2 G4 |
 V:B
-F3 E C2 F2 | E3 D C2 G,2 | B,3 C B,2 G,2 | G,2 C2 E4 |
+!mp!F3 E C2 F2 | E3 D C2 G,2 | B,3 C B,2 G,2 | G,2 C2 E4 |
 V:A
-"F"A3 G F2 A2 | "C"G2 c2 G2 E2 | "D7"^F3 E F2 A2 | "G"G4 z2 G2 |
+"F"A3 G F2 A2 | "C"G2 c2 G2 E2 | "D7"!crescendo(!^F3 E F2 A2 | "G"G4 z2 !crescendo)!G2 |
 V:B
-F3 E C2 F2 | E2 G2 E2 C2 | D3 C D2 ^F2 | D4 z2 D2 |
+F3 E C2 F2 | E2 G2 E2 C2 | !crescendo(!D3 C D2 ^F2 | D4 z2 !crescendo)!D2 |
 V:A
-"C"G3 G G2 c2 | G2 E2 C4 | "F"A3 A A2 c2 | "G"B2 A2 G4 |
+"C"!f!G3 G G2 c2 | G2 E2 C4 | "F"A3 A A2 c2 | "G"B2 A2 G4 |
 V:B
-E3 E E2 G2 | E2 C2 G,4 | F3 F F2 A2 | G2 F2 D4 |
+!f!E3 E E2 G2 | E2 C2 G,4 | F3 F F2 A2 | G2 F2 D4 |
 V:A
 "C"G3 G c2 G2 | "F"A2 c2 "G7"B2 d2 | "C"c3 G E2 G2 | c6 z2 |]
 V:B
@@ -1053,29 +1053,29 @@ M:6/8
 L:1/8
 K:F
 V:A
-"Dm"D2 D DEF | "A7"E2 E E3 | "Dm"F2 F FGA | "Gm"G3 "A7"E3 |
+"Dm"!p!D2 D DEF | "A7"E2 E E3 | "Dm"F2 F FGA | "Gm"G3 "A7"E3 |
 V:B
-A,2 A, A,CD | ^C2 C C3 | D2 D DEF | D3 ^C3 |
+!p!A,2 A, A,CD | ^C2 C C3 | D2 D DEF | D3 ^C3 |
 V:A
 "Dm"A2 A AGF | "Gm"B2 A G3 | "A7"A2 G E^CE | "Dm"D6 |
 V:B
 F2 F FED | G2 F D3 | ^C2 C CA,C | A,6 |
 V:A
-"F"c2 c cBA | "C"G2 G G3 | "Bb"B2 B BAG | "F"F2 F F3 |
+"F"!f!c2 c cBA | "C"G2 G G3 | "Bb"B2 B BAG | "F"F2 F F3 |
 V:B
-A2 A AGF | E2 E E3 | D2 D DCB, | A,2 A, A,3 |
+!f!A2 A AGF | E2 E E3 | D2 D DCB, | A,2 A, A,3 |
 V:A
 "Gm"G2 A B2 G | "Dm"A2 G F2 D | "A7"E2 F E2 ^C | "Dm"D3 A3 |
 V:B
 B,2 C D2 B, | F2 E D2 A, | ^C2 D C2 A, | A,3 F3 |
 V:A
-"Dm"D2 D DEF | "A7"E2 E E3 | "Dm"F2 F FGA | "Gm"B3 "A7"A3 |
+"Dm"!p!D2 D DEF | "A7"E2 E E3 | "Dm"!crescendo(!F2 F FGA | "Gm"B3 "A7"!crescendo)!A3 |
 V:B
-A,2 A, A,CD | ^C2 C C3 | D2 D DEF | G3 E3 |
+!p!A,2 A, A,CD | ^C2 C C3 | !crescendo(!D2 D DEF | G3 !crescendo)!E3 |
 V:A
-"Dm"d2 A F2 A | "Gm"B2 A G2 F | "A7"E2 F E2 ^C | "Dm"D6 |]
+"Dm"!f!d2 A F2 A | "Gm"B2 A G2 F | "A7"E2 F E2 ^C | "Dm"D6 |]
 V:B
-F2 F D2 F | G2 F D2 D | ^C2 D C2 A, | D6 |]`,
+!f!F2 F D2 F | G2 F D2 D | ^C2 D C2 A, | D6 |]`,
   },
   {
     id: 'zw-raketen-rock',

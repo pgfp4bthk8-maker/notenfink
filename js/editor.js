@@ -6,9 +6,10 @@
 
 import { getState, mutate, updatePiece, deletePiece, addPiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceTranspose, pieceSong, durName, isBar, BAR_KINDS, jumpProblems,
+  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceTranspose, pieceSong, durName, isBar, BAR_KINDS, jumpProblems, DYN_LEVELS, hairpins,
 } from './pieces.js';
 import { JUMPS } from './jumps.js';
+import { STEPS as LOUD_STEPS } from './signs.js';
 // Im Editor stehen die Namen so, wie geschrieben (rawNoteName): beim Euphonium-Profil verschiebt noteName() sonst
 import { rawNoteName as noteName } from './pitch.js';
 import { formatChord, chordFromInput, keyChords, sameChord, prefersFlats } from './chords.js';
@@ -82,6 +83,7 @@ export function viewEditor(root, id) {
   const notation = loadSettings().notation;
   let sel = null;          // ausgewählte Note (Index) oder null = am Ende anfügen
   let chordsOpen = false;  // Akkord-Knöpfe über der Klaviatur (seit 0.70.0)
+  let dynOpen = false;     // Lautstärke-Knöpfe über der Klaviatur (seit 0.92.0)
   let insert = false;      // Einfügen vor der ausgewählten Note statt überschreiben
   let dur = 4, dotted = false, tri = false;   // tri: Triole (drei Noten in der Zeit von zwei)
   const history = [];
@@ -119,12 +121,16 @@ export function viewEditor(root, id) {
           <button class="tool" id="ed-bar" type="button" title="Taktstrich wie im Heft – die App prüft dann, ob jeder Takt stimmt">Taktstrich |</button>
           <button class="tool" id="ed-barsel" type="button" title="Wiederholung, Klammer oder Sprung am Taktstrich nach der ausgewählten Note">‖ Zeichen am Taktstrich</button>
           <button class="tool" id="ed-enh" type="button" title="Schwarze Taste als ♯ oder ♭ schreiben">♯/♭</button>
-          <button class="tool" id="ed-chord" type="button" title="Akkord für die Klavierbegleitung">Akkord</button>
           <button class="tool" id="ed-insert" type="button" title="Neue Noten vor der ausgewählten einfügen">Einfügen</button>
           <button class="tool" id="ed-del" type="button">⌫ Löschen</button>
           <button class="tool" id="ed-undo" type="button">↶ Zurück</button>
         </div>
+        <div class="ed-tools ed-over"><span class="ed-lbl">Zur Note dazu:</span>
+          <button class="tool" id="ed-chord" type="button" title="Akkord-Namen über die Note schreiben, zum Begleiten mit Klavier oder Gitarre">${inst().grip === 'gitarre' ? '🎸' : '🎹'} Akkord <small>C, G7 …</small></button>
+          <button class="tool" id="ed-loud" type="button" title="Lautstärke-Zeichen: leise, laut, lauter werden, leiser werden">🔊 Laut / leise <small><i class="dyn-sign">p f</i></small></button>
+        </div>
         <div class="ed-chords" id="ed-chords" role="group" aria-label="Akkord" hidden></div>
+        <div class="ed-chords ed-dyn" id="ed-dyn" role="group" aria-label="Lautstärke" hidden></div>
         <div class="keys" id="ed-keys">${keyboardHtml(keyRange(piece))}</div>
       </div>
       <div class="ed-foot">
@@ -138,6 +144,7 @@ export function viewEditor(root, id) {
       <p class="muted small ed-note">Wird automatisch gespeichert – nur auf diesem Gerät und in der Sicherung, nirgends sonst.
         Bitte Noten aus Heften nur abtippen, nicht fotografieren oder scannen.
         Tipp: Eine Note in der Vorschau antippen, um sie zu ändern.
+        Akkorde für die Begleitung: Note antippen, dann „Akkord“.
         Wer am Ende jedes Takts „Taktstrich |“ tippt, bekommt jeden Takt geprüft: Falsche Takte werden rot.
         Wiederholungen, Klammern und Sprünge (D.C., D.S., Fine, Coda): Taktstrich antippen – oder die Note davor antippen und „‖ Zeichen am Taktstrich“.</p>
     </main>`;
@@ -259,6 +266,7 @@ export function viewEditor(root, id) {
     $('#ed-keys').hidden = selBar();   // Platz für die Leiste: Klaviatur aus, solange ein Taktstrich ausgewählt ist
     ops.innerHTML = selBar() ? barOpsHtml(piece.notes[sel]) : '';
     renderChords();
+    renderDyn();
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { sel = null; insert = false; render(); });
     const empty = !hasTones();
@@ -283,7 +291,28 @@ export function viewEditor(root, id) {
     box.innerHTML = `<span class="ed-lbl">${x ? `Akkord über Note ${noteNo(t)} (${x.m === null ? 'Pause' : esc(noteName(x.m))})` : 'Erst eine Note eingeben, dann den Akkord.'}</span>
       ${list.map((c) => btn(`data-ch="${esc(c)}"`, showChord(c), !!x && sameChord(c, x.ch))).join('')}
       ${btn('data-ch=""', 'Kein Akkord', !!x && !x.ch)}
-      <button class="tool" type="button" id="ed-chord-other"${x ? '' : ' disabled'}>Anderer …</button>`;
+      <button class="tool" type="button" id="ed-chord-other"${x ? '' : ' disabled'}>Anderer …</button>
+      <span class="muted small ed-dynhint">Beim Üben siehst du die Akkorde, wenn unter „Einstellen“ der Schalter „Akkorde“ an ist.</span>`;
+  }
+  // Lautstärke-Zeichen (seit 0.92.0): stehen an der ausgewählten, sonst an der letzten Note; Pausen haben keine
+  function renderDyn() {
+    const open = dynOpen && !selBar();
+    const box = $('#ed-dyn'), b = $('#ed-loud');
+    b.classList.toggle('on', open);
+    b.setAttribute('aria-expanded', String(open));
+    b.disabled = selBar();
+    box.hidden = !open;
+    if (!open) { box.innerHTML = ''; return; }
+    const t = target(), x = t === null ? null : piece.notes[t], ok = !!x && x.m !== null;
+    const btn = (attr, label, on, title, off) => `<button class="tool${on ? ' on' : ''}" type="button" ${attr} aria-pressed="${!!on}" title="${esc(title)}"${ok && !off ? '' : ' disabled'}>${label}</button>`;
+    const inside = ok && (x.hpEnd || hairpins(piece.notes).some((h) => h.from < t && h.to >= t));
+    const lonely = ok && x.hp && !hairpins(piece.notes).some((h) => h.from === t);
+    box.innerHTML = `<span class="ed-lbl">${ok ? `Lautstärke ab Note ${noteNo(t)} (${esc(noteName(x.m))})` : x ? 'An einer Pause steht kein Lautstärke-Zeichen. Tippe eine Note an.' : 'Erst eine Note eingeben, dann das Zeichen.'}</span>
+      ${DYN_LEVELS.map((d) => { const s = LOUD_STEPS.find((q) => q.id === d); return btn(`data-dyn="${d}"`, `<i class="dyn-sign">${d}</i>`, ok && x.dyn === d, `${s.name}: ${s.say}`); }).join('')}
+      ${btn('data-hp="&lt;"', '&lt; lauter werden', ok && x.hp === '<', 'Crescendo beginnt an dieser Note')}
+      ${btn('data-hp="&gt;"', '&gt; leiser werden', ok && x.hp === '>', 'Decrescendo beginnt an dieser Note')}
+      ${btn('data-hpend="1"', 'Gabel endet hier', ok && x.hpEnd, 'Letzte Note der Gabel', !inside)}
+      <span class="muted small ed-dynhint">${lonely ? 'Die Gabel erscheint, sobald die nächste Note da ist.' : ok && x.dyn ? `<b>${x.dyn}</b> heißt ${esc(LOUD_STEPS.find((q) => q.id === x.dyn).say)}. Nochmal antippen nimmt es weg.` : 'Eine Gabel geht bis zum nächsten Zeichen oder bis „Gabel endet hier“.'}</span>`;
   }
   // Taktstrich geht hinter einer Note, nie doppelt. Seit 0.64.0 auch ganz am Anfang (vor der ersten Note, für ‖:).
   function barPos() {
@@ -498,7 +527,7 @@ export function viewEditor(root, id) {
     } else if (sel !== null) {
       const x = piece.notes[sel];
       x.m = m;
-      if (m === null) { delete x.tie; delete x.sp; }
+      if (m === null) ['tie', 'sp', 'dyn', 'hp', 'hpEnd'].forEach((k) => delete x[k]);
       sel = sel + 1 < piece.notes.length ? sel + 1 : null;
     } else {
       const x = { m }; applyDur(x);
@@ -560,7 +589,17 @@ export function viewEditor(root, id) {
     if (ch) x.ch = ch; else delete x.ch;
     changed();
   }
-  $('#ed-chord').addEventListener('click', () => { chordsOpen = !chordsOpen; render(); });
+  $('#ed-chord').addEventListener('click', () => { chordsOpen = !chordsOpen; dynOpen = false; render(); });
+  $('#ed-loud').addEventListener('click', () => { dynOpen = !dynOpen; chordsOpen = false; render(); });
+  $('#ed-dyn').addEventListener('click', (e) => {
+    const b = e.target.closest('button'), t = target();
+    if (!b || t === null || piece.notes[t].m === null) return;
+    const x = piece.notes[t];
+    const [k, v] = b.dataset.dyn ? ['dyn', b.dataset.dyn] : b.dataset.hp ? ['hp', b.dataset.hp] : ['hpEnd', true];
+    snapshot();
+    if (x[k] === v) delete x[k]; else x[k] = v;
+    changed();
+  });
   $('#ed-chords').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     const t = target();
