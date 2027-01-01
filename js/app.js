@@ -80,13 +80,13 @@ import { viewPrint } from './print-view.js';
 import { viewSync } from './sync-view.js';
 import { placeSong, newTones } from './song-path.js';
 import { switchHtml } from './practice-bar.js';
-import { pickSong, doneToday, evenDay, weekDots, isSongId, pieceKey } from './today.js';
+import { pickSong, suggestSongs, doneToday, evenDay, weekDots, isSongId, pieceKey } from './today.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.89.0';
+export const APP_VERSION = '0.90.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -641,7 +641,7 @@ function viewHome(earn = true) {
     </header>
     ${storageBanner()}
     <main class="home">
-      ${p ? `${placeCard(p, d)}${weekCard(p, d)}${waySeg(p)}${planHtml(p, d)}${news ? news.html : ''}${isDrums() ? '' : todoHome(p, d)}${quickHtml(p, d)}` : '<p><a class="btn" href="#/lieder">Zu den Liedern</a></p>'}
+      ${p ? `${placeCard(p, d)}${weekCard(p, d)}${waySeg(p)}${planHtml(p, d)}${planSteps(p, d).every((s) => s.done) ? fitHtml(p, d) : ''}${news ? news.html : ''}${isDrums() ? '' : todoHome(p, d)}${quickHtml(p, d)}` : '<p><a class="btn" href="#/lieder">Zu den Liedern</a></p>'}
     </main>
     ${b.level === 'alert' ? `<p class="backup-due"><a href="#/einstellungen?sicherung">${b.at ? `Seit ${b.days} Tagen nicht gesichert` : 'Noch nie gesichert'} – jetzt unter Einstellungen eine Sicherung speichern.</a></p>` : ''}
     <footer class="foot">Notenfink ${APP_VERSION} · Noten für ${esc(instLabel(instrument))} · <a href="#/neu">✨ Was ist neu?</a></footer>`;
@@ -789,6 +789,29 @@ function songRow(x, p, d) {
       <span class="card-meta">${meta}${newMark(x)}${x.orch ? '<span class="sg-orch">🎻 Mit Orchester</span>' : ''}</span></span>
     ${x.empty || !p ? '' : `<span class="sg-stars">${more.length ? '<small>A</small> ' : ''}${starsHtml(stars(x.id))}${more.map((v) => `<br><small>${v.v === 'C' ? 'Bass' : v.v}</small> ${starsHtml(stars(v.id))}`).join('')}</span>`}</a>`;
 }
+// „Passt jetzt zu dir“ (seit 0.90.0): drei Lieder nach dem Lernstand, Auswahl in today.js; oben in „Für dich“ und auf „Heute“, wenn der Plan geschafft ist
+const FIT_KIND = { safe: ['😊', 'Klappt bestimmt'], fit: ['🎯', 'Genau richtig'], goal: ['🚀', 'Dein Ziel'] };
+// Weihnachtslieder nur von November bis 6. Januar vorschlagen
+const xmasSongs = (t = new Date()) => t.getMonth() >= 10 || (t.getMonth() === 0 && t.getDate() <= 6);
+const isXmas = (x) => /tochter-zion/.test(x.id) || (songById(x.id.replace(/^(bg-|zw-)/, '').replace(/-[abc]$/, '')) || {}).group === 'weihnachten';
+function fitSongs(p, d) {
+  const acc = strumming(p), items = songItems(d).filter((x) => (acc ? x.group === 'acc' : !['acc', 'duo', 'trio', 'meine'].includes(x.group)) && (xmasSongs() || !isXmas(x)));
+  return suggestSongs(d, p.id, items, isDrums() ? drumState(p).unlocked : acc ? accState(p).unlocked : unlockedStage(p), { canon: canonId });
+}
+function fitWhy(x, p) {
+  const s = x.item.stage, names = isDrums() ? DRUM_STAGES : strumming(p) ? ACC_STAGES : STAGES;
+  if (x.kind === 'goal') return x.item.neu ? `Hier lernst du: ${esc(x.item.neu.replace(/^neu: /, ''))}` : s > x.level ? `Stufe ${s}: ${esc(names[s - 1].title)}` : x.stars ? 'Hol dir den 3. Stern' : 'Das fehlt dir noch';
+  if (x.old) return 'Kannst du schon, war lange nicht dran';
+  if (x.stars) return `Dir fehlt noch ${x.stars >= 2 ? 'der 3. Stern' : x.stars >= 1 ? 'der 2. Stern' : 'der 1. Stern'}`;
+  return x.kind === 'safe' ? 'Alles daran kennst du schon' : x.played ? 'Schon angefangen, bleib dran' : x.item.stage === x.level ? 'Passt zu deiner Stufe' : 'Das kannst du jetzt schaffen';
+}
+function fitHtml(p, d) {
+  const list = p ? fitSongs(p, d) : [];
+  return list.length ? `<section class="ft"><h2>${finchSvg(34, 'happy')} Passt jetzt zu dir</h2><div class="ft-cards">${list.map((x) => `<a class="card ft-card ft-${x.kind}" href="${x.item.href}">
+      <span class="ft-kind">${FIT_KIND[x.kind][0]} ${FIT_KIND[x.kind][1]}</span><span class="card-title">${esc(x.item.title)}</span>
+      <span class="ft-why">${fitWhy(x, p)}</span>${x.item.orch ? '<span class="sg-orch">🎻 Mit Orchester</span>' : ''}
+      <span class="ft-end"><small>Stufe ${x.item.stage}</small>${starsHtml(x.stars)}</span></a>`).join('')}</div></section>` : '';
+}
 // Kurze Namen für die Filter; Text steht über der Liste
 const FILTERS = {
   dich: ['Für dich', ''], alle: ['Alle', 'Von leicht nach schwer. Probieren darfst du jedes Stück.'],
@@ -829,7 +852,7 @@ function viewSongs() {
     <div class="sg-filter" role="group" aria-label="Auswahl">${keys.map((k) => `<button class="chip" type="button" data-f="${k}">${FILTERS[k][0]}</button>`).join('')}</div>
     <main class="home" id="sg-list"></main>`;
   const draw = () => {
-    app.querySelector('#sg-list').innerHTML = `<section>${listHtml()}</section>`;
+    app.querySelector('#sg-list').innerHTML = `${songFilter === 'dich' ? fitHtml(p, d) : ''}<section>${listHtml()}</section>`;
     app.querySelectorAll('[data-f]').forEach((b) => { const on = b.dataset.f === songFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     if (p) markTodoCards(p);
   };
