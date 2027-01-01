@@ -180,11 +180,15 @@ const FILE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 
  * Akkord mit den Gitarrenklängen anschlagen (nur auf Fingertipp – nie während das Kind spielt, Regel 2).
  * → { play(shape), prepare(shapes), pattern(list), stop(), close() }; play und prepare müssen im Fingertipp aufgerufen werden (Safari).
  */
+const AHEAD_S = 2.5;   // mehr als eine Sekunde: so selten laufen Zeitgeber im Hintergrund
+
 export function createStrummer() {
   let ctx = null;
   const buffers = new Map();
-  let nodes = [], rate = 1;
-  const stop = () => { nodes.forEach((n) => { try { n.stop(); } catch (e) { /* schon aus */ } }); nodes = []; };
+  let nodes = [], rate = 1, feed = 0;
+  // Ton merken, solange er klingt; danach abhängen, damit sich bei langen Stücken nichts ansammelt
+  const keep = (s, last) => { nodes.push(s); s.onended = () => { nodes = nodes.filter((n) => n !== s); last.disconnect(); }; };
+  const stop = () => { clearInterval(feed); nodes.forEach((n) => { try { n.stop(); } catch (e) { /* schon aus */ } }); nodes = []; };
   async function load(sounding) {
     if (buffers.has(sounding)) return buffers.get(sounding);
     const url = `./sounds/${inst().sounds}/${FILE_NAMES[sounding % 12]}${Math.floor(sounding / 12) - 1}.mp3`;
@@ -207,7 +211,7 @@ export function createStrummer() {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.6; g.gain.value = 0.5;
     s.buffer = b; s.connect(f).connect(g).connect(ctx.destination); s.start(t);
-    nodes.push(s);
+    keep(s, g);
   };
   const sounding = (sh) => shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 79);
   return {
@@ -215,13 +219,14 @@ export function createStrummer() {
     capo(n) { rate = 2 ** (n / 12); },
     /** Klänge laden, bevor ein Muster läuft (seit 0.89.0) */
     async prepare(shapes) { if (open()) await Promise.all(shapes.flatMap(sounding).map(load)); },
-    /** Anschläge einplanen: [{ at (performance.now()), shape, up, accent, mute }] – ein neuer Anschlag dämpft den vorigen */
+    /** Anschläge einplanen: [{ at (performance.now()), shape, up, accent, mute }] – ein neuer Anschlag dämpft den vorigen.
+     * Immer nur AHEAD_S voraus (seit 0.104.1): ein ganzes Lied auf einmal waren bis 2000 Töne, damit stotterte das iPad. */
     pattern(list) {
       if (!ctx) return;
       stop();
       const accents = list.some((x) => x.accent);
       const off = ctx.currentTime - performance.now() / 1000 - Math.min(0.15, (ctx.outputLatency || 0) + (ctx.baseLatency || 0));
-      list.forEach((x, n) => {
+      const plan = (x, n) => {
         const t = x.at / 1000 + off, next = list[n + 1] ? list[n + 1].at / 1000 + off : t + 2.2;
         if (t < ctx.currentTime) return;
         const ms = x.up ? sounding(x.shape).slice(-4).reverse() : sounding(x.shape);
@@ -239,9 +244,16 @@ export function createStrummer() {
           s.connect(g).connect(ctx.destination);
           s.start(on);
           s.stop(end + 0.06);
-          nodes.push(s);
+          keep(s, g);
         });
-      });
+      };
+      let n = 0;
+      const more = () => {
+        while (ctx && n < list.length && list[n].at / 1000 + off < ctx.currentTime + AHEAD_S) { plan(list[n], n); n++; }
+        if (!ctx || n >= list.length) clearInterval(feed);
+      };
+      feed = setInterval(more, 250);
+      more();
     },
     async play(sh) {
       if (!sh || !open()) return;
@@ -258,7 +270,7 @@ export function createStrummer() {
         s.connect(g).connect(ctx.destination);
         s.start(t + k * 0.03);
         s.stop(t + k * 0.03 + Math.min(2.2, b.duration / rate));
-        nodes.push(s);
+        keep(s, g);
       });
     },
     stop,

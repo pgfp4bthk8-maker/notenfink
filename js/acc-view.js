@@ -291,8 +291,9 @@ export function viewAccompany(root, env) {
   // Pfeil-Zeile, die beim Spielen in der Leiste mitläuft: Das Plektrum pendelt, auf der Zahl nach unten, auf „und“ nach oben
   if (patBeats) {
     $('#metro').insertAdjacentHTML('afterend', `<div class="sm-live" id="sm-live" hidden>${patternHtml(pattern, patBeats)}<i class="sm-plek" aria-hidden="true"></i></div>`);
-    cleanup.push(() => cancelAnimationFrame(live));
+    cleanup.push(() => { cancelAnimationFrame(live); if (liveSize) liveSize.disconnect(); });
   }
+  let liveSize = null;
   function runLive(g) {
     const el = $('#sm-live');
     if (!el) return;
@@ -301,13 +302,18 @@ export function viewAccompany(root, env) {
     if (!g) return;
     const cells = [...el.querySelectorAll('.sm-cell')], plek = el.querySelector('.sm-plek'), e8 = (acc.cell * 4 * g.beatMs) / player.beats.len, six = patBeats === 6;
     const first = acc.pickup || 0;   // Zellen im Auftakt: das Muster zählt ab dem ersten vollen Takt
-    let last = -1;
+    let last = -1, at = [];
+    const measure = () => { at = cells.map((c) => [c.offsetLeft + c.offsetWidth / 2 - 9, c.offsetTop - cells[0].offsetTop]); };
+    if (liveSize) liveSize.disconnect();
+    liveSize = new ResizeObserver(measure);
+    liveSize.observe(el);
+    measure();
     const tick = () => {
       if (!grid) return;
       const e = (performance.now() - g.musicAt) / e8 - first, k = ((Math.floor(e + 0.25) % cells.length) + cells.length) % cells.length;
       if (k !== last) { cells.forEach((c, i) => c.classList.toggle('now', i === k)); last = k; }
       const c = cells[k];
-      plek.style.transform = `translate(${c.offsetLeft + c.offsetWidth / 2 - 9}px, ${(six ? Math.sin(Math.PI * (e - Math.floor(e))) * (c.classList.contains('up') ? -9 : c.classList.contains('air') ? 0 : 9) : Math.sin(Math.PI * e) * 9).toFixed(1)}px)`;
+      plek.style.transform = `translate(${at[k][0]}px, ${(at[k][1] + (six ? Math.sin(Math.PI * (e - Math.floor(e))) * (c.classList.contains('up') ? -9 : c.classList.contains('air') ? 0 : 9) : Math.sin(Math.PI * e) * 9)).toFixed(1)}px)`;
       live = requestAnimationFrame(tick);
     };
     tick();
