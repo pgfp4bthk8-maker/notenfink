@@ -10,6 +10,7 @@ import { finchSvg } from './finch.js';
 import { LEVELS } from './judge.js';
 import { loadSettings, songTempo } from './settings.js';
 import { practiceHtml, choiceHtml, wirePractice } from './practice-bar.js';
+import { loudTip } from './signs.js';
 import { createClicker, countInClicks } from './click.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { DRUM_STAGES, DRUM_TYPES, DRUM_PIECES, DRUM_RUNS, drumState, drumProgress, drumUnlock, setDrumStage, drumExerciseId, makeDrum, createHitFinder, judgeHits } from './drums.js';
@@ -47,10 +48,10 @@ export function createDrumKit() {
       if (!ctx) return;
       const lat = ctx.outputLatency || ctx.baseLatency || 0;
       const base = ctx.currentTime - performance.now() / 1000 - lat;
-      list.forEach(({ at, hit }) => [...hit].forEach((k) => {
+      list.forEach(({ at, hit, vol = 1 }) => [...hit].forEach((k) => {
         const s = ctx.createBufferSource(), g = ctx.createGain();
         s.buffer = buf[k];
-        g.gain.value = k === 'H' ? 0.35 : 3;
+        g.gain.value = (k === 'H' ? 0.35 : 3) * vol;
         let node = s;
         if (k === 'H') { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; s.connect(f); node = f; }
         node.connect(g).connect(out);
@@ -101,7 +102,7 @@ export function viewDrum(root, env) {
   const p = env.profile;
   const piece = /^tr-st-/.test(env.id);
   if (!seedOf.has(env.id)) seedOf.set(env.id, 1 + Math.floor(Math.random() * 1e6));
-  const song = makeDrum(env.id, seedOf.get(env.id));
+  const song = makeDrum(env.id, seedOf.get(env.id), { loud: !env.test });
   if (!song) { location.replace('#/'); return () => {}; }
   const test = env.test || null;   // Einstiegstest (placement.js): { title, done(ok, total) } – speichert nichts
   const tapping = !test && modeOf.now === 'tippen';
@@ -113,7 +114,7 @@ export function viewDrum(root, env) {
     sheet: `<h3>Wie spielst du?</h3>${choiceHtml([{ id: 'trommel', label: '🥁 Trommeln', sub: 'die App hört zu, mit Sternen' }, { id: 'tippen', label: '👆 Tippen', sub: 'leise auf dem Bildschirm, ohne Sterne' }], tapping ? 'tippen' : 'trommel', 'mode')}`,
     tempo: test ? TEMPO_START : songTempo(p.id, env.id, TEMPO_START),
   })}
-    <div class="song-tips"><p class="ex-tip">${tapping ? '👆 Tippe mit beiden Händen auf die zwei Flächen unten.' : '🥁 Schlag genau dann, wenn der Ball landet. Die App hört, <b>wann</b> du schlägst.'}${song.set ? ' Noten übereinander schlägst du gleichzeitig.' : ' R = rechte Hand, L = linke Hand.'}</p></div>
+    <div class="song-tips"><p class="ex-tip">${tapping ? '👆 Tippe mit beiden Händen auf die zwei Flächen unten.' : '🥁 Schlag genau dann, wenn der Ball landet. Die App hört, <b>wann</b> du schlägst.'}${song.set ? ' Noten übereinander schlägst du gleichzeitig.' : ' R = rechte Hand, L = linke Hand.'}</p>${loudTip(song.abc)}</div>
     <main class="sheet acc-sheet drum-sheet"><div id="notes"></div></main>
     <p class="info">${esc(song.meter)}-Takt · Zuhören: ${tapping ? 'Tippen' : env.settings.listen ? `an (${esc(LEVELS[level].name)})` : 'aus'}${env.sim ? ' · <b>Simulation</b>' : ''}<br><span class="src">Von Notenfink</span></p>
     ${tapping ? '<div class="drum-pads" id="pads"><div class="drum-pad" data-pad="L">Links</div><div class="drum-pad" data-pad="R">Rechts</div></div>' : ''}
@@ -143,7 +144,7 @@ export function viewDrum(root, env) {
       stopMetro = startMetro($('#metro'), g, { keepRunning: env.settings.metro });
       if (env.settings.countClick) clicker.schedule(countInClicks(g));
       const wholeMs = (g.beatMs * 4) / player.beats.len;
-      const list = song.hits.map((h) => ({ hit: h.hit, at: g.musicAt + h.pos * wholeMs, gapMs: h.gap * wholeMs }));
+      const list = song.hits.map((h) => ({ hit: h.hit, vol: h.vol, at: g.musicAt + h.pos * wholeMs, gapMs: h.gap * wholeMs }));
       if (demo) { kit.schedule(list); return; }
       if (tapping || listener) plan(list);
     },

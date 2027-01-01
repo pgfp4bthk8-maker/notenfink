@@ -39,6 +39,9 @@ import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
 import { viewBlitz } from './blitz-view.js';
+import { viewInstrument, instGameTitle, instGameHref, partsId, aboutTitle } from './instrument-view.js';
+import { mapHtml, wireMap } from './path-map.js';
+import { viewConductor, conductTitle, conductHref, conductStars } from './conductor.js';
 import { viewSigns, signTitle, loudTip, SIGN_QUIZ } from './signs.js';
 import { attachPatternPlay } from './pattern-play.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
@@ -91,7 +94,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.96.0';
+export const APP_VERSION = '0.102.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -185,7 +188,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || drumTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || signTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
+const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || drumTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || signTitle(id) || instGameTitle(id) || conductTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 // Knopf „📌 Zum Üben“ (seit 0.59.0) auf der Übe-Seite
@@ -504,7 +507,7 @@ const hashParts = () => (location.hash || '#/').slice(2).split('?')[0].split('/'
 const isTabPage = () => { const q = hashParts(); return q.length === 1 && q[0] in TAB_OF; };
 // Auf diesen Seiten steht die Leiste (nie beim Üben); der Bereich, zu dem sie gehören, ist hervorgehoben
 const navTab = (q) => (q.length === 1 && q[0] in TAB_OF ? TAB_OF[q[0]]
-  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) || q[0] === 'schlagmuster' ? 'pfad' : q[0] === 'zeichen' ? 'pfad' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
+  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) || q[0] === 'schlagmuster' ? 'pfad' : ['zeichen', 'dirigent'].includes(q[0]) ? 'pfad' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
 const nav = document.createElement('nav');
 nav.className = 'nav no-print';
 nav.setAttribute('aria-label', 'Bereiche');
@@ -605,7 +608,7 @@ function planSteps(p, d) {
   return steps;
 }
 const hrefOf = (id) => (/^tr-/.test(id) ? `#/trommeln/${esc(id)}` : id.startsWith(ACC_SONG_PREFIX) ? `#/begleiten/${esc(id.slice(ACC_SONG_PREFIX.length))}`
-  : id === SIGN_QUIZ ? '#/zeichen/quiz' : id.startsWith('ohr-') ? `#/gehoer/${esc(id.split('-')[1])}`
+  : instGameHref(id) ? instGameHref(id) : conductHref(id) ? conductHref(id) : id === SIGN_QUIZ ? '#/zeichen/quiz' : id.startsWith('ohr-') ? `#/gehoer/${esc(id.split('-')[1])}`
   : /^(ak|sm)-/.test(id) ? `#/begleiten/${esc(id)}` : id === WARMUP_ID ? '#/aufwaermen' : `#/lied/${esc(id)}`);
 
 function planHtml(p, d) {
@@ -660,7 +663,7 @@ function viewHome(earn = true) {
 // Ein Modell für alle Wege: Übungen (STAGES), Schlagzeug (DRUM_STAGES) und bei der Gitarre dazu Begleiten (ACC_STAGES).
 let pathMode = 'muster';    // Gitarre „Schlagen“: 'muster' (Schlagmuster) | 'griffe' (Akkorde), Sitzung
 const GUITAR_PATHS = [['muster', 'Schlagmuster'], ['griffe', 'Griffe']];
-let pathAll = false;        // alle Stufen zeigen statt nur der Umgebung
+const mapSeen = {};         // Landschaft je Profil und Weg: { n, scroll } – wo der Fink zuletzt stand, Rollstelle (Sitzung)
 function pathModel(p, d) {
   const items = songItems(d), of = (ok) => (m) => items.filter((x) => x.stage === m && ok(x));
   if (isDrums()) {
@@ -690,36 +693,40 @@ function viewPath() {
   const p = currentProfile(), d = getState();
   if (!p) { location.replace('#/'); return; }
   const M = pathModel(p, d), max = M.stages.length, left = Math.max(0, M.runs - M.done);
-  const from = pathAll ? 1 : Math.max(1, M.n - 2), to = pathAll ? max : Math.min(max, Math.max(M.n + 4, M.u + 1));
   const hrefFor = (m) => M.href || `#/stufe/${m}`;
-  const stop = (m) => {
-    const s = M.stages[m - 1], pieces = M.pieces(m), num = (sr) => `<span class="pt-dot"><span class="sr-only">Stufe </span>${m}${sr ? `<span class="sr-only">, ${sr}</span>` : ''}</span>`;
-    if (m === M.n) {
-      const open = m === M.u && m < max;
-      return `<li class="pt-stop cur${m < M.u ? ' ok' : ''}" id="pt-cur" aria-current="step">${num('hier bist du')}<div class="pt-box">
-        <h2>${esc(s.title)}</h2><p>${esc(M.text(s))}</p>
-        ${M.before || ''}${M.extra ? `<a class="acc-grips" href="${M.href}" aria-label="Neue Griffe ansehen und anhören">${M.extra}</a>` : ''}
-        <div class="pt-ex">${M.ex.map((x) => `<a href="${x.href || hrefOf(x.id)}"><span><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.id ? starsHtml(songResult(d, p.id, x.id).stars || 0) : ''}</a>`).join('')}</div>
-        ${open ? `<p class="pt-runs">${`<i class="on"></i>`.repeat(Math.min(M.done, M.runs))}${'<i></i>'.repeat(left)}<span>Noch ${left} Mal „${M.mainName}“ mit 2 Sternen bis Stufe ${m + 1}</span></p>`
-    : `<p class="pt-runs"><span>${m < M.u ? '✓ Diese Stufe hast du geschafft.' : 'Das ist die höchste Stufe.'}</span></p>`}
-        <div class="pt-btns"><a class="play" href="${hrefOf(M.main)}">▶ Üben</a><a class="btn" href="${hrefFor(m)}">Erklärung${M.extra ? ' und Griffe' : ' und Beispiel'}</a></div>
-        ${pieces.length ? `<h3>${pieces.length === 1 ? 'Ein Stück' : 'Stücke'} auf dieser Stufe</h3><div class="sg-rows">${pieces.map((x) => songRow(x, p, d)).join('')}</div>` : ''}
-      </div></li>`;
-    }
-    const more = piecesText(pieces.length);
-    const text = m < M.u ? ['geschafft', more] : m === M.u ? ['Freigeschaltet – jetzt ausprobieren'] : m === M.u + 1 ? [`noch ${left} Mal „${M.mainName}“ auf Stufe ${M.u}`, more ? `dann ${more}` : ''] : ['später', more];
-    const inner = `${num('')}<span class="pt-text"><b>${esc(s.title)}</b><small>${text.filter(Boolean).join(' · ')}</small></span>`;
-    return m <= M.u ? `<li class="pt-stop ${m < M.u ? 'ok' : 'free'}"><a href="${hrefFor(m)}" data-open="${m}">${inner}</a></li>` : `<li class="pt-stop later"><div>${inner}</div></li>`;
+  const status = (m) => {
+    const more = piecesText(M.pieces(m).length);
+    return (m < M.u ? ['geschafft', more] : m === M.u ? [m === max ? 'die höchste Stufe' : 'freigeschaltet – jetzt ausprobieren', more]
+      : m === M.u + 1 ? [`noch ${left} Mal „${M.mainName}“ auf Stufe ${M.u}`, more ? `dann ${more}` : ''] : ['kommt später', more]).filter(Boolean).join(' · ');
   };
-  const range = (a, b) => (a === b ? `Stufe ${a}` : `Stufen ${a} bis ${b}`);
+  // Die Stufe, an der das Kind übt: Übungen, Fortschritt, Stücke
+  const current = () => {
+    const m = M.n, s = M.stages[m - 1], pieces = M.pieces(m), open = m === M.u && m < max;
+    return `<p class="pt-step">Stufe ${m} · hier bist du</p><h2>${esc(s.title)}</h2><p>${esc(M.text(s))}</p>
+      ${M.before || ''}${M.extra ? `<a class="acc-grips" href="${M.href}" aria-label="Neue Griffe ansehen und anhören">${M.extra}</a>` : ''}
+      <div class="pt-ex">${M.ex.map((x) => `<a href="${x.href || hrefOf(x.id)}"><span><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.id ? starsHtml(songResult(d, p.id, x.id).stars || 0) : ''}</a>`).join('')}</div>
+      ${open ? `<p class="pt-runs">${`<i class="on"></i>`.repeat(Math.min(M.done, M.runs))}${'<i></i>'.repeat(left)}<span>Noch ${left} Mal „${M.mainName}“ mit 2 Sternen bis Stufe ${m + 1}</span></p>`
+    : `<p class="pt-runs"><span>${m < M.u ? '✓ Diese Stufe hast du geschafft.' : 'Das ist die höchste Stufe.'}</span></p>`}
+      <div class="pt-btns"><a class="play" href="${hrefOf(M.main)}">▶ Üben</a><a class="btn" href="${hrefFor(m)}">Erklärung${M.extra ? ' und Griffe' : ' und Beispiel'}</a></div>
+      ${pieces.length ? `<h3>${pieces.length === 1 ? 'Ein Stück' : 'Stücke'} auf dieser Stufe</h3><div class="sg-rows">${pieces.map((x) => songRow(x, p, d)).join('')}</div>` : ''}`;
+  };
+  // Eine andere Stufe, auf der Karte angetippt
+  const other = (m) => {
+    const s = M.stages[m - 1];
+    return `<p class="pt-step">Stufe ${m} · ${status(m)}</p><h2>${esc(s.title)}</h2><p>${esc(M.text(s))}</p>
+      <div class="pt-btns">${m <= M.u ? `<a class="play" href="${hrefFor(m)}" data-open="${m}">Hierhin gehen</a>` : ''}<button class="btn" type="button" id="pt-back">Zurück zu Stufe ${M.n}</button></div>`;
+  };
+  const key = `${p.id}|${M.main.replace(/\d+/g, '')}`, seen = mapSeen[key] || {};
   app.innerHTML = `${tabHead('Lernpfad', `${esc(instLabel(instrument))} · Stufe ${M.n} von ${max}`)}
     <main class="home">
       ${waySeg(p)}
       ${strumming(p) ? `<div class="sg-filter" role="group" aria-label="Weg">${GUITAR_PATHS.map(([k, name]) => `<button class="chip${k === pathMode ? ' on' : ''}" type="button" data-path="${k}" aria-pressed="${k === pathMode}">${name}</button>`).join('')}<a class="chip" href="#/einstieg">🧭 Was kannst du schon?</a></div>${pathMode === 'griffe' ? gripSeg(p) : ''}` : ''}
       ${strumming(p) ? '' : '<p class="place-link"><a class="chip" href="#/einstieg">🧭 Was kannst du schon?</a></p>'}
-      ${from > 1 ? `<button class="chip pt-more" type="button">${range(1, from - 1)} zeigen</button>` : ''}
-      <ol class="pt-path">${Array.from({ length: to - from + 1 }, (_, i) => stop(from + i)).join('')}</ol>
-      ${to < max ? `<button class="chip pt-more" type="button">${range(to + 1, max)} zeigen</button>` : ''}
+      ${mapHtml({ stages: M.stages, n: M.n, u: M.u, sel: M.n })}
+      <section class="pt-box" id="pt-cur">${current()}</section>
+      <section class="pt-box other" id="pt-other" aria-live="polite" hidden></section>
+      <details class="pt-all"><summary>Alle Stufen als Liste</summary>
+        <ol>${M.stages.map((s, i) => `<li class="${i + 1 === M.n ? 'cur' : i + 1 < M.u ? 'ok' : i + 1 === M.u ? 'free' : 'later'}">${i + 1 <= M.u ? `<a href="${hrefFor(i + 1)}" data-open="${i + 1}"><b>${esc(s.title)}</b><small>${i + 1 === M.n ? 'hier bist du' : status(i + 1)}</small></a>` : `<div><b>${esc(s.title)}</b><small>${status(i + 1)}</small></div>`}</li>`).join('')}</ol></details>
       ${earHome(p, d)}
     </main>`;
   markTodoCards(p);
@@ -728,20 +735,26 @@ function viewPath() {
     const strummer = createStrummer(), pat = attachPatternPlay(app, strummer, shapeById('em'));
     cleanup.push(() => { pat.close(); strummer.close(); });
   }
-  wireGrips(app, p.id, mutate, () => { const y = window.scrollY; applyLook(); viewPath(); window.scrollTo(0, y); });
-  wireWay(() => { pathAll = false; viewPath(); });
-  app.querySelectorAll('[data-path]').forEach((b) => b.addEventListener('click', () => { pathMode = b.dataset.path; pathAll = false; viewPath(); }));
-  app.querySelectorAll('.pt-more').forEach((b) => b.addEventListener('click', () => {
-    const y = document.getElementById('pt-cur').getBoundingClientRect().top;
-    pathAll = true; viewPath();
-    window.scrollBy(0, document.getElementById('pt-cur').getBoundingClientRect().top - y);   // die eigene Stufe bleibt stehen
-  }));
   // Schlagzeug und Begleiten: Stufe erst wählen, dann ihre Seite öffnen (#/stufe/<n> wählt selbst)
-  if (M.set) app.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', async (e) => {
+  const wireOpen = (root) => { if (M.set) root.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', async (e) => {
     e.preventDefault();
     try { await mutate((x) => M.set(x, p.id, Number(a.dataset.open))); } catch (err) { /* Banner zeigt den Grund */ }
     location.hash = M.href;
-  }));
+  })); };
+  wireOpen(app);
+  const cur = app.querySelector('#pt-cur'), oth = app.querySelector('#pt-other');
+  const map = wireMap(app, { n: M.n, from: seen.n, scroll: seen.n === M.n ? seen.scroll : null, onPick(m) {
+    cur.hidden = m !== M.n; oth.hidden = m === M.n;
+    if (m === M.n) return;
+    oth.innerHTML = other(m);
+    wireOpen(oth);
+    oth.querySelector('#pt-back').addEventListener('click', () => { map.center(M.n); app.querySelector(`[data-map="${M.n}"]`).click(); });
+  } });
+  mapSeen[key] = { n: M.n, scroll: map.scroll() };
+  cleanup.push(() => { mapSeen[key] = { n: M.n, scroll: map.scroll() }; });
+  wireGrips(app, p.id, mutate, () => { const y = window.scrollY; applyLook(); viewPath(); window.scrollTo(0, y); });
+  wireWay(() => viewPath());
+  app.querySelectorAll('[data-path]').forEach((b) => b.addEventListener('click', () => { pathMode = b.dataset.path; viewPath(); }));
 }
 
 // ----- Lieder ----- eine Liste für alle Instrumente mit Filtern
@@ -920,7 +933,14 @@ function earHome(p, d) {
     <section>
       <h2>${finchSvg(30, 'happy')} Musikzeichen</h2>
       <div class="cards"><a class="card ex" href="#/zeichen"><span class="card-title">🎼 Zeichen verstehen</span><span class="card-meta">Piano, Forte, Crescendo und Notenschlüssel</span></a>
-        <a class="card ex" href="#/zeichen/quiz"><span class="card-title">❓ Zeichen-Quiz</span><span class="card-meta">Acht Fragen zum Sehen und Hören</span>${starsHtml(songResult(d, p.id, SIGN_QUIZ).stars || 0)}</a></div>
+        <a class="card ex" href="#/zeichen/quiz"><span class="card-title">❓ Zeichen-Quiz</span><span class="card-meta">Acht Fragen zum Sehen und Hören</span>${starsHtml(songResult(d, p.id, SIGN_QUIZ).stars || 0)}</a>
+        <a class="card ex" href="#/dirigent"><span class="card-title">🪄 Der Dirigent</span><span class="card-meta">Schlagfiguren lernen und dem Taktstock folgen${conductStars(d, p.id) ? ` · ${starNum(conductStars(d, p.id))} von 18 ★` : ''}</span></a></div>
+    </section>
+    <section>
+      <h2>${instIcon(choiceOf(p), 34)} ${aboutTitle()}</h2>
+      <div class="cards"><a class="card ex" href="#/instrument"><span class="card-title">${isVoice() ? 'So entsteht der Ton' : 'Teile entdecken'}</span><span class="card-meta">Antippen und Suchspiel</span>${starsHtml(songResult(d, p.id, partsId()).stars || 0)}</a>
+        <a class="card ex" href="#/instrument/bauen"><span class="card-title">${isVoice() ? 'Vorbereiten' : 'Zusammenbauen'}</span><span class="card-meta">Was kommt zuerst?</span></a>
+        <a class="card ex" href="#/instrument/pflege"><span class="card-title">Pflege</span><span class="card-meta">${isVoice() ? 'Damit die Stimme gesund bleibt' : 'Was nach dem Üben und jede Woche dran ist'}</span></a></div>
     </section>`;
 }
 
@@ -1061,8 +1081,8 @@ const INST_INFO = {
   jagdhorn: 'Ohne Ventile: eigener Lernpfad mit den Naturtönen und eigene Stücke statt der Lieder.',
   klarinette: 'Gleiche Noten wie die Trompete. Griffe zeigt die App hier noch nicht, nur Notennamen.',
   querfloete: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit b\', c\'\' und d\'\'. Passt zu Trompete, Orchester und Klavier.',
-  altsaxofon: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit g\', a\' und h\'. Beim Vorspielen klingt es noch wie eine Klarinette.',
-  tenorsaxofon: 'Mit Griffen für jede Note, notiert eine Oktave höher als die Trompete. Beim Vorspielen klingt es noch wie ein Waldhorn.',
+  altsaxofon: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit g\', a\' und h\'.',
+  tenorsaxofon: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit h\', a\' und g\'.',
   blockfloete: 'Eigener Lernpfad ab h\', a\' und g\'. Barocke oder deutsche Griffe lassen sich nach dem Anlegen unter „Wer übt?“ wählen.',
   gitarre: 'Eigener Lernpfad, Melodien mit Griffbild und Akkorde zum Begleiten.',
   western: 'Wie die Konzertgitarre, aber mit Stahlsaiten, Plektrum und dem Begleiten vorneweg.',
@@ -2850,6 +2870,8 @@ async function route() {
     keepAwake(true);
     cleanup.push(viewChordTest(app, { getListener, a4: prefs().a4, latencyMs: loadSettings().latencyMs, sim: simMode(), micError }));
   }
+  else if (parts[0] === 'instrument') { keepAwake(false); cleanup.push(viewInstrument(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
+  else if (parts[0] === 'dirigent') { keepAwake(true); cleanup.push(viewConductor(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
   else if (parts[0] === 'zeichen') { keepAwake(false); cleanup.push(viewSigns(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
   else if (parts[0] === 'blitz') {
     keepAwake(true);

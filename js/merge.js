@@ -63,6 +63,10 @@ function mergeProfile(a, b, theirsLater, d, log) {
     });
     out.finch = { ...y, ...x, got, wear: isObj(x.wear) && Object.keys(x.wear).length ? x.wear : obj(y.wear), colorsSeen: maxOf(x, y, 'colorsSeen') };
   }
+  if (isObj(a.care) || isObj(b.care)) {   // Pflege: je Aufgabe der spätere Tag
+    out.care = { ...obj(b.care), ...obj(a.care) };
+    Object.entries(obj(b.care)).forEach(([k, v]) => { if (typeof v === 'string' && !(out.care[k] >= v)) out.care[k] = v; });
+  }
   if (isObj(a.xmas) && isObj(b.xmas)) {
     out.xmas = { ...b.xmas, ...a.xmas, balls: { ...obj(b.xmas.balls), ...obj(a.xmas.balls) }, seen: maxOf(a.xmas, b.xmas, 'seen') };
     if (a.xmas.seenAt != null || b.xmas.seenAt != null) out.xmas.seenAt = maxOf(a.xmas, b.xmas, 'seenAt');

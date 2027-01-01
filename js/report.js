@@ -62,7 +62,7 @@ export function viewReport(root, env) {
     const songs = r.songs.length ? `<table class="rp-table">
         <thead><tr><th>Stück / Übung</th><th>Durchgänge</th><th>Minuten</th><th>Bestes Ergebnis im Zeitraum</th><th>Zuletzt</th></tr></thead>
         <tbody>${r.songs.map((s) => `<tr><td>${esc(s.title)}</td><td>${s.runs}</td><td>${s.minutes}</td>
-          <td>${s.best ? `${pct(s.best.share)} richtig${/^(blitz|ohr|quiz)-/.test(s.id) ? '' : ` · Tempo ${s.best.tempo} %`}${s.best.level ? ` · ${esc(LEVEL_NAME[s.best.level] || s.best.level)}` : ''}` : '<span class="muted">ohne Bewertung</span>'}</td>
+          <td>${s.best ? `${pct(s.best.share)} richtig${/^(blitz|ohr|quiz|inst|dirigent)-/.test(s.id) ? '' : ` · Tempo ${s.best.tempo} %`}${s.best.level ? ` · ${esc(LEVEL_NAME[s.best.level] || s.best.level)}` : ''}` : '<span class="muted">ohne Bewertung</span>'}</td>
           <td>${day(s.last)}</td></tr>`).join('')}</tbody></table>`
       : '<p class="muted">In diesem Zeitraum wurde nichts geübt.</p>';
     const probs = r.problems.length ? `<ul class="rp-list">${r.problems.map((x) => `<li><b>${esc(noteName(x.midi))}</b> – ${pct(x.share)} daneben

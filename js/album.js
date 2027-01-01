@@ -121,11 +121,11 @@ export function albumContext(d, pid) {
     streak: streak({ log }, pid).days,   // laufende Serie (heute noch nicht geübt → bis gestern)
     blitz3: ids.filter((k) => k.startsWith('blitz-') && res[k].stars >= 3).length,
     // „Lied“ = alles, was kein Gehör-, Blitz- oder Aufwärm-Ergebnis ist (auch Übungen und eigene Stücke)
-    songs3: ids.filter((k) => !/^(ohr-|blitz-|quiz-)/.test(k) && res[k].stars >= 3).length,
+    songs3: ids.filter((k) => !/^(ohr-|blitz-|quiz-|inst-|dirigent-)/.test(k) && res[k].stars >= 3).length,
     ear,
     warmups: log.filter((e) => e.song === 'aufwaermen').length,
     // seit 0.58.0
-    strict3: ids.filter((k) => !/^(ohr-|blitz-|quiz-)/.test(k) && res[k].stars >= 3 && (res[k].level === 'normal' || res[k].level === 'streng')).length,
+    strict3: ids.filter((k) => !/^(ohr-|blitz-|quiz-|inst-|dirigent-)/.test(k) && res[k].stars >= 3 && (res[k].level === 'normal' || res[k].level === 'streng')).length,
     problem3: ids.filter((k) => k.startsWith('pt-') && res[k].stars >= 3).length,
     duet3: ids.filter((k) => k.startsWith('zw-') && res[k].stars >= 3).length,
     // seit 0.81.0 (Schlagzeug, Gesang)

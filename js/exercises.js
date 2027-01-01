@@ -787,40 +787,59 @@ function altoTexts() {
       'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und den Mund lockern.'] },
   };
 }
-function tenorTexts() {
-  return {
-    0: { title: 'Ganze, Halbe und Viertel', explain: [...LONG_NOTES,
-      `Die Töne: c'' d'' e'' f'' g''. ${SEE_GRIP}`,
-      "Ab dem d'' drückt der linke Daumen die Oktavklappe. Übe den Schritt vom c'' zum d'' ganz langsam, dort wechseln fast alle Finger.",
-      "Fällt dir das noch schwer? In Stufe 3 kommen h', a' und g' dazu, die sind leichter. Du kannst jede Stufe antippen."] },
-    2: { title: "Tiefere Töne: h', a' und g'", explain: [
-      "Unter dem c'' geht es weiter nach unten: h' (auf der mittleren Linie), a' (im zweiten Zwischenraum) und g' (auf der zweiten Linie).",
-      'Nur die linke Hand greift: erst ein Finger, dann zwei, dann drei. Die Oktavklappe bleibt zu Hause.', SAX_LOW] },
-    5: { title: "Hohe Töne: a'' und h''", explain: [
-      "Über dem g'' kommen a'' (auf der ersten Hilfslinie) und h'' (darüber). Die Griffe sind wie bei a' und h', dazu die Oktavklappe.", SAX_HIGH] },
+// Tenorsaxofon (eigener Anfang seit 0.101.0): zuerst h' a' g' mit der linken Hand, die Oktavklappe kommt mit dem d''.
+// Töne wie überall intern in der Trompeten-Lage, also eine Oktave tiefer als angezeigt (-3 = g' im Notenbild).
+// Die Rhythmus-Themen bleiben auf denselben Stufen wie bei den Bläsern (CELLS, st).
+function tenorStages() {
+  const own = {
+    0: { title: "Die ersten Töne: h', a' und g'", range: [-3, -1], only: [-3, -2, -1], home: -3, keys: ['C'], meters: ['4/4'], explain: [...LONG_NOTES,
+      "Nur die linke Hand greift: Zeigefinger für das h' (auf der mittleren Linie), Mittelfinger dazu für das a' (im zweiten Zwischenraum), Ringfinger dazu für das g' (auf der zweiten Linie).",
+      `${SEE_GRIP} ${SAX_LOW}`],
+      example: { m: '4/4', k: 'C', abc: 'B,16 | A,16 | G,16 | B,4 A,4 G,8 |]' } },
+    1: { example: { m: '4/4', k: 'C', abc: 'B,4 z4 A,4 z4 | G,8 z8 | A,4 z4 G,8 |]' } },
+    2: { title: "Die Töne c'' und d''", range: [-3, 1], explain: [
+      "Für das c'' (im dritten Zwischenraum) drückt nur der linke Mittelfinger.",
+      "Beim d'' (auf der vierten Linie) drückt der linke Daumen die Oktavklappe, und alle sechs Finger liegen auf. Übe den Schritt vom c'' zum d'' ganz langsam."],
+      example: { m: '4/4', k: 'C', abc: 'A,4 B,4 C8 | C4 D4 C8 | D4 C4 B,4 A,4 | G,16 |]' } },
+    3: { example: { m: '4/4', k: 'C', abc: 'G,2A,2 B,2C2 D4 D4 | C2C2 B,2B,2 A,8 |]' } },
+    4: { example: { m: '3/4', k: 'C', abc: 'G,4 B,4 D4 | D12 | B,4 A,4 B,4 | G,12 |]' } },
+    5: { title: "Die rechte Hand: f', e' und d'", range: [-6, 1], explain: [
+      "Jetzt kommt die rechte Hand dazu. Links bleibt alles wie beim g', rechts der Zeigefinger: f' (im ersten Zwischenraum).",
+      "Mittelfinger dazu: e' (auf der untersten Linie). Ringfinger dazu: d' (unter dem Notensystem).", SAX_LOW],
+      example: { m: '4/4', k: 'C', abc: 'G,4 F,4 E,8 | E,4 D,4 E,8 | F,4 G,4 A,4 B,4 | C16 |]' } },
     6: { title: 'Das b: F-Dur', explain: [
       'Steht am Anfang jeder Zeile ein ♭ auf der mittleren Linie, wird jedes h zum b – einen Halbton tiefer.',
-      "Für das b' drückt der linke Zeigefinger zwei Klappen auf einmal: die vom h' und die kleine B-Klappe darunter. Diese Tonart heißt F-Dur.", KEY_WHOLE] },
+      "Für das b' drückt der linke Zeigefinger zwei Klappen auf einmal: die vom h' und die kleine B-Klappe darunter. Diese Tonart heißt F-Dur.", KEY_WHOLE],
+      example: { m: '4/4', k: 'F', abc: 'F,4 G,4 A,4 B,4 | C4 B,4 A,4 G,4 | F,16 |]' } },
+    7: { example: { m: '4/4', k: 'C', abc: 'G,6A,2 B,4 G,4 | B,6C2 D8 |]' } },
     8: { title: 'Das Kreuz: G-Dur', explain: [
       'Steht am Anfang ein ♯ auf der obersten Linie, wird jedes f zum fis – einen Halbton höher.',
-      "Das fis'' greift rechts der Mittelfinger allein. Diese Tonart heißt G-Dur."] },
-    9: { title: "Das hohe c'''", explain: [
-      "Das c''' liegt auf der zweiten Hilfslinie über dem Notensystem.",
-      "Der Griff ist wie beim c'' (nur der linke Mittelfinger), dazu die Oktavklappe."] },
-    11: { title: "Das d'''", explain: [
-      "Das d''' sitzt über der zweiten Hilfslinie. Es hat einen eigenen Griff: Oktavklappe und dazu eine der hohen Klappen, die du mit der linken Handfläche drückst.", SAX_HIGH] },
+      "Das fis' greift rechts der Mittelfinger allein. Diese Tonart heißt G-Dur."],
+      example: { m: '4/4', k: 'G', abc: 'G,4 F,4 E,4 F,4 | G,4 A,4 B,4 A,4 | G,16 |]' } },
+    9: { title: "Hohe Töne: e'', f'' und g''", range: [-6, 4], explain: [
+      "Über dem d'' kommen e'' (im obersten Zwischenraum), f'' (auf der obersten Linie) und g'' (direkt über dem Notensystem).",
+      "Die Griffe kennst du schon: wie e', f' und g', dazu die Oktavklappe.", SAX_HIGH],
+      example: { m: '4/4', k: 'C', abc: 'C4 D4 E4 F4 | G8 E8 | F4 E4 D4 C4 | C16 |]' } },
+    11: { title: "Die Töne a'', h'' und c'''", range: [-6, 7], explain: [
+      "Das a'' liegt auf der ersten Hilfslinie, das h'' darüber und das c''' auf der zweiten Hilfslinie.",
+      "Die Griffe sind wie bei a', h' und c'', dazu die Oktavklappe.", SAX_HIGH],
+      example: { m: '4/4', k: 'C', abc: 'G4 A4 B4 c4 | c4 B4 A4 G4 | c16 |]' } },
     13: { title: 'Zwei ♭: B-Dur', explain: [
       'Zwei ♭ am Anfang: Jedes h wird zum b, jedes e wird zum es.',
-      "Das es'' greifst du wie das d'', dazu drückt der rechte kleine Finger die Es-Klappe. Diese Tonart heißt B-Dur."] },
+      "Das es' greifst du wie das d', dazu drückt der rechte kleine Finger die Es-Klappe. Das es'' geht genauso, mit Oktavklappe. Diese Tonart heißt B-Dur."],
+      example: { m: '4/4', k: 'Bb', abc: 'B,4 C4 D4 E4 | F4 E4 D4 C4 | B,16 |]' } },
     14: { title: 'Zwei Kreuze: D-Dur', explain: [
       'Zwei ♯ am Anfang: Jedes f wird zum fis, jedes c wird zum cis.',
-      "Beim cis'' ist alles offen. Diese Tonart heißt D-Dur."] },
-    15: { title: "Das e'''", explain: [
-      "Das e''' liegt auf der dritten Hilfslinie. Dafür drückst du mehrere hohe Klappen zugleich – lass dir den Griff von deiner Lehrkraft zeigen.",
-      'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und den Mund lockern.'] },
+      "Beim cis'' ist alles offen. Diese Tonart heißt D-Dur."],
+      example: { m: '4/4', k: 'D', abc: 'D,4 E,4 F,4 G,4 | A,4 B,4 C4 D4 | D16 |]' } },
+    15: { title: "Das d'''", range: [-6, 8], explain: [
+      "Das d''' sitzt über der zweiten Hilfslinie und hat einen eigenen Griff: Oktavklappe und dazu eine der hohen Klappen, die du mit der linken Handfläche drückst.",
+      'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und den Mund lockern.'],
+      example: { m: '4/4', k: 'C', abc: 'A4 B4 c4 d4 | c16 |]' } },
   };
+  return BRASS_STAGES.map(({ title, explain, example, meters, keys }, i) => ({ title, explain, example, ...(meters ? { meters } : {}), ...(keys ? { keys } : {}), ...(own[i] || {}) }));
 }
-const WOOD_TEXTS = { querfloete: fluteTexts, altsaxofon: altoTexts, tenorsaxofon: tenorTexts };
+const WOOD_TEXTS = { querfloete: fluteTexts, altsaxofon: altoTexts };
 const bassStages = () => { const t = WOOD_TEXTS[inst().id] ? WOOD_TEXTS[inst().id]() : inst().horn ? hornTexts() : inst().id === 'tuba' ? tubaTexts() : bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
 
 // Gesang (seit 0.81.0, Plan docs/plan-singen.md): vom Kuckucksruf (g' – e') über fünf Töne bis zur Oktave, bequeme Kinderlage
@@ -923,6 +942,11 @@ const STAGE_KL = {
 };
 /** Erklärung einer Stufe für das Instrument des Profils */
 export function stageExplain(st) {
+  const n = STAGES.indexOf(st) + 1;
+  return stageText(st).concat(n && n === loudStage() ? 'Ab jetzt stehen in „Vom Blatt“ auch Lautstärke-Zeichen: p (Piano) heißt leise, f (Forte) heißt laut. Bewertet wird die Lautstärke nicht.' : [],
+    n && n === hairStage() ? 'Neu in „Vom Blatt“ und „Tonleiter“ sind die Gabeln: < heißt lauter werden (Crescendo), > heißt leiser werden (Decrescendo).' : []);
+}
+function stageText(st) {
   const zug = STAGE_ZUG[STAGES.indexOf(st)] || {};
   const kl = STAGE_KL[STAGES.indexOf(st)] || {};
   if (isNatural() || isCello() || isGuitar() || isRecorder() || isVoice() || instShift()) return st.explain.slice();
@@ -1009,7 +1033,7 @@ export const typeById = (id) => TYPES.find((t) => t.id === id);
 export function syncStages() {
   const nat = isNatural(), cello = isCello(), guitar = isGuitar(), recorder = isRecorder();
   if (isVoice()) { STAGES = VOICE_STAGES; TYPES = VOICE_TYPES; MAX_STAGE = STAGES.length; return MAX_STAGE; }
-  STAGES = recorder ? recorderStages() : guitar ? (isSteel() ? STEEL_STAGES : GUITAR_STAGES) : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
+  STAGES = recorder ? recorderStages() : guitar ? (isSteel() ? STEEL_STAGES : GUITAR_STAGES) : cello ? CELLO_STAGES : nat ? JAGD_STAGES : inst().id === 'tenorsaxofon' ? tenorStages() : instShift() ? bassStages() : BRASS_STAGES;
   TYPES = recorder ? RECORDER_TYPES : guitar ? (isSteel() ? STEEL_TYPES : GUITAR_TYPES) : cello ? CELLO_TYPES : nat ? JAGD_TYPES : isReed() ? WOOD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
   return MAX_STAGE;
@@ -1186,6 +1210,7 @@ function writeAbc(events, meter, key, pizz) {
       if (ev.rest) txt = 'z' + (len === 1 ? '' : len);
       else {
         if (first && ev.slurStart) txt += '(';
+        if (first && ev.dyn) txt += ev.dyn;
         if (first && ev.ann && gripShort(ev.ann)) txt += `"^${gripShort(ev.ann)}"`;
         txt += (ev.abc || abcName(ev.i)) + (len === 1 ? '' : len);
         if (more) txt += '-';
@@ -1239,13 +1264,44 @@ function genBlatt(rng, cfg) {
   return best;
 }
 
+// Lautstärke-Zeichen (seit 0.100.0): ab loudStage() leise und laut, ab hairStage() dazu die Gabeln. Eigener Zufall,
+// damit die Noten zu einem Startwert gleich bleiben. Die Blockflöte bekommt keine Gabeln (lauter heißt dort auch höher).
+export const loudStage = () => Math.ceil(MAX_STAGE * 0.3);
+export const hairStage = () => (isRecorder() ? 99 : Math.ceil(MAX_STAGE * 0.5));
+const LOUD_PLANS = [[['p', 0], ['f', 4]], [['f', 0], ['p', 4]], [['mf', 0], ['p', 4]], [['p', 0], ['mf', 4]]];
+const HAIR_PLANS = [[['p', 0], ['<', 2, 3], ['f', 4]], [['f', 0], ['>', 2, 3], ['p', 4]], [['p', 0], ['f', 4], ['>', 6, 7]], [['mf', 0], ['>', 2, 3], ['p', 4], ['<', 6, 7]]];
+/** Plan für acht Takte: [[Zeichen, Takt (ab 0)] oder ['<' | '>', erster, letzter Takt]], [] = ohne Zeichen */
+export function loudPlan(rng, n, from, hair) { return n < from ? [] : pick(rng, n >= hair && rng() < 0.7 ? HAIR_PLANS : LOUD_PLANS); }
+const HAIR = { '<': 'crescendo', '>': 'diminuendo' };
+/** Zeichen an die Noten hängen. notes: [{ bar, set(text) }] in Spielreihenfolge, ohne Pausen */
+export function applyLoud(plan, notes) {
+  plan.forEach(([sign, a, b]) => {
+    if (!HAIR[sign]) { const x = notes.find((e) => e.bar >= a); if (x) x.set(`!${sign}!`); return; }
+    const inside = notes.filter((e) => e.bar >= a && e.bar <= b);
+    if (inside.length < 3) return;
+    inside[0].set(`!${HAIR[sign]}(!`);
+    inside[inside.length - 1].set(`!${HAIR[sign]})!`);
+  });
+}
+function addLoud(g, type, n, rng) {
+  if (type === 'blatt') {
+    const len = g.meter === '4/4' ? 16 : 12, notes = [];
+    let pos = 0;
+    g.events.forEach((e) => { if (!e.rest) notes.push({ bar: Math.floor(pos / len), set: (t) => { e.dyn = (e.dyn || '') + t; } }); pos += e.len; });
+    applyLoud(loudPlan(rng, n, loudStage(), hairStage()), notes);
+  } else if (type === 'tonleiter' && g.octave && n >= hairStage()) {
+    // Die Tonleiter hinauf lauter, oben laut, hinunter leiser
+    [[0, '!p!!crescendo(!'], [6, '!crescendo)!'], [7, '!f!'], [8, '!diminuendo(!'], [13, '!diminuendo)!']].forEach(([i, t]) => { g.events[i].dyn = t; });
+  }
+}
+
 function genRhythmus(rng, cfg) {
   let best = null;
   for (let tries = 0; tries < 60; tries++) {
     const meter = chooseMeter(rng, cfg);
     const ev = cellEvents(rhythmBars(rng, cfg, meter, 7));
     ev.push({ len: FINAL[meter][0], rest: false, cell: 'final' });
-    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : isGuitar() || isRecorder() ? 6 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite, Blockflöte: h'
+    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : isGuitar() || isRecorder() ? 6 : inst().id === 'tenorsaxofon' ? -3 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite, Blockflöte: h', Tenorsaxofon: angezeigtes g'
     best = { events: ev, meter, key: 'C' };
     if (!cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 4) break;
   }
@@ -1297,7 +1353,7 @@ function genTonleiter(rng, cfg) {
   }
   padToBar(ev, '4/4');
   ev.push({ len: 16, i: t });
-  return { events: ev, meter: '4/4', key };
+  return { events: ev, meter: '4/4', key, octave: full !== undefined };
 }
 
 function knownMidis(cfg) {
@@ -1457,12 +1513,14 @@ export function exerciseTitle(id) {
 }
 
 // Erzeugt die Übung. Gleicher seed = gleiche Noten.
-export function makeExercise(id, seed) {
+// loud: false = ohne Lautstärke-Zeichen (Einstiegstest)
+export function makeExercise(id, seed, { loud = true } = {}) {
   const p = parseExerciseId(id);
   if (!p) return null;
   const cfg = stageConfig(p.stage);
   const rng = rngFrom(seed * 7919 + p.stage * 131 + p.type.id.length);
   const g = GEN[p.type.id](rng, cfg);
+  if (loud) addLoud(g, p.type.id, p.stage, rngFrom(seed * 31 + p.stage * 17 + 5));
   let qpm = QPM[p.type.id];
   if (p.type.id !== 'ton' && g.events.some((e) => e.len === 1)) qpm = 72;   // mit Sechzehnteln etwas ruhiger
   if (p.type.id === 'tonleiter' && g.events.some((e) => e.len === 2)) qpm = 76;

@@ -6,8 +6,8 @@
 
 - **Querflöte in C, Altsaxofon in Es, Tenorsaxofon in B**, jeweils mit Griffen.
 - **Ein gemeinsamer Lernpfad** wie bei den Blechbläsern: intern stehen alle Noten in B-Notation, angezeigt wird in der Schreibweise des Instruments. So passen Duette, Orchester und Klavier.
-- **Folge:** Der Anfang liegt nicht überall bei den leichtesten Griffen. Querflöte beginnt mit b', c'', d''; Altsaxofon mit g', a', h'; Tenorsaxofon mit c'', d'', e'' und braucht deshalb früh die Oktavklappe.
-- **Keine neuen Klänge geladen:** Die Querflöte nutzt die Flöte aus dem Orchester. Das Altsaxofon klingt beim Vorspielen vorerst wie eine Klarinette, das Tenorsaxofon wie ein Waldhorn (die Klarinette reicht dafür nicht tief genug).
+- **Folge:** Der Anfang liegt nicht überall bei den leichtesten Griffen. Querflöte beginnt mit b', c'', d''; Altsaxofon mit g', a', h'; Tenorsaxofon seit 0.101.0 mit eigenem Anfang: h', a', g', die Oktavklappe erst in Stufe 3 (`tenorStages()`).
+- **Klänge:** Die Querflöte nutzt die Flöte aus dem Orchester. Die Saxofone haben seit 0.97.0 eigene Klänge aus derselben Sammlung (Nutzer-Entscheidung 01.01.2027); in 0.96.0 sprangen Klarinette und Waldhorn ein.
 - **Griffe:** je Ton der übliche Griff, keine Nebengriffe. Einzelne Töne wurden mit Grifftabellen verglichen (Querflöte d'', es'', c''', d''', es'''; Saxofon d'' bis e''), die übrigen nicht.
 
 ## Mit echten Instrumenten prüfen
@@ -18,6 +18,4 @@
 
 ## Später
 
-- echte Saxofon-Klänge (gleiche Sammlung, vorher fragen)
-- eigener Anfang fürs Tenorsaxofon mit h', a', g'
 - Griffe für die Klarinette, Oboe, Fagott

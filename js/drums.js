@@ -7,6 +7,8 @@
 // Ein Takt ist eine Liste von Zeichen: { len (48tel einer Ganzen: 3 = Sechzehntel, 4 = Triolen-Achtel, 6 = Achtel, 12 = Viertel),
 // hit: '' (Pause) | 'S' | 'B' | 'H' | 'BH' | 'SH', tri }.
 
+import { applyLoud, loudPlan } from './exercises.js';
+
 const rngFrom = (seed) => { let a = (seed >>> 0) || 1; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const pick = (rng, a) => a[Math.floor(rng() * a.length)];
 
@@ -36,10 +38,10 @@ export const DRUM_STAGES = [
   { title: 'Viertel', explain: ['Jede Viertelnote ist ein Schlag, genau wenn der Ball landet.', 'Rechts und links wechseln sich ab: Unter den Noten steht R für die rechte und L für die linke Hand. Lass den Stock nach dem Schlag von selbst zurückspringen.'] },
   { title: 'Viertelpausen', explain: ['Bei der Viertelpause schlägst du nicht, zählst aber weiter.', 'Die Pause ist genauso lang wie ein Schlag. Denk dir in der Pause ein leises „sch“.'] },
   { title: 'Achtel', explain: ['Zwei Achtel passen in ein Viertel. Zähl „1 und 2 und 3 und 4 und“.', 'Erst langsam und gleichmäßig, dann schneller.'] },
-  { title: 'Halbe', explain: ['Eine Halbe dauert zwei Schläge: einmal schlagen, dann einen Schlag abwarten.', 'Die Trommel klingt nicht so lange, deshalb musst du innerlich weiterzählen.'] },
+  { title: 'Halbe', explain: ['Eine Halbe dauert zwei Schläge: einmal schlagen, dann einen Schlag abwarten.', 'Die Trommel klingt nicht so lange, deshalb musst du innerlich weiterzählen.', 'Ab jetzt stehen in „Vom Blatt“ auch Lautstärke-Zeichen: p (Piano) heißt leise, f (Forte) heißt laut. Bewertet wird die Lautstärke nicht.'] },
   { title: 'Der 3/4-Takt', meters: ['3/4'], explain: ['Jetzt sind es drei Schläge im Takt, wie beim Walzer.', 'Betone die Eins ein bisschen: EINS – zwei – drei.'] },
   { title: 'Achtelpausen', explain: ['Der Schlag kann auch auf dem „und“ kommen, zwischen zwei Landungen des Balls.', 'Zähl laut mit: „(1) und (2) und“. Wo die Pause steht, bleibt der Stock oben.'] },
-  { title: 'Sechzehntel', explain: ['Vier Sechzehntel passen in ein Viertel. Sprich dazu „1 e und e“.', 'R L R L ganz locker aus dem Handgelenk. Stell das Tempo langsam ein.'] },
+  { title: 'Sechzehntel', explain: ['Vier Sechzehntel passen in ein Viertel. Sprich dazu „1 e und e“.', 'R L R L ganz locker aus dem Handgelenk. Stell das Tempo langsam ein.', 'Neu in „Vom Blatt“ sind die Gabeln: < heißt lauter werden, > heißt leiser werden.'] },
   { title: 'Achtel und Sechzehntel gemischt', explain: ['Lang-kurz-kurz und kurz-kurz-lang: Diese zwei Muster kommen in fast jedem Stück vor.', 'Lang-kurz-kurz klingt wie „1 und e“, kurz-kurz-lang wie „1 e und“.'] },
   { title: 'Punktierte Achtel', explain: ['Die punktierte Achtel ist dreimal so lang wie die Sechzehntel danach: laaang-kurz, wie beim Hüpfen.', 'Die kurze Note gehört schon fast zum nächsten Schlag.'] },
   { title: 'Triolen', explain: ['Drei gleich schnelle Schläge auf ein Viertel. Sprich dazu „Tri-o-le“.', 'Achtung Hände: Nach einer Triole beginnt die andere Hand.'] },
@@ -147,10 +149,23 @@ function pieceBars(p) {
 const NOTE = { S: 'c', B: 'F', H: 'g', SH: '[cg]', BH: '[Fg]' };
 const LENS = [16, 12, 8, 6, 4, 3, 2, 1];
 /** Takte → ABC und Schläge. hits: [{ pos (Ganze ab Musikbeginn), hit, gap (Abstand zum nächsten Nachbarn in Ganzen) }] */
-export function drumAbc(bars, meter, title = '') {
+export function drumAbc(bars, meter, title = '', plan = []) {
   const hits = [];
   const set = bars.some((b) => b.some((x) => /[BH]/.test(x.hit)));
   let pos = 0, body = '';
+  // Lautstärke-Zeichen (seit 0.100.0) an den Schlägen
+  const signs = new Map(), strokes = [];
+  bars.forEach((bar, k) => bar.forEach((x, i) => { if (x.hit) strokes.push({ bar: k, set: (t) => signs.set(`${k}/${i}`, (signs.get(`${k}/${i}`) || '') + t) }); }));
+  applyLoud(plan, strokes);
+  // Lautstärke beim Vorspielen: letztes Zeichen, in einer Gabel gleitend bis zum nächsten
+  const LOUD = { p: 0.35, mf: 0.7, f: 1.4 }, marks = plan.filter((x) => LOUD[x[0]]);
+  const volAt = (t) => {
+    const now = marks.filter((x) => x[1] <= t).pop(), from = now ? LOUD[now[0]] : 1;
+    const hair = plan.find((x) => !LOUD[x[0]] && t >= x[1] && t < x[2] + 1);
+    if (!hair) { const past = plan.find((x) => !LOUD[x[0]] && t > x[2] && (!now || x[1] > now[1])); return past ? LOUD[past[0] === '<' ? 'f' : 'p'] : from; }
+    const next = marks.find((x) => x[1] > hair[2]), to = next ? LOUD[next[0]] : LOUD[hair[0] === '<' ? 'f' : 'p'];
+    return from + (to - from) * ((t - hair[1]) / (hair[2] + 1 - hair[1]));
+  };
   bars.forEach((bar, k) => {
     let at = 0, hand = 0, prev = null;
     bar.forEach((x, i) => {
@@ -158,12 +173,13 @@ export function drumAbc(bars, meter, title = '') {
       let tok = '';
       if (x.tri && !(prev && prev.tri && inBeat)) tok += '(3';
       if (x.hit && !set) { tok += `"_${hand % 2 ? 'L' : 'R'}"`; hand++; }
+      tok += signs.get(`${k}/${i}`) || '';
       const l = x.tri ? 2 : x.len / 3;
       const parts = LENS.includes(l) ? [l] : [LENS.find((y) => y < l), l - LENS.find((y) => y < l)];
       tok += parts.map((y, j) => (x.hit && !j ? NOTE[x.hit] : 'z') + (y === 1 ? '' : y)).join('');
       const joined = prev && prev.hit && x.hit && prev.len < 12 && x.len < 12 && inBeat;
       body += (i && !joined ? ' ' : '') + tok;
-      if (x.hit) hits.push({ pos: (pos + at) / 48, hit: x.hit });
+      if (x.hit) hits.push({ pos: (pos + at) / 48, hit: x.hit, vol: volAt(k + at / barLen(meter)) });
       at += x.len; prev = x;
     });
     if (at !== barLen(meter)) throw new Error(`Takt ${k + 1} von „${title}“ hat ${at} statt ${barLen(meter)}`);
@@ -175,7 +191,7 @@ export function drumAbc(bars, meter, title = '') {
 }
 
 /** Übung oder Stück zu einer Id (gleicher seed = gleiche Noten) oder null */
-export function makeDrum(id, seed = 1) {
+export function makeDrum(id, seed = 1, { loud = true } = {}) {
   const s = /^tr-st-(.+)$/.exec(id || '');
   if (s) {
     const p = DRUM_PIECES.find((x) => x.id === s[1]);
@@ -186,7 +202,7 @@ export function makeDrum(id, seed = 1) {
   if (!(n >= 1 && n <= DRUM_MAX)) return null;
   const rng = rngFrom(seed * 7919 + n * 31 + (m[2] === 'muster' ? 5 : 0));
   const { meter, bars } = makeBars(n, m[2], rng);
-  return { id, title: drumTitle(id), qpm: n >= 7 && n <= 9 ? 66 : 76, stage: n, type: m[2], meter, ...drumAbc(bars, meter, id) };
+  return { id, title: drumTitle(id), qpm: n >= 7 && n <= 9 ? 66 : 76, stage: n, type: m[2], meter, ...drumAbc(bars, meter, id, loud && m[2] === 'blatt' && n < 11 ? loudPlan(rngFrom(seed * 31 + n), n, 4, 7) : []) };
 }
 
 // ---------- Schläge erkennen und bewerten ----------

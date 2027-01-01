@@ -40,10 +40,11 @@ export function transposeAbc(abc, s, clef, chords = false) {
   return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"').replace(/\uE021/g, '!'), clef);
 }
 // strTranspose bricht ab, wenn ein Zeichen !…! zwischen Akkord und Note steht, und hält ein „!“ in einer Beschriftung
-// („Bumm!“) für den Anfang eines Zeichens (seit 0.92.0 beachtet): Zeichen vor den Akkord stellen, „!“ im Text ersetzen
+// („Bumm!“) für den Anfang eines Zeichens (seit 0.92.0 beachtet): Zeichen vor den Akkord stellen, „!“ im Text ersetzen.
+// Die Klammer in !crescendo(! ist dabei kein Bogen (seit 0.100.0): solange ersetzt
 function tidyMarks(abc) {
   return abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
-    : line.replace(/"[^"]*"/g, (t) => t.replace(/!/g, '\uE021')).replace(/((?:"[^"]*")+\(*|\(+)((?:![^!"]*!)+)/g, '$2$1'))).join('\n');
+    : line.replace(/"[^"]*"/g, (t) => t.replace(/!/g, '\uE021')).replace(/!(crescendo|diminuendo)\(!/g, '!$1\uE022!').replace(/((?:"[^"]*")+\(*|\(+)((?:![^!"]*!)+)/g, '$2$1').replace(/\uE022/g, '('))).join('\n');
 }
 
 // ---------- Vorzeichen nach strTranspose nachprüfen (seit 0.73.0) ----------
