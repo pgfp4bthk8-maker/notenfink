@@ -45,7 +45,7 @@ function mergeProfile(a, b, theirsLater, d, log) {
   const late = theirsLater ? b : a;
   const out = { ...clone(b), ...a, id: a.id };   // Felder, die es nur dort gibt, kommen dazu
   if (a.stage || b.stage || a.unlocked || b.unlocked) { const s = path(a, b, late); out.stage = s.stage; out.unlocked = s.unlocked; }
-  ['acc', 'drums'].forEach((k) => { if (isObj(a[k]) || isObj(b[k])) out[k] = path(a[k], b[k], late[k]); });
+  ['acc', 'strum', 'drums'].forEach((k) => { if (isObj(a[k]) || isObj(b[k])) out[k] = path(a[k], b[k], late[k]); });
   if (isObj(a.ear) || isObj(b.ear)) {
     out.ear = {};
     new Set([...Object.keys(obj(a.ear)), ...Object.keys(obj(b.ear))]).forEach((t) => {

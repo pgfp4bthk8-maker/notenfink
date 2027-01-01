@@ -4,24 +4,29 @@
 // Mitspielen (die App spielt die Melodie, ohne Bewertung), Zusammen (Geschwister spielen die Melodie, still).
 //
 // Noten zum Begleiten: oben die Melodie (zum Mitsingen oder Mitlesen), darunter eine Zeile mit Schlag-Strichen
-// (style=rhythm) und den Akkorden darüber; ⊓ = Abschlag, V = Aufschlag. Die Begleitung schreibt Claude Code selbst
+// (style=rhythm) und den Akkorden darüber; ↓ = Abschlag, ↑ = Aufschlag. Die Begleitung schreibt Claude Code selbst
 // aus den Akkorden der Lieder (Regel 1: keine Sätze aus Büchern).
+//
+// Seit 0.89.0 (docs/plan-schlagmuster.md) gibt es daneben den Weg „Schlagmuster“ (js/strum.js): geübt auf einem einzigen
+// Griff (Em), Übungen sm-<stufe>, Speicher profile.strum = { stage, unlocked } (darf fehlen). Lieder nehmen den
+// Griff-Stand und ein wählbares Muster. Pfeile ↓ ↑ statt ⊓ V unter der Schlag-Zeile.
 //
 // Speicher: profile.acc = { stage, unlocked } (darf fehlen → Stufe 1; seit 0.55.0). Freigeschaltet wird wie im
 // Melodie-Pfad: 3 Durchgänge „Akkordwechsel“ der höchsten Stufe mit mindestens 75 %.
 
 import { songProgram } from './songs.js';
 import { shapeById } from './guitar-chords.js';
+import { STRUM_STAGES, STRUM_MAX, patternBar, patternStrums, patternRests } from './strum.js';
 import { rngFrom, pick, isSteel } from './exercises.js';
 import { inst } from './settings.js';
 
 export const ACC_STAGES = [
-  { title: 'Mini-C', chords: ['mini-c'], pattern: 'q',
+  { title: 'Mini-C', chords: ['mini-c'], pattern: 1,
     explain: ['Ein Akkord sind mehrere Töne zusammen. Den Mini-C greift ein einziger Finger: der 1. Finger im 1. Bund der H-Saite.',
-      'Mit dem Daumen über die drei dünnen Saiten (g, h, e) nach unten streichen – das ist ein Abschlag ⊓. Auf jeden Schlag einmal, genau wenn der Ball landet.',
+      'Mit dem Daumen über die drei dünnen Saiten (g, h, e) nach unten streichen – das ist ein Abschlag ↓. Auf jeden Schlag einmal, genau wenn der Ball landet.',
       'Die Schräg-Striche in der unteren Zeile zeigen, wann du anschlägst. Darüber steht der Akkord.'],
     steel: ['Ein Akkord sind mehrere Töne zusammen. Den Mini-C greift ein einziger Finger: der 1. Finger im 1. Bund der H-Saite.',
-      'Das Plektrum locker zwischen Daumen und Zeigefinger halten und leicht über die drei dünnen Saiten (g, h, e) nach unten streichen – das ist ein Abschlag ⊓. Auf jeden Schlag einmal, genau wenn der Ball landet.',
+      'Das Plektrum locker zwischen Daumen und Zeigefinger halten und leicht über die drei dünnen Saiten (g, h, e) nach unten streichen – das ist ein Abschlag ↓. Auf jeden Schlag einmal, genau wenn der Ball landet.',
       'Die Schräg-Striche in der unteren Zeile zeigen, wann du anschlägst. Darüber steht der Akkord.',
       'Stahlsaiten drücken am Anfang an den Fingerkuppen. Das ist normal: lieber oft und kurz üben, und wenn es wehtut, eine Pause machen.'] },
   { title: 'Mini-G7 – der erste Wechsel', chords: ['mini-g7'],
@@ -54,10 +59,10 @@ export const ACC_STAGES = [
       'D7: 2. Finger im 2. Bund der G-Saite, 1. Finger im 1. Bund der H-Saite, 3. Finger im 2. Bund der e-Saite.'] },
   { title: 'd-Moll', chords: ['dm'],
     explain: ['d-Moll (Dm): 2. Finger im 2. Bund der G-Saite, 3. Finger im 3. Bund der H-Saite, 1. Finger im 1. Bund der e-Saite. Ab der D-Saite anschlagen.'] },
-  { title: 'Schlagmuster: Ab – Ab-Auf', pattern: 'ddu',
-    explain: ['Jetzt wird es rhythmisch: Auf Schlag 1 ein Abschlag ⊓ (nach unten), auf Schlag 2 ein Abschlag und gleich danach ein Aufschlag V (nach oben). Dann wieder von vorn.',
+  { title: 'Griffwechsel mit Ab-Auf', pattern: 3,
+    explain: ['Griffe wechseln und dabei ein Schlagmuster spielen: auf Schlag 1 ein Abschlag ↓, auf Schlag 2 ein Abschlag und gleich danach ein Aufschlag ↑. Dann wieder von vorn.',
       'Zählen: „1 – 2 und – 3 – 4 und“. Die Hand schwingt dabei immer gleichmäßig auf und ab wie ein Pendel – beim Aufschlag nur die dünnen Saiten treffen.'] },
-  { title: 'Schlagmuster im 3/4-Takt', meters: ['3/4'],
+  { title: 'Griffwechsel im 3/4-Takt', meters: ['3/4'],
     explain: ['Im 3/4-Takt (wie beim Walzer): Abschlag auf 1, dann Ab-Auf auf 2 und Ab-Auf auf 3. Zählen: „1 – 2 und 3 und“.',
       'Die Eins ein bisschen kräftiger anschlagen – dann hört man den Walzer.'] },
   { title: 'A und E', chords: ['a', 'e', 'a7', 'e7'],
@@ -73,7 +78,7 @@ export const accExplain = (st) => (isSteel() && st.steel) || st.explain;
 export function accConfig(n) {
   n = Math.max(1, Math.min(ACC_MAX, n));
   const byFamily = {};
-  let pattern = 'q';
+  let pattern = 1;   // Schlagmuster-Stufe aus strum.js
   const meters = ['4/4'];
   for (let s = 1; s <= n; s++) {
     const st = ACC_STAGES[s - 1];
@@ -118,6 +123,38 @@ export function accUnlock(d, pid) {
   p.acc = { stage: s.stage, unlocked: s.unlocked + 1 };
   return s.unlocked + 1;
 }
+// Schlagmuster (seit 0.89.0). Ohne eigenen Stand: wer im Griffe-Weg schon die Muster-Stufen 11/12 hat, kann Ab – Ab-Auf.
+export function strumState(p) {
+  const a = p && p.strum && typeof p.strum === 'object' ? p.strum : { unlocked: accState(p).unlocked >= 11 ? 3 : 1 };
+  const unlocked = Math.min(STRUM_MAX, Math.max(posInt(a.unlocked), posInt(a.stage)));
+  return { stage: a.stage ? Math.min(posInt(a.stage), unlocked) : unlocked, unlocked };
+}
+export const strumExerciseId = (n) => `sm-${n}`;
+export const parseStrumExercise = (id) => { const m = /^sm-(\d+)$/.exec(id || ''), n = m ? Number(m[1]) : 0; return n >= 1 && n <= STRUM_MAX ? n : null; };
+export const strumProgress = (d, pid, n) => d.log.filter((x) => x.p === pid && x.song === strumExerciseId(n) && x.total && x.ok / x.total >= ACC_UNLOCK_SHARE).length;
+/** Innerhalb von mutate nach einem Durchgang: neu freigeschaltete Muster-Stufe oder null */
+export function strumUnlock(d, pid) {
+  const p = d.profiles.find((x) => x.id === pid);
+  if (!p) return null;
+  const s = strumState(p);
+  if (s.unlocked >= STRUM_MAX || strumProgress(d, pid, s.unlocked) < ACC_UNLOCK_RUNS) return null;
+  p.strum = { stage: s.stage, unlocked: s.unlocked + 1 };
+  return s.unlocked + 1;
+}
+export function setStrumStage(d, pid, n) {
+  const p = d.profiles.find((x) => x.id === pid);
+  if (!p) return;
+  const s = strumState(p);
+  p.strum = { stage: Math.max(1, Math.min(s.unlocked, n)), unlocked: s.unlocked };
+}
+/** Ergebnis des Einstiegstests übernehmen: nur nach oben freischalten, nie etwas wegnehmen */
+export function placeGuitar(d, pid, { acc, strum }) {
+  const p = d.profiles.find((x) => x.id === pid);
+  if (!p) return;
+  const a = accState(p), s = strumState(p), lim = (v, max) => Math.max(1, Math.min(max, v));
+  if (acc) p.acc = { stage: lim(acc, ACC_MAX), unlocked: Math.max(a.unlocked, lim(acc, ACC_MAX)) };
+  if (strum) p.strum = { stage: lim(strum, STRUM_MAX), unlocked: Math.max(s.unlocked, lim(strum, STRUM_MAX)) };
+}
 /** Innerhalb von mutate: an Stufe n üben (nur bis zur freigeschalteten) */
 export function setAccStage(d, pid, n) {
   const p = d.profiles.find((x) => x.id === pid);
@@ -135,28 +172,25 @@ function lenText(len16, lden) {
   const n = num / g, d = den / g;
   return d === 1 ? (n === 1 ? '' : String(n)) : `${n === 1 ? '' : n}/${d}`;
 }
-const strum = (len, up, lden, marks) => `${!marks ? '' : up ? '!upbow!' : '!downbow!'}B${lenText(len, lden)}`;
+const strum = (len, up, lden, marks) => `${!marks ? '' : up ? '"_↑"' : '"_↓"'}B${lenText(len, lden)}`;
 const restTok = (len, lden) => (len >= 1 ? `z${lenText(len, lden)}` : '');
 
 /**
- * Schläge eines Takts: beats = Anzahl Schläge, beat16 = Länge eines Schlags in Sechzehnteln, pattern 'q' | 'ddu'.
- * → [{ at16 (ab Taktanfang), len16, up }]
+ * Schläge eines Takts: beats = Anzahl Schläge, beat16 = Länge eines Schlags in Sechzehnteln, pattern = Stufe aus strum.js,
+ * first = erster Schlag im Takt (Auftakt), full = Schläge eines vollen Takts, bar = wievielter Takt.
+ * → [{ at16 (ab Taktanfang), len16, up, rest? }]; rest nur am Anfang eines angeschnittenen Takts
  */
-function barStrums(beats, beat16, pattern, first = 0) {
-  const out = [];
-  for (let b = first; b < first + beats; b++) {
-    const at = (b - first) * beat16;
-    // Ab-Auf auf den Zählzeiten 2 und 4 (3/4: 2 und 3) – nur bei Vierteln als Schlag
-    const split = pattern === 'ddu' && beat16 === 4 && b % (beats === 3 ? 3 : 2) !== 0;
-    if (split) out.push({ at16: at, len16: 2, up: false }, { at16: at + 2, len16: 2, up: true });
-    else out.push({ at16: at, len16: beat16, up: false });
-  }
-  return out;
+function barStrums(beats, beat16, pattern, { first = 0, full = beats, bar = 0 } = {}) {
+  const pat = beat16 === 4 ? patternBar(pattern, full, bar) : null;   // 6/8 und 2/2: ein Abschlag je Schlag
+  if (!pat) return Array.from({ length: beats }, (_, b) => ({ at16: b * beat16, len16: beat16, up: false }));
+  const out = patternStrums(pat.slice(first * 2, (first + beats) * 2)).map((x) => ({ at16: x.at * 2, len16: x.len * 2, up: x.up }));
+  if (!out.length) return [{ at16: 0, len16: beats * 4, up: false }];
+  return out[0].at16 ? [{ at16: 0, len16: out[0].at16, rest: true }, ...out] : out;
 }
 /** Eine Zeile Schlag-ABC: tokens = [{ chord?, len16, up, rest }] → Text (Achtel-Paare mit Balken) */
-function strumLine(tokens, lden = 16) {
+function strumLine(tokens, lden = 16, arrows = false) {
   let out = '';
-  const marks = tokens.some((t) => t.up);   // ⊓ und V nur bei Schlagmustern mit Aufschlag
+  const marks = arrows || tokens.some((t) => t.up);   // Pfeile nur bei Schlagmustern
   tokens.forEach((t, i) => {
     if (t.bar) { out += t.bar; return; }
     const prev = tokens[i - 1];
@@ -172,15 +206,15 @@ function strumLine(tokens, lden = 16) {
  * 8 Takte (bei 3/4 auch 8), je Takt ein Akkord; das Neue der Stufe kommt mindestens dreimal vor.
  * → Lied-Objekt { id, title, qpm, abc, strums: [{ pos (Ganze ab Musikbeginn), chord, family, up }], chords: [Familien] }
  */
-export function makeAccExercise(n, seed) {
-  const cfg = accConfig(n);
+export function makeAccExercise(n, seed, pattern = 0, fixed = null) {   // fixed = feste Griff-Folge (Einstiegstest)
+  const cfg = accConfig(n), pat = pattern || cfg.pattern;
   const rng = rngFrom(seed * 104729 + n * 17);
-  const meter = cfg.meters.includes('3/4') && rng() < 0.6 ? '3/4' : '4/4';
+  const meter = !fixed && cfg.meters.includes('3/4') && rng() < 0.6 ? '3/4' : '4/4';
   const beats = meter === '3/4' ? 3 : 4;
   const fams = cfg.families;
   const focus = cfg.focus.length ? cfg.focus : fams.slice(-1);
-  let seq = null;
-  for (let tries = 0; tries < 40; tries++) {
+  let seq = fixed;
+  for (let tries = 0; !fixed && tries < 40; tries++) {
     const q = [fams.includes('C') ? 'C' : pick(rng, fams)];
     for (let k = 1; k < 8; k++) {
       const others = fams.filter((f) => f !== q[k - 1]);
@@ -196,19 +230,41 @@ export function makeAccExercise(n, seed) {
   const lines = [];
   let line = [];
   seq.forEach((fam, bar) => {
-    barStrums(beats, 4, cfg.pattern).forEach((x, k) => {
+    barStrums(beats, 4, pat, { bar }).forEach((x, k) => {
       line.push({ chord: k === 0 ? fam : '', len16: x.len16, up: x.up });
       strums.push({ pos: (bar * beats * 4 + x.at16) / 16, chord: fam, family: fam, up: x.up });
     });
-    line.push({ bar: bar === 7 ? ' |]' : ' |' });
-    if (bar % 4 === 3) { lines.push(strumLine(line)); line = []; }
+    line.push({ bar: bar === seq.length - 1 ? ' |]' : ' |' });
+    if (bar % 4 === 3) { lines.push(strumLine(line, 16, pat > 1)); line = []; }
   });
   const used = [...new Set(seq)];
   return {
-    id: accExerciseId(n), title: `Akkordwechsel · Stufe ${n}`, group: 'begleiten', qpm: cfg.pattern === 'ddu' ? 72 : 76,
+    id: accExerciseId(n), title: `Akkordwechsel · Stufe ${n}`, group: 'begleiten', qpm: pat > 1 ? 72 : 76, beats, pattern: pat,
     key: 'C-Dur', signs: 'keine', range: '', source: 'Übung von Notenfink – mit „🎲 Neue Akkorde“ jedes Mal anders', check: false,
     abc: `X:1\nM:${meter}\nL:1/16\n%%MIDI chordprog 24\n%%MIDI bassprog 24\nV:S style=rhythm\n%%MIDI program 24\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
     strums, chords: used, acc: { stage: n, exercise: true },
+  };
+}
+
+// ---------- Übung „Schlagmuster“ (seit 0.89.0) ----------
+/** 8 Takte ein Muster auf e-Moll; rests = Luftschläge, in denen nichts klingen darf → Lied-Objekt wie makeAccExercise */
+export function makeStrumExercise(n, bars = 8) {
+  const st = STRUM_STAGES[n - 1], beats = st.meter === '3/4' ? 3 : 4, strums = [], rests = [], lines = [];
+  let line = [];
+  for (let bar = 0; bar < bars; bar++) {
+    barStrums(beats, 4, n, { bar }).forEach((x, k) => {
+      line.push({ chord: bar === 0 && k === 0 ? 'Em' : '', len16: x.len16, up: x.up });
+      strums.push({ pos: (bar * beats * 4 + x.at16) / 16, chord: 'Em', family: 'Em', up: x.up });
+    });
+    patternRests(patternBar(n, beats, bar)).forEach((e) => rests.push({ pos: (bar * beats * 2 + e) / 8 }));
+    line.push({ bar: bar === bars - 1 ? ' |]' : ' |' });
+    if (bar % 4 === 3) { lines.push(strumLine(line, 16, true)); line = []; }
+  }
+  return {
+    id: strumExerciseId(n), title: `Schlagmuster · Stufe ${n}`, group: 'begleiten', qpm: 72, beats, pattern: n,
+    key: 'e-Moll', signs: 'keine', range: '', source: 'Übung von Notenfink', check: false,
+    abc: `X:1\nM:${beats}/4\nL:1/16\nV:S style=rhythm\n%%MIDI program 24\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
+    strums, rests, chords: ['Em'],
   };
 }
 
@@ -216,10 +272,10 @@ export function makeAccExercise(n, seed) {
 /**
  * Begleitung zu einem Lied (Gitarren-Fassung aus guitar-songs.js, Akkorde in C-Dur): Melodie oben (Stimme M, Akkorde
  * entfernt), Schlag-Zeile unten (Stimme S, Zeile für Zeile). Schläge: je Schlag der Taktart einer (6/8, 2/2: je
- * punktierte Viertel bzw. Halbe), beim Muster 'ddu' Ab-Auf auf 2 und 4. Akkord = der zuletzt notierte vor dem Schlag.
+ * punktierte Viertel bzw. Halbe), sonst das Schlagmuster (pattern = Stufe aus strum.js). Akkord = der zuletzt notierte vor dem Schlag.
  * → { abc, strums, chords } oder null (unlesbar)
  */
-export function songAccompaniment(song, pattern = 'q') {
+export function songAccompaniment(song, pattern = 1) {
   const ABCJS = window.ABCJS;
   let tune;
   try { tune = ABCJS.parseOnly(song.abc)[0]; } catch (e) { return null; }
@@ -227,6 +283,7 @@ export function songAccompaniment(song, pattern = 'q') {
   const barW = meter.num / meter.den;
   const beatW = meter.den === 8 && meter.num % 3 === 0 ? 3 / 8 : meter.num === 2 && meter.den === 2 ? 1 / 2 : 1 / meter.den;
   const beat16 = Math.round(beatW * 16);
+  const patterned = beat16 === 4 && pattern > 1;
   const lm = /^L:\s*1\/(\d+)/m.exec(song.abc);
   const lden = lm ? Number(lm[1]) : 8;
   // Zeilen des ABC-Textes nach K: (Musikzeilen); müssen zu den gelesenen Zeilen passen
@@ -236,7 +293,7 @@ export function songAccompaniment(song, pattern = 'q') {
   const body = text.slice(kAt + 1).filter((l) => l.trim() && !/^%/.test(l) && !/^[A-Za-z]:/.test(l));
   const musicLines = tune.lines.filter((l) => l.staff);
   if (body.length !== musicLines.length) return null;
-  let pos = 0, chord = null, first = true;
+  let pos = 0, chord = null, first = true, barNo = 0, pickupBeats = 0;
   const strums = [], outLines = [], chords = new Set();
   musicLines.forEach((ml, li) => {
     // Takte dieser Zeile: Länge und Akkordwechsel (Position im Takt, in Ganzen)
@@ -252,12 +309,14 @@ export function songAccompaniment(song, pattern = 'q') {
     const toks = [];
     bars.forEach((b, bi) => {
       const pickup = first && b.len < barW - 1e-6;
+      if (pickup) pickupBeats = b.len / beatW;
       const n = Math.floor(b.len / beatW + 1e-6);
       const lead = pickup ? b.len - n * beatW : 0;          // Auftakt: Schläge vom Taktende her
       const tail = pickup ? 0 : b.len - n * beatW;
       if (lead > 1e-6) toks.push({ rest: true, len16: Math.round(lead * 16) });
       const beatsIn = Math.round(barW / beatW);
-      barStrums(n, beat16, pattern, pickup ? beatsIn - n : 0).forEach((x) => {
+      barStrums(n, beat16, pattern, { first: pickup ? beatsIn - n : 0, full: beatsIn, bar: pickup ? 0 : barNo++ }).forEach((x) => {
+        if (x.rest) { toks.push({ rest: true, len16: x.len16 }); return; }
         const at = lead + x.at16 / 16;
         b.changes.filter((c) => c.at <= at + 1e-6).forEach((c) => { chord = c.name; });
         if (!chord) { toks.push({ rest: true, len16: x.len16 }); return; }
@@ -275,7 +334,7 @@ export function songAccompaniment(song, pattern = 'q') {
       pos += b.len;
       first = false;
     });
-    outLines.push(strumLine(toks, lden));
+    outLines.push(strumLine(toks, lden, patterned));
   });
   const strip = (l) => l.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : ''));
   // Stimmen wie in duets.js: V:-Zeile vor jeder Musikzeile, beim ersten Mal mit Namen und Klang (%%MIDI program).
@@ -289,5 +348,5 @@ export function songAccompaniment(song, pattern = 'q') {
     out.push(outLines[i]);
   });
   const abc = out.join('\n');
-  return { abc, strums, chords: [...chords] };
+  return { abc, strums, chords: [...chords], pickup: pickupBeats, beats: beat16 === 4 ? Math.round(barW / beatW) : 0 };   // beats 0 = hier passt kein Schlagmuster
 }
