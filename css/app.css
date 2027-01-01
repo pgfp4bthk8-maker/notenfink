@@ -261,7 +261,7 @@ label.btn { cursor: pointer; }
 .td-step.ok .td-text b { font-weight: 400; }
 .td-end { color: var(--muted); font-size: 16px; white-space: nowrap; }
 .td-go { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 8px; text-decoration: none; }
-.td-plan.all .btn { display: inline-block; margin-top: 12px; }
+.td-plan.all .btn { display: inline-flex; align-items: center; margin-top: 12px; }
 .td-quicks { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 10px; }
 .td-quick { min-height: 84px; padding: 12px 14px; gap: 2px; }
 .td-quick .card-title { font-size: 19px; }
@@ -273,6 +273,17 @@ label.btn { cursor: pointer; }
 .card.sg-row { flex-direction: row; align-items: center; gap: 12px; min-height: 76px; padding: 10px 16px; }
 .sg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
 .sg-row .card-title { font-size: 19px; overflow-wrap: anywhere; }
+.ft { margin-bottom: 26px; }
+.ft h2 { display: flex; align-items: center; gap: 8px; }
+.ft-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.card.ft-card { --c: var(--blue); border: 3px solid var(--c); gap: 4px; padding: 14px 16px; justify-content: flex-start; }
+.card.ft-safe { --c: var(--green); }
+.card.ft-fit { --c: var(--orange); background: var(--soft); }
+.ft-kind { font-weight: 800; color: var(--ink); }
+.ft-card .card-title { font-size: 20px; overflow-wrap: anywhere; }
+.ft-why { color: var(--muted); line-height: 1.3; }
+.ft-end { margin-top: auto; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; }
+.ft-end small { font-weight: 700; color: var(--muted); font-size: 15px; }
 .sg-orch { display: block; color: var(--orange-dark); font-weight: 700; white-space: nowrap; }
 .sg-stars { flex: none; text-align: right; white-space: nowrap; line-height: 1.35; }
 .sg-stars small { font-size: 14px; font-weight: 700; color: var(--muted); }

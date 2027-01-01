@@ -52,6 +52,37 @@ export function pickSong(d, pid, songs, marked, unlocked, { today = new Date(), 
   const rest = known.slice().sort((a, b) => (stars(a.id) >= 3 ? 1 : 0) - (stars(b.id) >= 3 ? 1 : 0) || oldest(a, b))[0];
   return rest ? { id: rest.id, why: 'again' } : null;
 }
+const SAFE_STARS = 2;   // so viele Sterne = „kann ich“
+/**
+ * „Passt jetzt zu dir“ (seit 0.90.0): höchstens drei Lieder nach dem Lernstand → [{ kind, item, stars, played, old }]
+ * kind: 'fit' (genau auf der Stufe), 'safe' (leichter, klappt sicher), 'goal' (etwas schwerer, zum Hinarbeiten).
+ * Könnte ein Kind mehr, als der Lernpfad weiß (zwei Lieder einer höheren Stufe mit 2 Sternen), zählt diese Stufe.
+ * Wechselt jede Woche, innerhalb der Woche bleibt die Auswahl stehen, bis ein Lied drei Sterne hat.
+ */
+export function suggestSongs(d, pid, songs, unlocked, { today = new Date(), canon = (x) => x } = {}) {
+  const now = dayKey(today), last = new Map();
+  mine(d, pid).forEach((e) => { if (e.day < now && counts(e)) last.set(pieceKey(canon(e.song)), e.day); });
+  const week = Math.floor((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000 + 3) / 7);   // ab Montag
+  const all = songs.filter((x) => x.stage).map((x) => ({ item: x, stage: x.stage, neu: !!x.neu, played: last.get(pieceKey(x.id)) || '',
+    stars: Math.max(0, ...(x.voices || [x]).map((v) => songResult(d, pid, v.id).stars || 0)) }));
+  const can = all.filter((x) => x.stars >= SAFE_STARS).map((x) => x.stage).sort((a, b) => b - a);
+  const level = Math.max(unlocked, can[1] || 0), out = [], used = new Set();
+  const take = (kind, list, ...by) => {
+    const order = (a, b) => by.reduce((r, f) => r || f(a) - f(b), 0), l = list.filter((x) => !used.has(x)).sort(order);
+    const same = l.filter((x) => order(x, l[0]) === 0), best = same[week % same.length];   // gleich gute wechseln sich wochenweise ab
+    if (best) { used.add(best); out.push({ kind, item: best.item, stars: best.stars, played: !!best.played, old: best.stars >= 3 }); }
+    return best;
+  };
+  const open = all.filter((x) => x.stars < 3), known = (x) => x.stage <= level && !x.neu;
+  const fit = take('fit', open.filter(known), (x) => -x.stage, (x) => (x.played ? 1 : 0));
+  // Leichter als „genau richtig“: möglichst zwei Stufen darunter, sonst ein schon geschafftes Lied, das lange nicht dran war
+  const top = fit ? fit.stage : level + 1, day = (x) => (x.played ? Number(x.played.replace(/-/g, '')) : 0);
+  if (!take('safe', open.filter((x) => known(x) && x.stage < top), (x) => (x.stage <= level - 2 ? 0 : 1), (x) => (x.played ? 1 : 0), (x) => -x.stage)) take('safe', all.filter((x) => x.stars >= 3), day);
+  // Ziel: die nächste Stufe; ein schon angefangenes zuerst. Ganz oben: Lieder mit neuen Tönen, dann fehlende dritte Sterne
+  const next = open.filter((x) => !known(x));
+  take('goal', next.length ? next : open, (x) => (x.played && x.stage <= level + 3 ? 0 : 1), (x) => (next.length ? x.stage : -x.stage), (x) => (x.neu ? 1 : 0));
+  return ['safe', 'fit', 'goal'].map((k) => out.find((x) => x.kind === k)).filter(Boolean).map((x) => ({ ...x, level }));
+}
 /** Woche für die sieben Kreise: [{ name, done, today }] ab Montag */
 export function weekDots(d, pid, w, today = new Date()) {
   const days = new Set(mine(d, pid).map((e) => e.day)), key = dayKey(today);

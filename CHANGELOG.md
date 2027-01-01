@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.90.0 – 01.01.2027
+
+- **Passt jetzt zu dir:** Unter „Lieder“ schlägt dir der Fink drei Stücke vor, passend zu deinem Lernstand: eins, das bestimmt klappt, eins, das genau richtig ist, und eins als Ziel. Dabei steht immer, warum.
+- Die Vorschläge wachsen mit: Kannst du schon schwerere Lieder, merkt die App das an deinen Sternen. Jede Woche kommt Abwechslung dazu.
+- Hast du deinen Plan für heute geschafft, erscheinen die Vorschläge auch auf der Startseite.
+
 ## 0.89.0 – 01.01.2027
 
 - **Gitarre: Schlagmuster von Anfang an.** Neuer Weg im Lernpfad mit zehn Stufen, vom einfachen Abschlag bis zum Lagerfeuer-Muster. Du übst immer auf demselben Griff und achtest nur auf die Hand. Pfeile ↓ ↑ zeigen die Richtung, ein Plektrum pendelt im Takt mit.
