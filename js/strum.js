@@ -82,7 +82,8 @@ export const patternRests = (pat) => [...pat].map((c, i) => (c === '.' && (hasUp
 const WORD = { D: 'ab', U: 'auf', A: 'betont ab', B: 'betont auf', X: 'gedämpft' };
 /** Muster als Pfeile mit Zählzeiten; Luftschläge blass. Jede Zelle trägt data-e = Achtel ab dem ersten Takt */
 export function patternHtml(stage, kind) {
-  const st = STRUM_STAGES[stage - 1], six = kind === 6, all = st[kindOf(kind)], len = lenOf(kind);
+  const st = STRUM_STAGES[stage - 1], six = kind === 6, len = kind === 2 ? 4 : lenOf(kind), full = st[kindOf(kind)];
+  const all = kind === 2 ? Array.from({ length: full.length / 8 }, (_, b) => patternBar(stage, 2, b)).join('') : full;   // 2/4: was wirklich gespielt wird
   const text = [...all].map((c) => WORD[c] || 'Luft').join(', ');
   const cls = (c) => (c === '.' ? ' air' : `${isUp(c) ? ' up' : ''}${c === 'A' || c === 'B' ? ' acc' : ''}${c === 'X' ? ' mute' : ''}`);
   const sign = (c, i) => (c === 'X' ? '✕' : c === '.' ? (six ? '·' : i % 2 ? '↑' : '↓') : isUp(c) ? '↑' : '↓');

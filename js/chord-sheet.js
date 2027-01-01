@@ -1,14 +1,16 @@
 // Akkordblätter (seit 0.93.0, Plan docs/plan-akkordblatt.md): Text mit Akkorden über den Zeilen oder ChordPro lesen und daraus eine
 // Begleitung bauen. Reine Rechnung ohne Oberfläche. Einige Regeln (deutsche Namen, Überschriften) stammen aus SoulTape (js/chordpro.js).
 //
-// Gespeichert (store.js, d.sheets): { id, title, meter, qpm, capo0, capo, rows }
+// Gespeichert (store.js, d.sheets): { id, title, meter, qpm, capo0, capo, rows, pats? }
 //   rows = { h: 'Refrain' } oder { p: [{ c: Akkord (englisch; '' = der vorige klingt weiter), b: Schläge, t: Text ab hier }] }
+//   pats = Schlagmuster (Stufe aus strum.js) je Art von Abschnitt: { '': ganzes Lied, refrain: 7, … }, darf fehlen (seit 0.106.0)
 //   capo0 = Kapodaster, für den die Akkorde geschrieben sind; capo = gewählter Bund. Griffe = Akkord + capo0 − capo.
 // Jede Zeile beginnt mit einem neuen Takt; der letzte Akkord einer Zeile füllt den Takt auf.
 
 import { parseChord, formatChord, prefersFlats } from './chords.js';
 import { chordFamily, barStrums, patternMeter, strumLine, accStageOf } from './accompany.js';
 import { familyShape } from './guitar-chords.js';
+import { STRUM_MAX } from './strum.js';
 
 export const SHEET_METERS = { '4/4': { beats: 4, beat16: 4 }, '3/4': { beats: 3, beat16: 4 }, '2/4': { beats: 2, beat16: 4 }, '6/8': { beats: 2, beat16: 6 } };
 export const QPM_MIN = 40, QPM_MAX = 200, CAPO_MAX = 9;
@@ -206,7 +208,7 @@ export function parseSheet(raw, { german = null } = {}) {
 }
 
 // Abschnitte ohne Akkorde (2. Strophe nur als Text, „Refrain“ nur als Überschrift) bekommen die vom gleichen Abschnitt davor
-const kindOf = (h) => { const t = (h || '').toLowerCase(); return /(pre|vor)-?\s*(chorus|refrain)/.test(t) ? 'vor' : /chorus|refrain|ref\b|kehrvers|hook/.test(t) ? 'refrain' : /vers|strophe|str\b/.test(t) ? 'strophe' : t.replace(/[\d.\s:x()]/g, '') || 'strophe'; };
+export const kindOf = (h) => { const t = (h || '').toLowerCase(); return /(pre|vor)-?\s*(chorus|refrain)/.test(t) ? 'vor' : /chorus|refrain|ref\b|kehrvers|hook/.test(t) ? 'refrain' : /vers|strophe|str\b/.test(t) ? 'strophe' : t.replace(/[\d.\s:x()]/g, '') || 'strophe'; };
 function fillSections(list) {
   const secs = [];
   let cur = null, closed = false;
@@ -258,7 +260,8 @@ export function cleanSheet(s) {
     return p.length ? { p } : null;
   }).filter(Boolean);
   const capo0 = int(s && s.capo0, 0, CAPO_MAX, 0);
-  return { title: (s && typeof s.title === 'string' && s.title.trim().slice(0, 80)) || 'Mein Akkordblatt', meter, qpm: int(s && s.qpm, QPM_MIN, QPM_MAX, 80), capo0, capo: int(s && s.capo, 0, CAPO_MAX, capo0), rows };
+  const pats = Object.entries(s && s.pats && typeof s.pats === 'object' && !Array.isArray(s.pats) ? s.pats : {}).filter(([k, v]) => k.length <= 40 && Number.isInteger(v) && v >= 1 && v <= STRUM_MAX).slice(0, 60);
+  return { title: (s && typeof s.title === 'string' && s.title.trim().slice(0, 80)) || 'Mein Akkordblatt', meter, qpm: int(s && s.qpm, QPM_MIN, QPM_MAX, 80), capo0, capo: int(s && s.capo, 0, CAPO_MAX, capo0), rows, ...(pats.length ? { pats: Object.fromEntries(pats) } : {}) };
 }
 
 // ---------- Akkorde und Kapodaster ----------
@@ -399,20 +402,37 @@ export function sheetBars(sheet) {
     return count > MAX_BARS + bars.length ? null : { row, bars };
   }).filter(Boolean);
 }
+/** Abschnitte mit eigenem Muster: gleiche Art (alle Strophen, alle Refrains) gehört zusammen → [{ kind, name, pattern (0 = wie das ganze Lied) }] */
+export function sheetSections(sheet) {
+  const out = [];
+  sheet.rows.forEach((r, i) => {
+    if (r.h == null || !sheet.rows[i + 1] || !sheet.rows[i + 1].p) return;
+    const kind = kindOf(r.h);
+    if (!out.some((x) => x.kind === kind)) out.push({ kind, name: r.h.replace(/[\d.:]+/g, ' ').replace(/\s+/g, ' ').trim() || r.h, pattern: (sheet.pats && sheet.pats[kind]) || 0 });
+  });
+  return out;
+}
 /**
  * Begleitung: Aufbau wie songAccompaniment() → { abc (nur Schlag-Zeile), strums, chords, pickup, beats, view };
  * view wie sheetBars, jeder Abschnitt dazu mit cells = [Nummer des Schlags | null] (Achtel bzw. Schläge)
  */
 export function sheetAccompaniment(sheet, pattern = 1, program = 25) {
-  const { beats, beat16 } = SHEET_METERS[sheet.meter], barLen = beats * beat16, patterned = pattern > 1, pm = patternMeter(beats, beat16), step = patterned ? 2 : beat16;
+  const { beats, beat16 } = SHEET_METERS[sheet.meter], barLen = beats * beat16, pm = patternMeter(beats, beat16);
+  // Muster je Abschnitt (seit 0.106.0); ein Muster über zwei Takte beginnt mit jedem Abschnitt neu
+  const own = (h) => (sheet.pats && sheet.pats[kindOf(h)]) || pattern, used = new Set(), barPats = [];
   const view = sheetBars(sheet), strums = [], lines = [];
   let barNo = 0, line = [];
   const all = view.reduce((a, r) => a + (r.bars ? r.bars.length : 0), 0);
-  view.forEach((r) => (r.bars || []).forEach((bar) => {
+  let cur = pattern, inPart = 0;
+  view.forEach((r) => { if (r.h != null) cur = own(r.h); else if (r.bars.length) used.add(cur); });
+  const patterned = [...used].some((x) => x > 1), step = patterned ? 2 : beat16;
+  cur = pattern;
+  view.forEach((r) => (r.h != null ? (cur = own(r.h), inPart = 0, []) : r.bars).forEach((bar) => {
     let at = 0;
     bar.segs.forEach((s) => { s.from = at; at += s.b * beat16; s.cells = Array.from({ length: (s.b * beat16) / step }, () => null); s.family = grip(sheet, s.c); });
     bar.no = barNo;
-    barStrums(beats, beat16, pattern, { bar: barNo }).forEach((x) => {
+    barPats.push({ pattern: cur, bar: inPart });
+    barStrums(beats, beat16, cur, { bar: inPart++ }).forEach((x) => {
       line.push({ ...x });
       if (x.rest) return;
       const s = bar.segs.filter((y) => y.from <= x.at16).pop();
@@ -425,5 +445,5 @@ export function sheetAccompaniment(sheet, pattern = 1, program = 25) {
   }));
   if (!strums.length) return null;
   return { abc: `X:1\nM:${sheet.meter}\nL:1/16\nV:S style=rhythm\n%%MIDI program ${program}\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
-    strums, chords: [...new Set(strums.map((x) => x.family))], pickup: 0, beats: pm.kind, cell: pm.cell / 16, barLen: barLen / 16, bars: barNo, view };
+    strums, chords: [...new Set(strums.map((x) => x.family))], pickup: 0, beats: pm.kind, cell: pm.cell / 16, barLen: barLen / 16, bars: barNo, view, patterned, barPats, patterns: [...used] };
 }

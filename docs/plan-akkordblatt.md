@@ -19,4 +19,4 @@ Nutzer-Wunsch 01.01.2027: Akkorde und Texte, die es im Internet zum Herunterlade
   Längen einzustellen: So verrutschen die Akkorde dahinter nicht.
 
 ## Später möglich
-Andere Muster je Abschnitt. (Guitar Pro, MIDI und TAB als Noten sowie Akkordblätter am Klavier: seit 0.103.0.)
+(Gebaut, seit 0.106.0: eigenes Muster je Art von Abschnitt, alle Refrains zusammen.) (Guitar Pro, MIDI und TAB als Noten sowie Akkordblätter am Klavier: seit 0.103.0.)

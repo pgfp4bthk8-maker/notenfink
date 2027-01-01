@@ -1240,6 +1240,12 @@ body[data-look="jugendlich"] .sm-ear { color: var(--blue); }
 .sm-live[hidden] { display: none; }
 .sm-live .sm-pat { margin: 0; flex-wrap: nowrap; gap: 6px; }
 .sm-live .sm-cell { width: 34px; }
+/* Mehrere Muster (Akkordblatt mit Abschnitten): alle liegen übereinander, sichtbar ist das laufende – so springt nichts */
+.sm-live.multi:not([hidden]) { display: grid; }
+.sm-live.multi .sm-pat { grid-area: 1 / 1; align-self: start; visibility: hidden; }
+.sm-live.multi .sm-pat.on { visibility: visible; }
+.sm-part { margin: 0 0 10px; }
+.sm-part .sm-pat { margin: 4px 0 0; }
 /* Ball und Pfeile nebeneinander nur, wenn beides passt – sonst bekommen die Pfeile eine eigene Zeile */
 .nf-playing .song-top:has(.sm-live:not([hidden])) { flex-wrap: wrap; }
 .sm-live .sm-cell i { font-size: 24px; }
@@ -1332,6 +1338,10 @@ body[data-look="jugendlich"] .sn-rhyme b { color: var(--blue); }
 .cs-lens:empty { display: none; }
 .cs-bar.wide { grid-column: span 2; }   /* lange Namen auf einem einzelnen Schlag */
 @media (max-width: 700px) { .bar:has(.cs-play) { flex-wrap: wrap; } }
+.cs-line select { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 6px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: 500 18px var(--font); }
+.cs-head small { font-weight: 500; }
+.cs-head small::before { content: '· '; }
+.part-seg { margin: 0 0 12px; }
 .cs-where { padding-right: 40px; font-size: 18px; }
 .cs-line { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-weight: 700; }
 .cs-line input { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 6px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: 500 18px var(--font); }

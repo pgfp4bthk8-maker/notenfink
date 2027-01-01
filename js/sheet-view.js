@@ -3,8 +3,10 @@
 // Lesen und Rechnen stehen in js/chord-sheet.js. Alles bleibt auf diesem Gerät (CLAUDE.md, Regel 1).
 
 import { addSheet, updateSheet, deleteSheet, sheetsOf } from './store.js';
-import { parseSheet, readChord, cleanSheet, sheetBars, chordName, familyLabel, allChords, partAt, setChord, clearChord, canJoin, joinBars, addBar, dropBar, sameRows, capoChoices, capoChoice, easiestCapo, SHEET_METERS, QPM_MIN, QPM_MAX } from './chord-sheet.js';
+import { parseSheet, readChord, cleanSheet, sheetBars, chordName, familyLabel, allChords, partAt, setChord, clearChord, canJoin, joinBars, addBar, dropBar, sameRows, kindOf, capoChoices, capoChoice, easiestCapo, SHEET_METERS, QPM_MIN, QPM_MAX } from './chord-sheet.js';
 import { familyShape, chordSvg } from './guitar-chords.js';
+import { patternMeter } from './accompany.js';
+import { STRUM_STAGES, patternName } from './strum.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Griffbild mit dem Namen, der auch im Text steht (nur Griffe außerhalb des Lernpfads heißen anders: B7/H7, Ebm/D#m) */
@@ -13,11 +15,11 @@ let hints = null;   // Hinweise vom Einlesen, einmal auf der Bearbeiten-Seite ze
 
 /**
  * Raster: je Takt ein Feld, darin Akkorde, Schlagpfeile (wenn cells da sind) und Text. view aus sheetBars() oder sheetAccompaniment().
- * opts: { name(c) → Text, strums (Auf- oder Abschlag je Nummer), tap: { label(Schlag ab Zeilenanfang) } = Schläge als Knöpfe (Editor), sel: 'Zeile-Schlag' oder 'hZeile' }
+ * opts: { name(c) → Text, strums (Auf- oder Abschlag je Nummer), tap: { label(Schlag ab Zeilenanfang) } = Schläge als Knöpfe (Editor), sel: 'Zeile-Schlag' oder 'hZeile', note(Überschrift) → kleiner Text dahinter }
  */
-export function gridHtml(view, { name, strums = null, tap = null, sel = '' }) {
+export function gridHtml(view, { name, strums = null, tap = null, sel = '', note = null }) {
   return view.map((r) => {
-    if (r.h != null) return tap ? `<h2 class="cs-head"><button type="button" class="linkish${sel === `h${r.row}` ? ' sel' : ''}" data-head="${r.row}">${esc(r.h)} ✏️</button></h2>` : `<h2 class="cs-head">${esc(r.h)}</h2>`;
+    if (r.h != null) return tap ? `<h2 class="cs-head"><button type="button" class="linkish${sel === `h${r.row}` ? ' sel' : ''}" data-head="${r.row}">${esc(r.h)} ✏️</button></h2>` : `<h2 class="cs-head">${esc(r.h)}${note ? ` <small>${esc(note(r.h))}</small>` : ''}</h2>`;
     let at = 0;
     return `<div class="cs-row" data-row="${r.row}">${r.bars.map((bar) => `<div class="cs-bar${bar.segs.length > 2 ? ' tight' : ''}${bar.segs.length > 2 && bar.segs.some((s) => s.b === 1 && name(s.c).length > 3) ? ' wide' : ''}"${bar.no == null ? '' : ` data-bar="${bar.no}"`}>${bar.segs.map((s) => {
       const from = at;
@@ -189,7 +191,10 @@ function editSheet(root, env) {
     const close = '<button class="nh-close" type="button" aria-label="Schließen">×</button>', undoChip = chip('undo', '↶ Zurück', undo.length ? '' : ' disabled');
     if (h) {
       box.innerHTML = `${close}<label class="cs-line">Überschrift <input id="cs-h" type="text" maxlength="40" autocomplete="off" value="${esc(h.h)}"></label>
+        ${env.guitar ? `<label class="cs-line">Schlagmuster <select id="cs-pat"><option value="0">Wie das ganze Lied</option>${STRUM_STAGES.map((x, i) => `<option value="${i + 1}">${esc(patternName(i + 1, patternMeter(beats(), SHEET_METERS[s.meter].beat16).kind))}</option>`).join('')}</select></label>
+        <p class="muted small">Gilt für alle Abschnitte dieser Art, zum Beispiel für jeden Refrain.</p>` : ''}
         <div class="cs-lens">${chip('nohead', 'Überschrift weg')}${undoChip}</div>`;
+      showPat();
       return;
     }
     const n = beats(), c = soundingAt(q), starts = !q.off && !!q.x.c, same = sameRows(s, q.r).length - 1, count = Math.ceil(q.row.p.reduce((a, x) => a + x.b, 0) / n);
@@ -202,8 +207,9 @@ function editSheet(root, env) {
       <div class="cs-lens">${starts && (q.at || q.r !== firstRow()) ? chip('clear', 'Kein Wechsel hier') : ''}${canJoin(q.row.p, q.at, n) ? chip('join', 'Mit dem nächsten in einen Takt') : ''}${same ? `<button class="chip${also ? ' on' : ''}" type="button" role="switch" aria-checked="${also}" data-do="also">${also ? '✓ ' : ''}Auch in ${same === 1 ? 'der gleichen Zeile' : `${same} gleichen Zeilen`} ändern</button>` : ''}</div>
       <label class="cs-line">Text <input id="cs-t" type="text" maxlength="300" autocomplete="off" value="${esc(q.x.t)}"></label>
       <div class="cs-lens cs-small">${chip('add', '＋ Takt dahinter')}${count > 1 ? chip('drop', 'Takt löschen') : ''}
-        ${chip('copy', 'Zeile doppelt')}${s.rows.filter((r) => r.p).length > 1 ? chip('kill', 'Zeile löschen') : ''}${undoChip}</div>`;
+        ${q.r && s.rows[q.r - 1].h == null || !q.r ? chip('section', 'Neuer Abschnitt') : ''}${chip('copy', 'Zeile doppelt')}${s.rows.filter((r) => r.p).length > 1 ? chip('kill', 'Zeile löschen') : ''}${undoChip}</div>`;
   }
+  const showPat = () => { if ($('#cs-pat')) $('#cs-pat').value = String((s.pats || {})[kindOf(s.rows[Number(sel.slice(1))].h)] || 0); };
   /** Akkord, der dort zu hören ist (c leer = der davor klingt weiter) */
   function soundingAt(q) {
     for (let r = q.r, k = q.k; r >= 0; r--, k = 1e9) { const p = s.rows[r].p; if (p) for (let i = Math.min(k, p.length - 1); i >= 0; i--) if (p[i].c) return p[i].c; }
@@ -230,6 +236,7 @@ function editSheet(root, env) {
     drop() { const q = part(), n = beats(); rows(dropBar); sel = `${q.r}-${Math.max(0, q.at - (q.at % n) - (q.at - (q.at % n) >= s.rows[q.r].p.reduce((a, x) => a + x.b, 0) ? n : 0))}`; draw(); },
     copy() { const q = part(); change(() => s.rows.splice(q.r + 1, 0, JSON.parse(JSON.stringify(q.row)))); },
     kill() { const q = part(); sel = ''; change(() => s.rows.splice(q.r, 1)); },
+    section() { const r = part().r; sel = `h${r}`; change(() => s.rows.splice(r, 0, { h: 'Neuer Teil' })); $('#cs-h').focus({ preventScroll: true }); $('#cs-h').select(); },
     nohead() { const r = Number(sel.slice(1)); sel = ''; change(() => s.rows.splice(r, 1)); },
     undo() { back(); },
   };
@@ -261,8 +268,13 @@ function editSheet(root, env) {
     if (e.target.id !== 'cs-t' && e.target.id !== 'cs-h') return;
     if (!typed) { undo.push(JSON.stringify(s)); typed = true; root.querySelectorAll('[data-do="undo"], #cs-undo').forEach((b) => { b.disabled = false; }); }
     const v = e.target.value.replace(/\s+/g, ' ').trim();
-    if (e.target.id === 'cs-t') part().x.t = v; else s.rows[Number(sel.slice(1))].h = v || 'Teil';
+    if (e.target.id === 'cs-t') part().x.t = v; else { s.rows[Number(sel.slice(1))].h = v || 'Teil'; showPat(); }
     touch(); drawGrid();
+  });
+  $('#cs-panel').addEventListener('change', (e) => {
+    if (e.target.id !== 'cs-pat') return;
+    const k = Number(e.target.value), kind = kindOf(s.rows[Number(sel.slice(1))].h);
+    change(() => { const x = { ...(s.pats || {}) }; if (k) x[kind] = k; else delete x[kind]; s.pats = x; });
   });
   $('#cs-panel').addEventListener('keydown', (e) => { if (e.key === 'Enter' && /^cs-[th]$/.test(e.target.id)) e.target.blur(); });
   $('#cs-grid').addEventListener('click', (e) => {
