@@ -707,6 +707,7 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .nh-flute .nh-body { fill: var(--soft); stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
 .nh-flute .nh-valve circle { stroke-width: 2; }
 .nh-flute .nh-gap { fill: var(--card); }
+.nh-plus { fill: var(--ink); }
 .nh-grip { font-size: 20px; margin: 4px 0 10px; }
 
 /* Noten-Blitz (seit 0.20.0) */
@@ -1223,6 +1224,7 @@ body[data-look="jugendlich"] .sm-cell.up i { color: var(--blue); }
 .place-row b { display: block; font-size: 20px; }
 .place-row small { color: var(--muted); font-size: 16px; }
 .place-card { border: 2px solid var(--blue); margin-bottom: 14px; }
+.place-link { margin: 0 0 12px; }
 .placing .song-tools .stepper, .placing #opts-open { display: none; }
 
 /* Musikzeichen (js/signs.js, seit 0.91.0) */

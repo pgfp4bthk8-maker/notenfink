@@ -247,6 +247,9 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
     : opts.timbre === 'western' ? [1, 0.85, 0.6, 0.5, 0.35, 0.25, 0.18, 0.12, 0.08, 0.05]
     // Blockflöte (seit 0.71.0): fast nur Grundton
     : opts.timbre === 'blockfloete' ? [1, 0.12, 0.18, 0.05, 0.04, 0.02, 0.01, 0, 0, 0]
+    // Querflöte und Saxofon (seit 0.96.0)
+    : opts.timbre === 'querfloete' ? [1, 0.45, 0.2, 0.1, 0.05, 0.03, 0.01, 0, 0, 0]
+    : ['altsaxofon', 'tenorsaxofon'].includes(opts.timbre) ? [0.8, 1, 0.7, 0.55, 0.4, 0.3, 0.2, 0.12, 0.08, 0.05]
     : opts.timbre === 'klarinette' ? [1, 0.06, 0.75, 0.05, 0.5, 0.04, 0.3, 0.03, 0.15, 0.02]
     : [0.5, 0.9, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08];
   const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);

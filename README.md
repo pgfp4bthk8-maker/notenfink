@@ -1,7 +1,7 @@
 # Notenfink
 
 Übe-App für Kinder, die ein Instrument lernen – zuerst für die **Trompete**.
-Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt sofort, ob Tonhöhe und Timing stimmen.
+Die App zeigt Noten mit einem Cursor, der im Takt mitläuft, hört über das Mikrofon zu und zeigt, ob Tonhöhe und Timing stimmen.
 Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitschert.
 
 **Version:** 0.16.0
@@ -11,6 +11,8 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - Acht gemeinfreie **Weihnachtslieder** als Noten für die Trompete in B
 - **Übungen mit Lernpfad:** 16 Stufen mit Erklärungen; die App erzeugt Übungen selbst (vom Blatt, Rhythmus, Tonleiter, lange Töne und Bindungen) und schaltet die nächste Stufe frei
 - **Gehör mit dem Fink:** Der Fink pfeift vor – Töne nachspielen, Hör-Quiz (höher/tiefer, Dur/Moll, Intervalle) und Rhythmus-Echo, jeweils mit eigenen Stufen
+- **Einstiegstest** für alle Instrumente: kurze Runden, danach schlägt die App eine Startstufe vor
+- **Querflöte, Alt- und Tenorsaxofon** mit Griffen (im Test)
 - **Schlagzeug** und **Singen** mit eigenem Lernpfad, beim Singen mit Liedtext
 - **Noten importieren** aus Notenprogrammen (MusicXML) und **zwei Geräte abgleichen**
 - **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
@@ -23,7 +25,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Vorspielen** mit Trompetenklang, im eingestellten Tempo
 - **Am Klavier begleiten:** große Akkorde, die im Takt mitlaufen; die Melodie spielt die App oder jemand von euch
 - **Klavier-Akkorde** über den Noten, in der Tonart der Trompetennoten – das Klavier transponiert selbst (deutsche oder englische Schreibweise)
-- **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch)
+- **Zuhören:** Das Mikrofon erkennt die gespielten Töne, jede Note wird grün (richtig) oder rot (falsch) – sofort, nach jeder Zeile oder erst am Ende
 - **Mitlaufende Bewertung auf „locker“:** Wer insgesamt etwas hinter dem Ball ist, bekommt richtige Töne trotzdem grün, solange der Rhythmus in sich stimmt – mit einem Hinweis, um wie viel man hinterher war
 - **Einstellungen:** Strenge (locker / normal / streng), Kammerton 440/442 Hz, Verzögerung einmessen, Mikrofon testen
 - Ganz still beim Spielen, Bildschirm bleibt an, läuft offline

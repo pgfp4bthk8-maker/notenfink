@@ -17,6 +17,7 @@ import { hasGuitarVersion, guitarSong } from './guitar-songs.js';
 import { loadSettings, saveSettings, songTempo, inst } from './settings.js';
 import { practiceHtml, choiceHtml, switchHtml, wirePractice } from './practice-bar.js';
 import { SHAPES, familyShape, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
+import { createReveal, lineOf, colorTime } from './reveal.js';
 import { attachChordTap } from './chord-tap.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { ACC_STAGES, accExplain, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, strumState, strumExerciseId, parseStrumExercise,
@@ -236,6 +237,8 @@ export function viewAccompany(root, env) {
   const lat = env.settings.latencyMs || 0;
   let targets = [], found = [], finder = null, track = null, gate = 0.01, countFrames = [], judged = 0, live = 0, beatMs = 600;
   let slashEls = [], capoFit = [0, 0];
+  const reveal = createReveal(colorTime(p));   // Farbe gleich, nach der Zeile oder am Ende
+  const rowOf = (el) => (sheet ? el.closest('.cs-row') : lineOf(el));
   let loud = [];          // Lautstärke der deutlich gehörten Schläge (Schwelle nachziehen, strum.js)
   // Aufnahme und Messdaten (seit 0.92.1): wie auf der Übe-Seite. „Mit der App“ ohne Kopfhörer und „Zu zweit“ ohne Bewertung
   let rec = null, recAt = 0, diag = null, diagBlob = null, recOff = [], gone = false;
@@ -388,6 +391,7 @@ export function viewAccompany(root, env) {
     gate = 0.01; loud = [];
     diag = { app: 'notenfink', type: 'messdaten-schlagen', song: key, pattern, mode, level, latencyMs: lat, tempo: bar.tempo(), beatMs: Math.round(g.beatMs),
       musicAt: g.musicAt, frames: [] };
+    reveal.clear();
     slashEls.forEach((e) => e.classList.remove('acc-ok', 'acc-bad'));
     if (listener.sim) simulate();
   }
@@ -470,7 +474,7 @@ export function viewAccompany(root, env) {
       }
     }
     const el = slashEls[t.i];
-    if (el) el.classList.add(t.res.ok ? 'acc-ok' : 'acc-bad');
+    if (el) { const cls = t.res.ok ? 'acc-ok' : 'acc-bad'; reveal.add(rowOf(el), () => el.classList.add(cls)); }
   }
 
   const nextName = (k) => `${smN ? 'Schlagmuster' : 'Griffe'} Stufe ${k}`, nextStage = (k) => (smN ? STRUM_STAGES : ACC_STAGES)[k - 1];
@@ -482,9 +486,10 @@ export function viewAccompany(root, env) {
     if (unsub) { unsub(); unsub = null; }
     const recDone = rec ? (done ? rec.stop() : (rec.cancel(), null)) : null;
     rec = null;
-    if (!done) { targets = []; grid = null; return; }
+    if (!done) { reveal.flush(); targets = []; grid = null; return; }
     const evalNow = targets.length > 0 && listening();
     if (evalNow) { while (judged < targets.length) { judge(targets[judged]); judged++; } }
+    reveal.flush();
     const res = evalNow ? targets.map((t) => t.res) : null;
     if (diag && evalNow) {
       const zero = diag.musicAt;

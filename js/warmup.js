@@ -88,7 +88,7 @@ export function viewWarmup(root, env) {
   const beats = bowBeats(env.stage);
   const labels = cello ? ['🙆 Lockern', '🎚️ Stimmen', '🎻 Bogenstriche', '〰️ Saitenwechsel']
     : voice ? ['🫁 Atmen', '👄 Summen', '🎤 Lange Töne', '〰️ Bindungen']
-    : ['🫁 Atmen', isRecorder() ? '👄 Kopfstück' : '👄 Mundstück', '🎚️ Stimmen', `${isRecorder() ? '🎶' : '🎺'} Lange Töne`, '〰️ Bindungen'];
+    : ['🫁 Atmen', isRecorder() || inst().wood === 'floete' ? '👄 Kopfstück' : '👄 Mundstück', '🎚️ Stimmen', `${isRecorder() || isReed() ? '🎶' : '🎺'} Lange Töne`, '〰️ Bindungen'];
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
@@ -184,6 +184,8 @@ export function viewWarmup(root, env) {
     // Blockflöte (seit 0.71.0): nur das Kopfstück, unten mit der Hand zugehalten
     say(voice ? 'Jetzt summen: Lippen locker zu, „mmmm“ – und wie eine Sirene langsam rauf und runter gleiten. Es darf in der Nase kribbeln!'
       : isRecorder() ? 'Jetzt nur das Kopfstück: abnehmen, das offene Ende mit der Hand zuhalten und sanft „dü – dü – dü“ hineinpusten, jeder Ton gleich weich.'
+      : inst().wood === 'floete' ? 'Jetzt nur das Kopfstück: einen geraden, ruhigen Ton blasen. Dann das offene Ende mit der Hand zuhalten – der Ton wird tiefer. Ein paar Mal abwechseln.'
+      : inst().wood === 'sax' ? 'Jetzt nur das Mundstück auf dem S-Bogen: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.'
       : !isReed() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
       : 'Jetzt nur Mundstück und Birne: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.');
     stageEl.innerHTML = `<div class="buzz"><div class="buzz-clock" id="wu-clock">${BUZZ_SECONDS}</div><div class="muted">Sekunden</div></div>`;
@@ -196,7 +198,7 @@ export function viewWarmup(root, env) {
     const clock = $('#wu-clock');
     const frame = () => {
       const left = BUZZ_SECONDS - (performance.now() - t0) / 1000;
-      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(voice ? 'Schön gesummt! Jetzt ist deine Stimme wach.' : isRecorder() ? 'Schön weich! Jetzt die Blockflöte zusammenstecken.' : !isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt die ${inst().short} zusammenstecken.`); setGo('Weiter ›', next); return; }
+      if (left <= 0) { clock.textContent = '✓'; setFinch('happy'); say(voice ? 'Schön gesummt! Jetzt ist deine Stimme wach.' : isRecorder() ? 'Schön weich! Jetzt die Blockflöte zusammenstecken.' : !isReed() ? `Gut gebrummt! Jetzt das Mundstück in ${instDie()} ${inst().short}.` : `Gut! Jetzt ${instDie()} ${inst().short} zusammenstecken.`); setGo('Weiter ›', next); return; }
       clock.textContent = String(Math.ceil(left));
       raf = requestAnimationFrame(frame);
     };
@@ -477,7 +479,7 @@ export function viewWarmup(root, env) {
       : isNatural() ? 'Zum Schluss Lippenbindungen: von Naturton zu Naturton, ohne neu anzustoßen – nur Lippen und Luft wechseln den Ton.'
       : voice ? 'Zum Schluss weich verbinden: von Ton zu Ton gleiten, ohne abzusetzen.'
       : isRecorder() ? 'Zum Schluss Bindungen: einmal anstoßen und weiterpusten, während die Finger wechseln.'
-      : hasGrips() ? `Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`
+      : hasGrips() && !isReed() ? `Zum Schluss Lippenbindungen: gleicher ${gripWord()}, nur Lippen und Luft wechseln den Ton.`
       : 'Zum Schluss Bindungen: die Töne weich verbinden, ohne neu anzustoßen.');
     stageEl.innerHTML = `<div class="cards"><a class="card ex" href="#/lied/ue-${env.stage}-ton">
       <span class="card-title">〰️ Lange Töne & ${cello ? 'Saitenwechsel' : 'Bindungen'}</span><span class="card-meta">Übung deiner Stufe ${env.stage}</span></a></div>`;
@@ -488,7 +490,7 @@ export function viewWarmup(root, env) {
     showSteps();
     skipBtn.hidden = true;
     setFinch('happy');
-    say(`Aufgewärmt! Jetzt bist du bereit zum ${voice ? 'Singen' : 'Üben'}. ${cello ? '🎻' : voice ? '🎤' : isRecorder() ? '🎶' : '🎺'}`);
+    say(`Aufgewärmt! Jetzt bist du bereit zum ${voice ? 'Singen' : 'Üben'}. ${cello ? '🎻' : voice ? '🎤' : isRecorder() || isReed() ? '🎶' : '🎺'}`);
     stageEl.innerHTML = '';
     setGo('Weiter ›', () => { location.hash = '#/'; });
     finished = true;

@@ -132,6 +132,10 @@ const KEY_HORN = {
   'C-Dur': 'F-Dur', 'F-Dur': 'B-Dur', 'G-Dur': 'C-Dur', 'D-Dur': 'G-Dur', 'B-Dur': 'Es-Dur', 'A-Dur': 'D-Dur', 'Es-Dur': 'As-Dur',
   'As-Dur': 'Des-Dur', 'Des-Dur': 'Ges-Dur', 'E-Dur': 'A-Dur', 'c-Moll': 'f-Moll', 'a-Moll': 'd-Moll', 'd-Moll': 'g-Moll', 'e-Moll': 'a-Moll', 'g-Moll': 'c-Moll', 'h-Moll': 'e-Moll',
 };
+// Altsaxofon in Es (seit 0.96.0, shift 7): eine Quinte höher
+const KEY_ALTO = Object.fromEntries(Object.entries(KEY_HORN).map(([from, to]) => [to, from]));
+// Querflöte (shift 10) hat dieselben Tonarten wie shift -14, das Tenorsaxofon (shift 12) dieselben wie die Trompete
+const keyTable = () => ({ 5: KEY_HORN, 7: KEY_ALTO, 10: KEY_DOWN, 0: {} })[((instShift() % 12) + 12) % 12] || KEY_DOWN;
 const SIGNS = {
   'A-Dur': '3 ♯ (fis, cis, gis)', 'e-Moll': '1 ♯ (fis)',
   'C-Dur': 'keine', 'F-Dur': '1 ♭ (b)', 'B-Dur': '2 ♭ (b, es)', 'Es-Dur': '3 ♭ (b, es, as)', 'As-Dur': '4 ♭ (b, es, as, des)',
@@ -161,6 +165,6 @@ export function shownInfo(song) {
   // Bass-Stimme der Duette (seit 0.66.0): steht schon klingend im Bassschlüssel (clef=) – nichts verschieben, wie showAbc
   if (!instShift() || /clef=/.test(song.abc || '')) return { key: song.key, signs: song.signs, range: song.range };
   const m = /^([A-Ha-h](?:is|es|s)?-(?:Dur|Moll))(.*)$/.exec(song.key || '');
-  const key = (m && (instShift() > 0 ? KEY_HORN : KEY_DOWN)[m[1]]) || song.key;
+  const key = (m && keyTable()[m[1]]) || song.key;
   return { key, signs: SIGNS[key] || song.signs, range: shownRange(song.range) };
 }

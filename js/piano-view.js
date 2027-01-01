@@ -4,6 +4,7 @@
 // begleitet, spielt Umkehrungen, Durchgänge und eigene Rhythmen. „App spielt“ ist wie „Mit der App“ bei den Duetten
 // die bewusste Ausnahme von Regel 2; „Ein Kind spielt“ bleibt still (nur auf Wunsch der Klick beim Einzählen).
 
+import { trebleKind } from './pieces.js';
 import { createPlayer } from './player.js';
 import { startMetro } from './metronome.js';
 import { createClicker, countInClicks } from './click.js';
@@ -51,7 +52,7 @@ export function viewPiano(root, env) {
   const view = settings.pianoView, who = settings.pianoWho;
   const chordsOnly = view === 'akkorde';
   const bassPiece = song.clef === 'bass';            // eigenes Stück im Bassschlüssel: steht schon klingend
-  const tr = bassPiece ? 0 : song.clef === 'horn' ? -7 : inst.transpose;         // Klang − Schrift der Melodie
+  const tr = bassPiece ? 0 : trebleKind(song.clef) ? trebleKind(song.clef).tr : inst.transpose;         // Klang − Schrift der Melodie
   const pitches = melodyPitches(song.abc, tr);
   const [down, up] = keyRange(pitches, inst.soundRange);
   const k = chordsOnly ? Math.max(down, Math.min(up, shiftOf.get(env.id) || 0)) : 0;

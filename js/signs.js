@@ -5,7 +5,7 @@
 import { createFxAudio } from './fx-audio.js';
 import { inst, instShift, readsBass } from './settings.js';
 import { showAbc } from './concert.js';
-import { isCello, isGuitar, isRecorder, isVoice, isNatural } from './exercises.js';
+import { isCello, isGuitar, isRecorder, isReed, isVoice, isNatural } from './exercises.js';
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordPlay, songResult } from './store.js';
 import { starsHtml } from './stars.js';
@@ -44,6 +44,7 @@ const howTo = () => (inst().drums ? 'Leise heißt: kleine Bewegung, Stöcke nah 
     : isRecorder() ? 'Die Blockflöte kann nur wenig lauter und leiser werden: Bläst du zu stark, wird der Ton zu hoch. Spiel Leises deshalb weich und Lautes breit und klar.'
       : isCello() ? 'Laut heißt: mehr Bogen und mehr Gewicht aus dem Arm. Leise heißt: weniger Bogen. Beim Zupfen zupfst du stärker oder sanfter.'
         : isGuitar() ? 'Leise heißt: die Saiten nur streicheln. Laut heißt: kräftiger anschlagen, aber so, dass nichts schnarrt.'
+          : isReed() ? 'Laut heißt: mehr Luft, nicht fester zudrücken. Auch leise Töne brauchen schnelle Luft, sonst werden sie wackelig.'
           : 'Laut heißt: mehr Luft, nicht mehr Druck auf die Lippen. Auch leise Töne brauchen schnelle Luft, sonst werden sie wackelig.');
 
 // Kleine Melodie im Notenbild des Instruments: Notentext und notierte Tonhöhen
