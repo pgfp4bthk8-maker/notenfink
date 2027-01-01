@@ -2,6 +2,7 @@
 // und färbt – wenn das Mikrofon zuhört – jede Note grün (richtig) oder rot (falsch).
 // Still: Die App macht dabei keinen Ton (CLAUDE.md, Regel 2). Den Takt zeigen Vorzähler und Cursor.
 
+import { conductSong } from './conduct.js';
 import { createReveal, lineOf } from './reveal.js';
 import { meterBeats, songProgram, FLUGELHORN } from './songs.js';
 import { inst, instShift } from './settings.js';
@@ -183,9 +184,9 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const beatMarks = opts.beatMarks ? createBeatMarks(svg, visual, beats, timing) : null;
   let beatRaf = 0;
   const stopBeats = () => { cancelAnimationFrame(beatRaf); beatRaf = 0; if (beatMarks) beatMarks.clear(); };
-  const runBeats = (musicAt, beatMs) => {
+  const runBeats = (musicAt, beatMs, flex) => {
     if (!beatMarks) return;
-    const frame = () => { beatMarks.show((performance.now() - musicAt) / beatMs); beatRaf = requestAnimationFrame(frame); };
+    const frame = () => { const t = performance.now() - musicAt; beatMarks.show(flex ? flex.beatOf(t) : t / beatMs); beatRaf = requestAnimationFrame(frame); };
     beatRaf = requestAnimationFrame(frame);
   };
 
@@ -404,7 +405,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // listen: null (nicht zuhören) oder { listener, level, latencyMs, simErrors }
   // synth: zum Vorspielen (aus prepareDemo) – dann wird nicht zugehört und nichts gefärbt
   // phonesOn (seit 0.56.0): Kopfhörer-Modus – synth klingt im Kopfhörer, trotzdem wird zugehört und bewertet
-  function start(percent, listen, synth, withKid, phonesOn) {
+  // conduct (seit 0.103.0): 'ruhig' | 'lebendig' = Ein Dirigent gibt das Tempo vor (js/conduct.js), nur ohne Klang der App
+  function start(percent, listen, synth, withKid, phonesOn, conduct) {
     stopTimer();
     accomp = !!(synth && withKid);
     phones = !!(synth && phonesOn);
@@ -428,6 +430,20 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     timer.qpm = qpm;
     timer.replaceTarget(visual);
     timer = timing(timer);
+    let flex = null;
+    if (conduct && !synth) {
+      const plain = buildTargets(timer.noteTimings, targetOpts);
+      flex = conductSong({ count: beats.count, beatMs, lead: beats.count - pickup * quarterMs / beatMs, mode: conduct,
+        notes: plain.filter((x) => x.midi != null), endMs: plain.length ? plain[plain.length - 1].end : 0 });
+      // Ereignisse auf die Zeiten des Dirigenten legen; die Länge der letzten Note rechnet buildTargets aus millisecondsPerMeasure
+      const evs = timer.noteTimings.filter((e) => e.type === 'event'), lastEv = evs[evs.length - 1], lastEnd = plain.length ? plain[plain.length - 1].end : 0;
+      timer.noteTimings = timer.noteTimings.map((e) => {
+        const ms = flex.at(e.milliseconds);
+        const stretch = e === lastEv && lastEnd > e.milliseconds ? (flex.at(lastEnd) - ms) / (lastEnd - e.milliseconds) : 1;
+        return { ...e, milliseconds: ms, ...(e.millisecondsPerMeasure ? { millisecondsPerMeasure: e.millisecondsPerMeasure * stretch } : {}) };
+      });
+      timer.lastMoment = timer.noteTimings[timer.noteTimings.length - 1].milliseconds;
+    }
     setState('play');
 
     // Zeitplan am Startzeitpunkt ausrichten, damit sich kleine Verzögerungen nicht aufsummieren
@@ -470,8 +486,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     // endAt (seit 0.56.0): Ende der Musik – bis dahin klickt der Kopfhörer-Modus durch
     const all = buildTargets(timer.noteTimings, targetOpts);
     const endAt = musicAt + (all.length ? all[all.length - 1].end : 0);
-    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt, endAt });
-    runBeats(musicAt, beatMs);
+    if (hooks.onGrid) hooks.onGrid({ t0, beatMs, count: beats.count, countIn: beats.count, musicAt, endAt, ...(flex ? { beats: flex.beats } : {}) });
+    runBeats(musicAt, beatMs, flex);
     followFirst(timer.noteTimings);
 
     // Musik (Cursor, Bewertung) genau zu musicAt starten; setTimeout kommt manchmal etwas früh → nachfassen

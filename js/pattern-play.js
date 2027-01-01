@@ -40,7 +40,7 @@ export function attachPatternPlay(root, strummer, shape, { e8 = E8_MS, canPlay =
     if (me !== run) return;
     if (!canPlay()) { stop(); return; }
     const t0 = performance.now() + LEAD_MS, rounds = cells.length > 8 ? 2 : 3, hits = cells.map((c, i) => ({ i, c })).filter((x) => !x.c.classList.contains('air'));
-    strummer.pattern(Array.from({ length: rounds }, (_, r) => hits.map((x) => ({ at: t0 + (r * cells.length + x.i) * len, shape, up: x.c.classList.contains('up') }))).flat());
+    strummer.pattern(Array.from({ length: rounds }, (_, r) => hits.map((x) => ({ at: t0 + (r * cells.length + x.i) * len, shape, up: x.c.classList.contains('up'), accent: x.c.classList.contains('acc'), mute: x.c.classList.contains('mute') }))).flat());
     const tick = () => {
       if (me !== run) return;
       if (!canPlay() || !el.isConnected) { stop(); return; }

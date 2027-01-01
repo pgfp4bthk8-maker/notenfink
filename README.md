@@ -15,7 +15,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Querflöte, Alt- und Tenorsaxofon** mit Griffen (im Test)
 - **Mein Instrument, Musikzeichen und der Dirigent:** Teile, Pflege, Lautstärke, Notenschlüssel, Schlagfiguren
 - **Schlagzeug** und **Singen** mit eigenem Lernpfad, beim Singen mit Liedtext
-- **Noten importieren** aus Notenprogrammen (MusicXML) und **zwei Geräte abgleichen**
+- **Noten importieren** (MusicXML, MIDI, Guitar Pro, TAB) und **zwei Geräte abgleichen**
 - **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
 - **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
 - **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß

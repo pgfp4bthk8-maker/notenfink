@@ -17,7 +17,7 @@
 import { FLUGELHORN } from './songs.js';
 import { shapeById } from './guitar-chords.js';
 import { parseChord } from './chords.js';
-import { STRUM_STAGES, STRUM_MAX, patternBar, patternStrums, patternRests } from './strum.js';
+import { STRUM_STAGES, STRUM_MAX, stageKind, patternBar, patternStrums, patternRests } from './strum.js';
 import { rngFrom, pick, isSteel } from './exercises.js';
 import { inst } from './settings.js';
 
@@ -213,31 +213,40 @@ function lenText(len16, lden) {
   const n = num / g, d = den / g;
   return d === 1 ? (n === 1 ? '' : String(n)) : `${n === 1 ? '' : n}/${d}`;
 }
-const strum = (len, up, lden, marks) => `${!marks ? '' : up ? '"_↑"' : '"_↓"'}B${lenText(len, lden)}`;
+const strum = (t, lden, marks) => `${!marks ? '' : t.mute ? '"_✕"' : t.up ? '"_↑"' : '"_↓"'}${t.accent ? '!>!' : ''}B${lenText(t.len16, lden)}`;
 const restTok = (len, lden) => (len >= 1 ? `z${lenText(len, lden)}` : '');
 
 /**
  * Schläge eines Takts: beats = Anzahl Schläge, beat16 = Länge eines Schlags in Sechzehnteln, pattern = Stufe aus strum.js,
  * first = erster Schlag im Takt (Auftakt), full = Schläge eines vollen Takts, bar = wievielter Takt.
- * → [{ at16 (ab Taktanfang), len16, up, rest? }]; rest nur am Anfang eines angeschnittenen Takts
+ * → [{ at16 (ab Taktanfang), len16, up, join (Balken zum vorigen), accent?, mute?, rest? }]; rest nur am Anfang eines angeschnittenen Takts
  */
+// Taktart → Art des Musters (strum.js) und Länge einer Zelle in Sechzehnteln; null = ein Abschlag je Schlag (3/8 …)
+export function patternMeter(beats, beat16) {
+  if (beat16 === 4 && beats >= 2 && beats <= 4) return { kind: beats, cell: 2, per: 2 };
+  if (beat16 === 6 && beats === 2) return { kind: 6, cell: 2, per: 3 };
+  if (beat16 === 8 && beats === 2) return { kind: 4, cell: 4, per: 2, half: true };   // 2/2: ein Muster über zwei Takte
+  return null;
+}
 export function barStrums(beats, beat16, pattern, { first = 0, full = beats, bar = 0 } = {}) {
-  const pat = beat16 === 4 ? patternBar(pattern, full, bar) : null;   // 6/8 und 2/2: ein Abschlag je Schlag
+  const pm = patternMeter(full, beat16), whole = pm && patternBar(pattern, pm.kind, pm.half ? bar >> 1 : bar);
+  const pat = whole && (pm.half ? whole.slice((bar & 1) * 4, (bar & 1) * 4 + 4) : whole);
   if (!pat) return Array.from({ length: beats }, (_, b) => ({ at16: b * beat16, len16: beat16, up: false }));
-  const out = patternStrums(pat.slice(first * 2, (first + beats) * 2)).map((x) => ({ at16: x.at * 2, len16: x.len * 2, up: x.up }));
-  if (!out.length) return [{ at16: 0, len16: beats * 4, up: false }];
+  const out = patternStrums(pat.slice(first * pm.per, (first + beats) * pm.per))
+    .map((x) => ({ ...x, at16: x.at * pm.cell, len16: x.len * pm.cell, join: (x.at * pm.cell) % beat16 !== 0 }));
+  if (!out.length) return [{ at16: 0, len16: beats * beat16, up: false }];
   return out[0].at16 ? [{ at16: 0, len16: out[0].at16, rest: true }, ...out] : out;
 }
-/** Eine Zeile Schlag-ABC: tokens = [{ chord?, len16, up, rest }] → Text (Achtel-Paare mit Balken) */
+/** Eine Zeile Schlag-ABC: tokens = [{ chord?, len16, up, join, accent, mute, rest }] → Text (Achtel-Paare mit Balken) */
 export function strumLine(tokens, lden = 16, arrows = false) {
   let out = '';
-  const marks = arrows || tokens.some((t) => t.up);   // Pfeile nur bei Schlagmustern
+  const marks = arrows || tokens.some((t) => t.up || t.mute);   // Pfeile nur bei Schlagmustern
   tokens.forEach((t, i) => {
     if (t.bar) { out += t.bar; return; }
     const prev = tokens[i - 1];
-    const join = prev && !prev.bar && !prev.rest && !t.rest && prev.len16 === 2 && t.len16 === 2 && t.up;
+    const join = prev && !prev.bar && !prev.rest && !t.rest && prev.len16 < 4 && t.len16 < 4 && t.join;
     if (!join && !/\s$/.test(out)) out += ' ';
-    out += (t.chord ? `"${t.chord}"` : '') + (t.rest ? restTok(t.len16, lden) : strum(t.len16, t.up, lden, marks));
+    out += (t.chord ? `"${t.chord}"` : '') + (t.rest ? restTok(t.len16, lden) : strum(t, lden, marks));
   });
   return out;
 }
@@ -272,7 +281,7 @@ export function makeAccExercise(n, seed, pattern = 0, fixed = null) {   // fixed
   let line = [];
   seq.forEach((fam, bar) => {
     barStrums(beats, 4, pat, { bar }).forEach((x, k) => {
-      line.push({ chord: k === 0 ? fam : '', len16: x.len16, up: x.up });
+      line.push({ ...x, chord: k === 0 ? fam : '' });
       strums.push({ pos: (bar * beats * 4 + x.at16) / 16, chord: fam, family: fam, up: x.up });
     });
     line.push({ bar: bar === seq.length - 1 ? ' |]' : ' |' });
@@ -280,7 +289,7 @@ export function makeAccExercise(n, seed, pattern = 0, fixed = null) {   // fixed
   });
   const used = [...new Set(seq)];
   return {
-    id: accExerciseId(n), title: `Akkordwechsel · Stufe ${n}`, group: 'begleiten', qpm: pat > 1 ? 72 : 76, beats, pattern: pat,
+    id: accExerciseId(n), title: `Akkordwechsel · Stufe ${n}`, group: 'begleiten', qpm: pat > 1 ? 72 : 76, beats, cell: 1 / 8, pattern: pat,
     key: 'C-Dur', signs: 'keine', range: '', source: 'Übung von Notenfink – mit „🎲 Neue Akkorde“ jedes Mal anders', check: false,
     abc: `X:1\nM:${meter}\nL:1/16\n%%MIDI chordprog 24\n%%MIDI bassprog 24\nV:S style=rhythm\n%%MIDI program 24\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
     strums, chords: used, acc: { stage: n, exercise: true },
@@ -290,21 +299,21 @@ export function makeAccExercise(n, seed, pattern = 0, fixed = null) {   // fixed
 // ---------- Übung „Schlagmuster“ (seit 0.89.0) ----------
 /** 8 Takte ein Muster auf e-Moll; rests = Luftschläge, in denen nichts klingen darf → Lied-Objekt wie makeAccExercise */
 export function makeStrumExercise(n, bars = 8) {
-  const st = STRUM_STAGES[n - 1], beats = st.meter === '3/4' ? 3 : 4, strums = [], rests = [], lines = [];
+  const st = STRUM_STAGES[n - 1], kind = stageKind(n), six = kind === 6, beats = six ? 2 : kind, beat16 = six ? 6 : 4, strums = [], rests = [], lines = [];
   let line = [];
   for (let bar = 0; bar < bars; bar++) {
-    barStrums(beats, 4, n, { bar }).forEach((x, k) => {
-      line.push({ chord: bar === 0 && k === 0 ? 'Em' : '', len16: x.len16, up: x.up });
-      strums.push({ pos: (bar * beats * 4 + x.at16) / 16, chord: 'Em', family: 'Em', up: x.up });
+    barStrums(beats, beat16, n, { bar }).forEach((x, k) => {
+      line.push({ ...x, chord: bar === 0 && k === 0 ? 'Em' : '' });
+      strums.push({ pos: (bar * beats * beat16 + x.at16) / 16, chord: 'Em', family: 'Em', up: x.up, accent: x.accent, mute: x.mute });
     });
-    patternRests(patternBar(n, beats, bar)).forEach((e) => rests.push({ pos: (bar * beats * 2 + e) / 8 }));
+    patternRests(patternBar(n, kind, bar)).forEach((e) => rests.push({ pos: (bar * beats * beat16 + e * 2) / 16 }));
     line.push({ bar: bar === bars - 1 ? ' |]' : ' |' });
     if (bar % 4 === 3) { lines.push(strumLine(line, 16, true)); line = []; }
   }
   return {
-    id: strumExerciseId(n), title: `Schlagmuster · Stufe ${n}`, group: 'begleiten', qpm: 72, beats, pattern: n,
+    id: strumExerciseId(n), title: `Schlagmuster · Stufe ${n}`, group: 'begleiten', qpm: six ? 78 : 72, beats: kind, cell: 1 / 8, pattern: n,
     key: 'e-Moll', signs: 'keine', range: '', source: 'Übung von Notenfink', check: false,
-    abc: `X:1\nM:${beats}/4\nL:1/16\nV:S style=rhythm\n%%MIDI program 24\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
+    abc: `X:1\nM:${st.meter || '4/4'}\nL:1/16\nV:S style=rhythm\n%%MIDI program 24\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
     strums, rests, chords: ['Em'],
   };
 }
@@ -319,7 +328,7 @@ function melodyDrop(tune) {
 /**
  * Begleitung zu einem Lied (Gitarren-Fassung aus guitar-songs.js, Akkorde in C-Dur): Melodie oben (Stimme M, Akkorde
  * entfernt), Schlag-Zeile unten (Stimme S, Zeile für Zeile). Schläge: je Schlag der Taktart einer (6/8, 2/2: je
- * punktierte Viertel bzw. Halbe), sonst das Schlagmuster (pattern = Stufe aus strum.js). Akkord = der zuletzt notierte vor dem Schlag.
+ * punktierte Viertel bzw. Halbe) oder das Schlagmuster (pattern = Stufe aus strum.js). Akkord = der zuletzt notierte vor dem Schlag.
  * → { abc, strums, chords } oder null (unlesbar)
  */
 export function songAccompaniment(song, pattern = 1) {
@@ -330,7 +339,7 @@ export function songAccompaniment(song, pattern = 1) {
   const barW = meter.num / meter.den;
   const beatW = meter.den === 8 && meter.num % 3 === 0 ? 3 / 8 : meter.num === 2 && meter.den === 2 ? 1 / 2 : 1 / meter.den;
   const beat16 = Math.round(beatW * 16);
-  const patterned = beat16 === 4 && pattern > 1;
+  const pm = patternMeter(Math.round(barW / beatW), beat16), patterned = !!pm && pattern > 1;
   const lm = /^L:\s*1\/(\d+)/m.exec(song.abc);
   const lden = lm ? Number(lm[1]) : 8;
   // Zeilen des ABC-Textes nach K: (Musikzeilen); müssen zu den gelesenen Zeilen passen
@@ -340,7 +349,7 @@ export function songAccompaniment(song, pattern = 1) {
   const body = text.slice(kAt + 1).filter((l) => l.trim() && !/^%/.test(l) && !/^[A-Za-z]:/.test(l));
   const musicLines = tune.lines.filter((l) => l.staff);
   if (body.length !== musicLines.length) return null;
-  let pos = 0, chord = null, first = true, barNo = 0, pickupBeats = 0;
+  let pos = 0, chord = null, first = true, barNo = 0, pickupLen = 0;
   const strums = [], outLines = [], chords = new Set();
   musicLines.forEach((ml, li) => {
     // Takte dieser Zeile: Länge und Akkordwechsel (Position im Takt, in Ganzen)
@@ -356,7 +365,7 @@ export function songAccompaniment(song, pattern = 1) {
     const toks = [];
     bars.forEach((b, bi) => {
       const pickup = first && b.len < barW - 1e-6;
-      if (pickup) pickupBeats = b.len / beatW;
+      if (pickup) pickupLen = b.len;
       const n = Math.floor(b.len / beatW + 1e-6);
       const lead = pickup ? b.len - n * beatW : 0;          // Auftakt: Schläge vom Taktende her
       const tail = pickup ? 0 : b.len - n * beatW;
@@ -368,8 +377,8 @@ export function songAccompaniment(song, pattern = 1) {
         b.changes.filter((c) => c.at <= at + 1e-6).forEach((c) => { chord = c.name; });
         if (!chord) { toks.push({ rest: true, len16: x.len16 }); return; }
         const show = !toks.some((t) => !t.rest && !t.bar) || toks.filter((t) => !t.bar && !t.rest).slice(-1)[0].name !== chord;
-        toks.push({ chord: show ? chord : '', name: chord, len16: x.len16, up: x.up });
-        strums.push({ pos: pos + at, chord, family: chordFamily(chord), up: x.up });
+        toks.push({ ...x, chord: show ? chord : '', name: chord });
+        strums.push({ pos: pos + at, chord, family: chordFamily(chord), up: x.up, accent: x.accent, mute: x.mute });
         chords.add(chord);
       });
       // Akkordwechsel nach dem letzten Schlag im Takt (z. B. mitten im Schlag) gelten ab dem nächsten
@@ -396,5 +405,5 @@ export function songAccompaniment(song, pattern = 1) {
     out.push(outLines[i]);
   });
   const abc = out.join('\n');
-  return { abc, strums, chords: [...chords], pickup: pickupBeats, beats: beat16 === 4 ? Math.round(barW / beatW) : 0 };   // beats 0 = hier passt kein Schlagmuster
+  return { abc, strums, chords: [...chords], pickup: pm ? (pickupLen * 16) / pm.cell : 0, beats: pm ? pm.kind : 0, cell: pm ? pm.cell / 16 : 0 };   // beats = Art des Musters (strum.js), 0 = hier passt keins; cell = Länge einer Zelle, pickup = Zellen im Auftakt
 }

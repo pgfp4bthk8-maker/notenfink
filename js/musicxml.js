@@ -1,6 +1,6 @@
 // Noten-Import (seit 0.81.0, Plan docs/plan-noten-import.md): MusicXML-Dateien aus Notenprogrammen (MuseScore, Sibelius,
 // Finale, Dorico …) in ein eigenes Stück (js/pieces.js) umwandeln. Alles passiert auf dem Gerät, nichts wird hochgeladen.
-// Gelesen werden .musicxml und .xml (score-partwise) sowie .mxl (gepackt).
+// Gelesen werden .musicxml und .xml (score-partwise) sowie .mxl (gepackt); MIDI, Guitar Pro und TAB über js/score-import.js.
 //
 // Ein eigenes Stück ist einstimmig: Aus der Datei wird EINE Stimme gewählt. Was das Stück-Modell nicht kennt
 // (Vorschläge, Taktwechsel, 32tel …), fällt weg oder wird vereinfacht – und steht dann in warnings, nie still.
@@ -9,6 +9,7 @@
 import { PIECE_KEYS, METERS, barLength, pickupChoices, keyById, spell, cleanDyn } from './pieces.js';
 import { parseChord } from './chords.js';
 import { transposePiece } from './transpose.js';
+import { scoreDoc, readMidi, readGp345, isGp345, readGpif, unpackGpx, looksLikeTab } from './score-import.js';
 
 const MAX_BYTES = 20e6, MAX_NOTES = 4000;
 const STEP_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -77,18 +78,32 @@ const parseXml = (t) => {
   const doc = new DOMParser().parseFromString(t, 'application/xml');
   return doc.getElementsByTagName('parsererror').length ? null : doc;
 };
-const WRONG = 'Das ist keine lesbare MusicXML-Datei. Im Notenprogramm unter „Exportieren“ das Format „MusicXML“ wählen.';
+const WRONG = 'Diese Datei kann Notenfink nicht lesen. Es gehen MusicXML (aus Notenprogrammen), MIDI, Guitar Pro und TAB als Text.';
+const WRONG_GP = 'Diese Guitar-Pro-Datei lässt sich nicht lesen. In Guitar Pro kannst du sie auch als MusicXML oder MIDI exportieren.';
+const gpif = (raw) => { const d = parseXml(decode(raw)); if (!d || d.documentElement.localName !== 'GPIF') throw new Error(''); return d; };
+// Eigene Meldungen durchlassen, technische Fehler (Datei bricht ab, Unsinn) verständlich machen
+function tidy(read, wrong) {
+  try { return read(); } catch (e) {
+    const err = new Error(/^(Diese|In dieser|Die Datei)/.test(e.message) ? e.message : wrong);
+    err.plain = true;
+    throw err;
+  }
+}
 
 /** Bytes der Datei → XML-Dokument (Error mit Erklärung, wenn es nicht geht) */
 export async function openScore(buffer) {
   let bytes = new Uint8Array(buffer);
   if (bytes.length > MAX_BYTES) throw new Error('Die Datei ist zu groß.');
   const magic = String.fromCharCode(...bytes.subarray(0, 4));
-  if (magic === 'MThd') throw new Error('Das ist eine MIDI-Datei. Notenfink kann nur MusicXML lesen – viele Notenprogramme können MIDI öffnen und als MusicXML exportieren.');
-  if (magic === '%PDF') throw new Error('Das ist ein PDF, also ein Bild der Noten. Notenfink kann nur MusicXML lesen.');
+  if (magic === '%PDF') throw new Error('Das ist ein PDF, also ein Bild der Noten. Das kann Notenfink nicht lesen.');
+  // MIDI und Guitar Pro (seit 0.103.0, js/score-import.js)
+  if (magic === 'MThd') return tidy(() => scoreDoc(readMidi(bytes)), 'Diese MIDI-Datei ist beschädigt.');
+  if (isGp345(bytes)) return tidy(() => scoreDoc(readGp345(bytes)), WRONG_GP);
+  if (magic === 'BCFZ' || magic === 'BCFS') return tidy(() => scoreDoc(readGpif(gpif(unpackGpx(bytes)))), WRONG_GP);
   if (magic.startsWith('PK')) {
     try {
-      const zip = await unzip(bytes);
+      const zip = await unzip(bytes), gp = zip.names.find((n) => /(^|\/)score\.gpif$/i.test(n));
+      if (gp) { const raw = await zip.read(gp); return tidy(() => scoreDoc(readGpif(gpif(raw))), WRONG_GP); }
       const box = await zip.read('META-INF/container.xml');
       const root = box && parseXml(decode(box));
       const file = root && root.getElementsByTagName('rootfile')[0];
@@ -96,9 +111,10 @@ export async function openScore(buffer) {
       const inner = name && await zip.read(name);
       if (!inner) throw new Error('leer');
       bytes = inner;
-    } catch (e) { throw /gepackte Dateien|zu groß/.test(e.message) ? e : new Error(WRONG); }
+    } catch (e) { throw e.plain || /gepackte Dateien|zu groß/.test(e.message) ? e : new Error(WRONG); }
   }
-  const doc = parseXml(decode(bytes));
+  const plain = decode(bytes), doc = parseXml(plain);
+  if (!doc && looksLikeTab(plain)) return { tab: plain };   // TAB als Textdatei: Die Taktart fragt die Seite
   const top = doc && doc.documentElement;
   if (top && top.localName === 'score-timewise') throw new Error('Diese Datei ist taktweise gespeichert (score-timewise). Bitte im Notenprogramm neu als MusicXML exportieren.');
   if (!top || top.localName !== 'score-partwise') throw new Error(WRONG);
@@ -417,7 +433,7 @@ export function readVoice(doc, choice) {
     qpm: Math.round(Math.min(200, Math.max(30, qpm || 80))), pickup, notes };
   if (clef === 'bass') piece.clef = 'bass';
   return { piece, transpose, qpmFromFile: qpm > 0,
-    warnings: [...warn.entries()].map(([t, s]) => { const list = [...s]; return list.length ? `${t} (Takt ${list.slice(0, 6).join(', ')}${list.length > 6 ? ' …' : ''})` : t; }) };
+    warnings: (doc.importNotes || []).concat([...warn.entries()].map(([t, s]) => { const list = [...s]; return list.length ? `${t} (Takt ${list.slice(0, 6).join(', ')}${list.length > 6 ? ' …' : ''})` : t; })) };
 }
 function tieStart(el) { return kids(el, 'tie').some((t) => t.getAttribute('type') === 'start'); }
 

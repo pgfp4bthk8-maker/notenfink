@@ -8,6 +8,13 @@ notenfink-messung-*.json
 
 # Importierte oder abgetippte Noten können urheberrechtlich geschützt sein – nie hochladen
 *.musicxml
+*.mid
+*.midi
+*.gp
+*.gp3
+*.gp4
+*.gp5
+*.gpx
 *.mxl
 
 # Ablage für Privates im Projektordner (Fotos, Aufnahmen, Testdateien)

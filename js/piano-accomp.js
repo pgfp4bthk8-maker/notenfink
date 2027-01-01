@@ -97,8 +97,9 @@ export function pianoAbc(abc, transpose = 0) {
       if (e.el_type === 'bar') { if (m.len) measures.push(m); m = { len: 0, events: [] }; return; }
       if (e.el_type !== 'note') return;
       if (e.startTriplet) mult = e.tripletMultiplier || 1;
-      const ch = (e.chord || []).find((c) => c.position === 'default' && parseChord(c.name));
-      if (ch && m.len % 3 === 0) m.events.push({ at: m.len, chord: ch.name });
+      // abcjs schreibt ♯ und ♭ in die Namen; ohne Zurückschreiben fehlten Fis, Cis, B … (bis 0.102.0)
+      const ch = (e.chord || []).filter((c) => c.position === 'default').map((c) => c.name.replace(/♯/g, '#').replace(/♭/g, 'b')).find((c) => parseChord(c));
+      if (ch && m.len % 3 === 0) m.events.push({ at: m.len, chord: ch });
       m.len += Math.round((e.duration || 0) * 48 * mult);
       if (e.endTriplet) mult = 1;
     });

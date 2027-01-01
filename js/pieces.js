@@ -67,6 +67,7 @@ export const keyRange = (piece) => (piece && piece.clef === 'bass' ? (inst().id 
 export const TREBLE_KINDS = {
   horn: { tr: -7, level: 5, label: 'Waldhorn in F', at: 'beim Waldhorn', reads: 'in F, so wie das Waldhorn liest' },
   flute: { tr: 0, level: 10, label: 'Querflöte in C', at: 'bei der Querflöte', reads: 'in C, so wie die Querflöte liest', range: [60, 89] },
+  oboe: { tr: 0, level: 10, label: 'Oboe in C', at: 'bei der Oboe', reads: 'in C, so wie die Oboe liest', range: [58, 86] },
   alto: { tr: -9, level: 7, label: 'Altsaxofon in Es', at: 'beim Altsaxofon', reads: 'in Es, so wie das Altsaxofon liest', range: [59, 88] },
   tenor: { tr: -14, level: 12, label: 'Tenorsaxofon in B', at: 'beim Tenorsaxofon', reads: 'eine Oktave höher als für die Trompete, so wie das Tenorsaxofon liest', range: [58, 88] },
 };

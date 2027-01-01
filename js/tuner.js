@@ -22,10 +22,12 @@ import { isReed, isNatural, isCello, isGuitar, isRecorder, CELLO_STRINGS, GUITAR
 const WOOD_TUNE = {
   floete: { name: 'Kopfstück', where: 'Das <b>Kopfstück</b> ist das obere Teil mit der Mundplatte. Beim Schieben leicht drehen und nicht an der Mundplatte ziehen. Danach wieder gerade ausrichten.' },
   sax: { name: 'Mundstück', where: 'Das <b>Mundstück</b> steckt auf dem Kork am S-Bogen. Beim Schieben leicht drehen, das Blatt dabei nicht verrutschen lassen.' },
+  oboe: { name: 'Rohr', where: 'Das <b>Rohr</b> steckt mit seinem Kork oben in der Oboe. Zieh es nur ein ganz kleines Stück heraus, meistens sitzt es ganz drin. Viel mehr macht der Ansatz: locker bleiben, nicht beißen.' },
+  fagott: { name: 'Rohr', where: 'Das <b>Rohr</b> steckt auf dem S-Bogen. Nur ein ganz kleines Stück schieben. Reicht das nicht, hilft ein längerer oder kürzerer S-Bogen: Frag deine Lehrkraft.' },
 };
 const woodTune = () => WOOD_TUNE[inst().wood] || null;
 /** Vorgeschlagener Ton (B-Notation): g', bei der Querflöte angezeigt b', beim Altsaxofon h', beim Tenorsaxofon g' */
-export const tuneNote = () => ({ querfloete: 60, altsaxofon: 64, tenorsaxofon: 55 }[inst().id] || TUNE_NOTE);
+export const tuneNote = () => ({ querfloete: 60, altsaxofon: 64, tenorsaxofon: 55, oboe: 59 }[inst().id] || TUNE_NOTE);
 export const slideName = () => (woodTune() ? woodTune().name : isRecorder() ? 'Kopfstück' : isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : inst().id === 'fluegelhorn' ? 'Mundrohr' : 'Hauptstimmzug');
 // Seit 0.88.0: wo bei den übrigen Blechbläsern gestimmt wird
 const TUNE_WHERE = {

@@ -53,3 +53,7 @@ Rückmeldung 01.01.2027: Schlagmuster mit der Western-Gitarre am iPad nicht rich
 | 0,02, beim Einzählen durchgehend mitgeschlagen | 28 von 80 / 2 von 37 | 80 von 80 / 37 von 37 |
 
 Ohne Gitarre meldet die App in gleichmäßigem Rauschen weiter keinen Schlag. Mehr Raumgeräusch (0,001) kostet bei leiser Gitarre Aufschläge (0,0012: 25 von 33). Die Messdaten vom echten iPad stehen noch aus.
+
+## Ergänzt in 0.103.0
+
+- Muster im 6/8-Takt, betonte Schläge und Dämpfschlag, jetzt 14 Stufen. Muster gelten auch für Lieder im 6/8- und 2/2-Takt.

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.103.0 – 01.01.2027
+
+- **Griffe für die Klarinette:** Tippe eine Note an, dann siehst du den Griff. Auf Wunsch stehen die Griffe auch unter den Noten. Unter „Wer übt?“ lässt sich zwischen deutschem System und Böhm wählen.
+- **Neu: Oboe und Fagott** (im Test), mit Griffen, eigenem Klang, allen Liedern und „Mein Instrument“. Die Oboe beginnt mit g', a' und b', das Fagott liest im Bassschlüssel.
+- **Lied nach dem Dirigenten spielen:** Der Fink gibt mit dem Taktstock das Tempo vor und wird dabei auch langsamer und schneller.
+- **Gitarre, neue Schlagmuster:** 6/8-Takt, betonte Schläge und der Dämpfschlag. Muster passen jetzt auch zu Liedern im 6/8- und 2/2-Takt.
+- **Noten einlesen:** Neben MusicXML gehen jetzt auch MIDI, Guitar Pro und eingefügte TABs. Die App übernimmt eine Stimme, schau das Ergebnis bitte kurz durch.
+- **Akkordblätter am Klavier:** Deine Akkordblätter findest du jetzt auch unter „Lieder“ beim Klavier, mit passender Tonart, Anzeige der Tasten und Vorspielen.
+- **Behoben:** Die Klavier-Begleitung ließ Akkorde mit ♯ oder ♭ im Namen aus (zum Beispiel B♭ oder F♯m). Jetzt klingen sie mit.
+
 ## 0.102.0 – 01.01.2027
 
 - **Der Dirigent:** Im Lernpfad gibt es jetzt den Fink mit Taktstock. Du lernst, wie man 2/4, 3/4, 4/4 und 6/8 dirigiert, und kannst die Bewegung mit dem Finger nachfahren.

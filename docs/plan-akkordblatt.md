@@ -16,4 +16,4 @@ Nutzer-Wunsch 01.01.2027: Akkorde und Texte, die es im Internet zum Herunterlade
 - **Rechte:** Liedtexte sind meist geschützt. Nichts davon ins Repository, Tests nur mit erfundenen Texten.
 
 ## Später möglich
-Guitar Pro und MIDI, Akkordblätter am Klavier, andere Muster je Abschnitt.
+Andere Muster je Abschnitt. (Guitar Pro, MIDI und TAB als Noten sowie Akkordblätter am Klavier: seit 0.103.0.)

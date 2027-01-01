@@ -140,14 +140,14 @@ export function saveSettings(patch) {
 // short: für Sätze („deine Trompete“, „die Posaune“ – beide weiblich). program: General-MIDI-Klang beim Vorspielen,
 // sounds: Ordner in sounds/ (Name wie bei abcjs: <Klang>-mp3), soundRange: klingend vorhandene MP3 (MIDI).
 // minHz: tiefster Ton, den die Tonerkennung sucht (Posaune: notiert fis = klingend E, 82 Hz, mit Luft nach unten).
-// grip: 'ventile', 'zug', 'natur' (Jagdhorn: nur Naturtöne) oder 'keine' (Klarinette: zu viele Griffe für eine einfache Tabelle, nur Notennamen). whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
+// grip: 'ventile', 'zug', 'klappen' (Holzbläser, Tabelle je wood in exercises.js), 'natur' (Jagdhorn: nur Naturtöne) oder 'keine'. whistle: Fink-Pfiff in Halbtönen über dem klingenden Ton (immer gleich hoch wie bei
 // der Trompete, Nutzer-Entscheidung 09.12.2026). test: Hinweis „(Test)“, solange nicht mit echtem Instrument geprüft.
 export const INSTRUMENTS = {
   trompete: { id: 'trompete', name: 'Trompete in B', short: 'Trompete', transpose: -2, program: 56, sounds: 'trumpet-mp3', soundRange: [52, 79], grip: 'ventile', whistle: 12, minHz: 100 },
   posaune: { id: 'posaune', name: 'Posaune in B (Violinschlüssel)', short: 'Posaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'zug', whistle: 24, minHz: 65, test: true },
   // Klarinette in B (seit 0.39.0, für zweistimmige Stücke mit einem Freund): gleiche Noten wie die Trompete.
   // Tiefster Ton notiert e = klingend d (147 Hz). Klänge klingend D3–B5 (notiert e–c''').
-  klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'keine', whistle: 12, minHz: 120, softCents: 75, test: true },
+  klarinette: { id: 'klarinette', name: 'Klarinette in B', short: 'Klarinette', transpose: -2, program: 71, sounds: 'clarinet-mp3', soundRange: [50, 82], grip: 'klappen', wood: 'klarinette', whistle: 12, minHz: 120, softCents: 75, test: true },
   // Jagdhorn in B (Fürst-Pless-Horn, seit 0.43.0, Wunsch des Nutzers 18.12.2026 für die Jagdhornbläser): ohne Ventile,
   // nur Naturtöne – notiert c' g' c'' e'' g'' (in C, ohne Vorzeichen), klingt einen Ganzton tiefer wie die B-Trompete.
   // grip 'natur': keine Griff-Anzeige, aber Blechbläser-Texte (Lippen, Mundstück). natural: eigener Lernpfad nur mit
@@ -183,6 +183,10 @@ export const INSTRUMENTS = {
   querfloete: { id: 'querfloete', name: 'Querflöte in C', short: 'Querflöte', piece: 'flute', transpose: 10, shift: 10, program: 73, sounds: 'flute-mp3', soundRange: [60, 90], grip: 'klappen', wood: 'floete', whistle: 0, minHz: 240, maxHz: 2400, softCents: 75, test: true },
   altsaxofon: { id: 'altsaxofon', name: 'Altsaxofon in Es', short: 'Altsaxofon', piece: 'alto', transpose: -2, shift: 7, program: 65, sounds: 'alto_sax-mp3', soundRange: [49, 82], grip: 'klappen', wood: 'sax', neuter: true, whistle: 12, minHz: 120, softCents: 75, test: true },
   tenorsaxofon: { id: 'tenorsaxofon', name: 'Tenorsaxofon in B', short: 'Tenorsaxofon', piece: 'tenor', transpose: -2, shift: 12, program: 66, sounds: 'tenor_sax-mp3', soundRange: [41, 77], grip: 'klappen', wood: 'sax', neuter: true, whistle: 12, minHz: 95, softCents: 75, test: true },
+  // Oboe und Fagott (seit 0.103.0, Plan docs/plan-holzblaeser.md), Klänge aus dem Orchester. Oboe: Noten wie die Querflöte, klingt
+  // wie notiert, eigener Anfang (oboeStages). Fagott: Bassschlüssel, Lage und Verschiebung wie das Euphonium; tiefster Ton B, (58 Hz).
+  oboe: { id: 'oboe', name: 'Oboe in C', short: 'Oboe', piece: 'oboe', transpose: 10, shift: 10, program: 68, sounds: 'oboe-mp3', soundRange: [58, 86], grip: 'klappen', wood: 'oboe', whistle: 0, minHz: 200, maxHz: 1600, softCents: 75, test: true },
+  fagott: { id: 'fagott', name: 'Fagott (Bassschlüssel)', short: 'Fagott', transpose: -14, shift: -14, clef: 'bass', program: 70, sounds: 'bassoon-mp3', soundRange: [34, 67], grip: 'klappen', wood: 'fagott', neuter: true, whistle: 24, minHz: 52, softCents: 75, test: true },
   // Tuba in B: klingend im Bassschlüssel, eine Oktave tiefer als das Euphonium. Griffe wie die Trompete.
   // Tiefster Ton klingend E, (41 Hz) → minHz 39; dafür nimmt listen.js ein längeres Fenster.
   tuba: { id: 'tuba', name: 'Tuba in B (Bassschlüssel)', short: 'Tuba', transpose: -26, shift: -26, clef: 'bass', program: 58, sounds: 'tuba-mp3', soundRange: [28, 55], grip: 'ventile', whistle: 36, minHz: 39, test: true },
@@ -233,7 +237,7 @@ export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k, Object.k
 // So steht die Auswahl auf dem Bildschirm (seit 0.88.0): erst das Instrument, dann die Notenschrift
 export const INST_GROUPS = [
   ['Blechbläser', ['trompete', 'fluegelhorn', 'waldhorn', 'tenorhorn', 'bariton', 'euphonium', 'posaune', 'ventilposaune', 'tuba', 'jagdhorn']],
-  ['Holzbläser', ['querfloete', 'blockfloete', 'klarinette', 'altsaxofon', 'tenorsaxofon']],
+  ['Holzbläser', ['querfloete', 'blockfloete', 'klarinette', 'oboe', 'fagott', 'altsaxofon', 'tenorsaxofon']],
   ['Saiten', ['gitarre', 'western', 'cello']],
   ['Stimme und Schlagzeug', ['gesang', 'schlagzeug']],
 ];
@@ -251,9 +255,10 @@ export const instrumentById = (id) => INSTRUMENTS[id] || INSTRUMENTS.trompete;
 // Instrument des aktuellen Profils – app.js setzt es bei jedem Ansichtswechsel (wie das Aussehen).
 // Module, die Klänge, Griffe oder Texte brauchen, lesen es über inst().
 let currentInst = INSTRUMENTS.trompete;
-// Griffweise der Blockflöte (seit 0.71.0): Profil-Feld fingers 'deutsch', fehlt = barock
+// Griffweise: Profil-Feld fingers. Blockflöte (seit 0.71.0) 'deutsch', fehlt = barock; Klarinette (seit 0.103.0) 'boehm', fehlt = deutsches System
 let currentFingers = '';
 export const germanFingers = () => currentFingers === 'deutsch';
+export const boehmFingers = () => currentFingers === 'boehm';
 export function setInstrument(id, clef, fingers) {
   currentFingers = fingers || '';
   currentInst = VARIANTS[`${id}:${clef}`] || instrumentById(id);

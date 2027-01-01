@@ -4,7 +4,7 @@
 // Nur wenn gerade nichts läuft – während des Spielens und Vorspielens bleibt die App still (CLAUDE.md, Regel 2).
 // Die Note unter dem Finger findet player.noteAt().
 
-import { valveGrip, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS, isRecorder, recorderGrip, isKeyed, keyGrip, keyParts } from './exercises.js';
+import { valveGrip, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS, isRecorder, recorderGrip, isKeyed, keyGrip, keyParts, keyNames, KEY_TOPS } from './exercises.js';
 import { inst } from './settings.js';
 
 const DE = ['c', 'd', 'e', 'f', 'g', 'a', 'h'];
@@ -13,7 +13,7 @@ const FILE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 
 const TONE_GAIN = 2;                      // etwa so laut wie beim Vorspielen (abcjs: × 3 bei Lautstärke ≈ 0,7)
 const TONE_SECONDS = 1.4;
 
-// Klarinette (seit 0.39.0): keine Griffe → null, dann zeigen alle Stellen nur den Notennamen
+// Gesang und Jagdhorn: keine Griffe → null, dann zeigen alle Stellen nur den Notennamen
 // Cello (seit 0.45.0): 'D-1' = D-Saite, 1. Finger (celloGrip in exercises.js)
 // Gitarre (seit 0.53.0): 'H-1' = H-Saite, 1. Bund (guitarGrip in exercises.js)
 export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : isGuitar() ? guitarGrip(midi) : isRecorder() ? recorderGrip(midi) : isKeyed() ? keyGrip(midi) : valveGrip(midi) || null);
@@ -40,9 +40,9 @@ function holesText(grip) {
 function keysText(grip) {
   const k = keyParts(grip);
   if (!k) return '';
-  const sax = inst().wood === 'sax';
-  const list = [k.top ? (sax ? 'Oktavklappe' : 'Daumen') : sax ? '' : 'ohne Daumen', k.left && `links ${[...k.left].join(' ')}`, k.right && `rechts ${[...k.right].join(' ')}`,
-    k.extra && `${/ /.test(k.extra.replace('tiefes ', '').replace('hohes ', '')) ? 'Klappen' : 'Klappe'} ${k.extra}`].filter(Boolean);
+  const wood = inst().wood, tops = KEY_TOPS[wood].filter(([c]) => (wood === 'oboe' ? k.top === c : k.top.includes(c))).map(([, t]) => t), names = keyNames(k.extra);
+  const list = [(wood === 'floete' || wood === 'klarinette') && !k.top.includes('D') ? 'ohne Daumen' : '', ...tops, k.left && `links ${[...k.left].join(' ').replace('h', '1 halb')}`, k.right && `rechts ${[...k.right].join(' ')}`,
+    ...names, !names.length && k.extra && `${/ /.test(k.extra.replace('tiefes ', '').replace('hohes ', '')) ? 'Klappen' : 'Klappe'} ${k.extra}`].filter(Boolean);
   return list.join(', ') || 'alles offen';
 }
 /** Für Sätze: Trompete „Griff 1 + 3“ / „offen“, Posaune „Zug 6“ */
@@ -120,17 +120,18 @@ export function holesSvg(grip) {
 // Querflöte und Saxofon (seit 0.96.0): sechs Klappen von oben nach unten, links daneben Daumen (Flöte) bzw. Oktavklappe (Saxofon),
 // darunter die weiteren Klappen als Text. Gedrückt = blau.
 export function keysSvg(grip) {
-  const k = keyParts(grip) || { top: false, left: '', right: '', extra: '' };
-  const down = k.left + k.right, sax = inst().wood === 'sax';
+  const k = keyParts(grip) || { top: '', left: '', right: '', extra: '' };
+  const down = k.left + k.right, wood = inst().wood, names = keyNames(k.extra), lines = names.length ? names : k.extra ? [`Klappe ${k.extra}`] : [];
+  const tops = KEY_TOPS[wood].map(([c, t]) => [wood === 'oboe' ? k.top === c : k.top.includes(c), { Oktavklappe: 'Oktave', '1. Oktavklappe': '1. Oktave', '2. Oktavklappe': '2. Oktave', Überblasklappe: 'Überblasen', Pianoklappe: 'Piano' }[t] || t]);
   const Y = [0, 30, 56, 82, 116, 142, 168];
-  const front = [1, 2, 3, 4, 5, 6].map((n) => `<g class="nh-valve${down.includes(String(n)) ? ' on' : ''}"><circle cx="115" cy="${Y[n]}" r="11"/></g>
+  const front = [1, 2, 3, 4, 5, 6].map((n) => `<g class="nh-valve${down.includes(String(n)) ? ' on' : ''}"><circle cx="115" cy="${Y[n]}" r="11"/>${n === 1 && down[0] === 'h' ? `<path class="nh-half" d="M104 ${Y[n]} A11 11 0 0 0 126 ${Y[n]} Z"/>` : ''}</g>
     <text class="nh-cap" x="140" y="${Y[n] + 5}">${n}</text>`).join('');
-  return `<svg class="nh-valves nh-flute" viewBox="0 0 230 216" role="img" aria-label="${esc(keysText(grip))}">
+  return `<svg class="nh-valves nh-flute" viewBox="0 0 230 ${200 + Math.max(1, lines.length) * 18}" role="img" aria-label="${esc(keysText(grip))}">
     <path class="nh-body" d="M98 6 H132 V190 H98 Z"/>
-    <g class="nh-valve${k.top ? ' on' : ''}"><circle cx="62" cy="30" r="10"/></g><text class="nh-cap" x="62" y="56" text-anchor="middle">${sax ? 'Oktave' : 'Daumen'}</text>
+    ${tops.map(([on, t], i) => `<g class="nh-valve${on ? ' on' : ''}"><circle cx="52" cy="${30 + i * 58}" r="10"/></g><text class="nh-cap" x="52" y="${56 + i * 58}" text-anchor="middle">${t}</text>`).join('')}
     ${front}
     <text class="nh-cap" x="162" y="61">links</text><text class="nh-cap" x="162" y="147">rechts</text>
-    ${k.extra ? `<g class="nh-valve on"><circle cx="${107 - k.extra.length * 4}" cy="204" r="6"/></g><text class="nh-cap nh-plus" x="${118 - k.extra.length * 4}" y="208">Klappe ${esc(k.extra)}</text>` : ''}
+    ${lines.map((t, i) => { const x = Math.max(8, 100 - t.length * 3.2); return `<g class="nh-valve on"><circle cx="${x}" cy="${204 + i * 18}" r="6"/></g><text class="nh-cap nh-plus" x="${x + 11}" y="${208 + i * 18}">${esc(t)}</text>`; }).join('')}
   </svg>`;
 }
 

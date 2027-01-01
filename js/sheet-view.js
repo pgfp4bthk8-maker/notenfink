@@ -1,5 +1,5 @@
 // Akkordblätter (seit 0.93.0, Plan docs/plan-akkordblatt.md): Seite #/akkordblatt (Text einfügen oder Datei öffnen) und
-// #/akkordblatt/<id> (Takt, Tempo, Kapodaster, Akkorde und Dauer ändern). Gespielt wird unter #/begleiten/ab-<id> (acc-view.js).
+// #/akkordblatt/<id> (Takt, Tempo, Kapodaster, Akkorde und Dauer ändern). Gespielt wird unter #/begleiten/ab-<id> (acc-view.js), am Klavier unter #/klavier/ab-<id> (piano-chords.js).
 // Lesen und Rechnen stehen in js/chord-sheet.js. Alles bleibt auf diesem Gerät (CLAUDE.md, Regel 1).
 
 import { addSheet, updateSheet, deleteSheet, sheetsOf } from './store.js';
@@ -20,7 +20,7 @@ export function gridHtml(view, { name, strums = null, tap = false, sel = '' }) {
     if (r.h != null) return `<h2 class="cs-head"${tap ? ` data-head="${r.row}"` : ''}>${esc(r.h)}</h2>`;
     return `<div class="cs-row" data-row="${r.row}">${r.bars.map((bar) => `<div class="cs-bar"${bar.no == null ? '' : ` data-bar="${bar.no}"`}>${bar.segs.map((s) => {
       const chord = `<span class="cs-chord${s.held ? ' held' : ''}">${esc(name(s.c))}</span>`;
-      const inner = `${chord}${s.cells ? `<span class="cs-strokes" aria-hidden="true">${s.cells.map((i) => (i == null ? '<i class="air">·</i>' : `<i data-s="${i}">${strums[i].up ? '↑' : '↓'}</i>`)).join('')}</span>` : ''}<span class="cs-text">${esc(s.t) || '&nbsp;'}</span>`;
+      const inner = `${chord}${s.cells ? `<span class="cs-strokes" aria-hidden="true">${s.cells.map((i) => (i == null ? '<i class="air">·</i>' : `<i data-s="${i}"${strums[i].accent ? ' class="acc"' : ''}>${strums[i].mute ? '✕' : strums[i].up ? '↑' : '↓'}</i>`)).join('')}</span>` : ''}<span class="cs-text">${esc(s.t) || '&nbsp;'}</span>`;
       const id = `${s.row}-${s.part}`;
       return tap ? `<button type="button" class="cs-seg${sel === id ? ' sel' : ''}" style="flex-grow:${s.b}" data-part="${id}">${inner}</button>` : `<div class="cs-seg" style="flex-grow:${s.b}">${inner}</div>`;
     }).join('')}</div>`).join('')}</div>`;
@@ -36,7 +36,7 @@ darüber die Akkorde.
 {title: ChordPro geht auch}
 Hier [G]steht der [D]Text`;
 
-/** env: { id (leer = neu), notation, getState, mutate } → Aufräum-Funktion */
+/** env: { id (leer = neu), guitar (Gitarren-Profil: Kapodaster und Griffe), notation, getState, mutate } → Aufräum-Funktion */
 export function viewSheet(root, env) {
   return env.id ? editSheet(root, env) : newSheet(root, env);
 }
@@ -47,14 +47,14 @@ function newSheet(root, env) {
     <header class="bar"><a class="back" href="#/" aria-label="Zurück">‹ Lieder</a><h1 class="bar-title">Akkordblatt einfügen</h1></header>
     <main class="settings">
       <section class="panel">
-        <h2>🎸 Text mit Akkorden</h2>
+        <h2>Text mit Akkorden</h2>
         <p class="muted">Kopiere das ganze Blatt von einer Seite oder aus einer Datei und füge es hier ein. Die Akkorde stehen über dem Text oder in eckigen Klammern.</p>
         <textarea id="cs-in" class="cs-in" rows="14" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Akkordblatt" placeholder="${esc(EXAMPLE)}"></textarea>
         <div id="cs-ask" hidden></div>
         <p class="note-msg" id="cs-msg" role="status" hidden></p>
         <div class="btn-row"><button class="play" id="cs-go" type="button">Weiter</button>
           <label class="btn" for="cs-file">Datei öffnen …</label><input id="cs-file" type="file" hidden></div>
-        <p class="muted small">Dateien: .txt, .cho, .chopro und .pro. PDFs, Fotos und Guitar Pro gehen nicht. Das Blatt bleibt nur auf diesem Gerät. Nimm nur Blätter, die du benutzen darfst.</p>
+        <p class="muted small">Dateien: .txt, .cho, .chopro und .pro. PDFs und Fotos gehen nicht. Einzelne Töne (TAB, MIDI, Guitar Pro) liest <a href="#/import">Noten importieren</a>. Das Blatt bleibt nur auf diesem Gerät. Nimm nur Blätter, die du benutzen darfst.</p>
       </section>
     </main>`;
   const $ = (s) => root.querySelector(s);
@@ -102,6 +102,7 @@ function editSheet(root, env) {
   const stored = sheetsOf(env.getState()).find((x) => x.id === env.id);
   if (!stored) { location.replace('#/lieder'); return () => {}; }
   let s = cleanSheet(stored), sel = '', timer = null, dirty = false, gone = false;
+  const seen = () => (env.guitar ? s : { ...s, capo: 0 });   // ohne Gitarre: Akkorde, wie sie klingen
   const undo = [];
   const notes = hints && hints.id === env.id ? hints.notes : [];
   hints = null;
@@ -126,7 +127,7 @@ function editSheet(root, env) {
 
   root.innerHTML = `
     <header class="bar"><a class="back" href="#/" aria-label="Zurück">‹ Lieder</a><h1 class="bar-title">Akkordblatt</h1>
-      <a class="play cs-play" id="cs-play" href="#/begleiten/ab-${esc(env.id)}">▶ Spielen</a></header>
+      <a class="play cs-play" id="cs-play" href="#/${env.guitar ? 'begleiten' : 'klavier'}/ab-${esc(env.id)}">▶ Spielen</a></header>
     <main class="cs-edit">
       <p class="note-msg" id="cs-msg" role="status" hidden></p>
       ${notes.length ? `<div class="im-warn cs-hints"><b>Beim Einlesen</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
@@ -135,9 +136,9 @@ function editSheet(root, env) {
         <div class="cs-set"><span>Takt</span><div class="seg" id="cs-meter">${Object.keys(SHEET_METERS).map((m) => `<button type="button" data-m="${m}">${m}</button>`).join('')}</div></div>
         <div class="cs-set"><span>Zieltempo</span><div class="stepper" role="group" aria-label="Tempo"><button id="cs-slow" type="button" aria-label="Langsamer">−</button>
           <span class="stepper-val" id="cs-qpm" aria-live="polite"></span><button id="cs-fast" type="button" aria-label="Schneller">+</button></div></div>
-        <div class="cs-set"><span>Kapodaster</span><select id="cs-capo" aria-label="Kapodaster"></select></div>
+        <div class="cs-set"${env.guitar ? '' : ' hidden'}><span>Kapodaster</span><select id="cs-capo" aria-label="Kapodaster"></select></div>
         <p class="muted small" id="cs-easy"></p>
-        <div class="acc-grips" id="cs-grips"></div>
+        <div class="acc-grips" id="cs-grips"${env.guitar ? '' : ' hidden'}></div>
       </section>
       <section class="panel"><h2>Wie lange klingt jeder Akkord?</h2>
         <p class="muted">Auf dem Blatt steht das meistens nicht. Stell es für alle ein, dann einzelne Akkorde antippen und ändern.</p>
@@ -149,15 +150,16 @@ function editSheet(root, env) {
   const $ = (q) => root.querySelector(q);
 
   function draw() {
-    const name = (c) => chordName(s, c, env.notation);
+    const name = (c) => chordName(seen(), c, env.notation);
     $('#cs-grid').innerHTML = gridHtml(sheetBars(s), { name, tap: true, sel });
     $('#cs-qpm').innerHTML = `<b>${s.qpm}</b><small>${s.meter === '6/8' ? 'Viertel' : 'Schläge'} pro Minute</small>`;
     root.querySelectorAll('[data-m]').forEach((b) => { const on = b.dataset.m === s.meter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     const all = capoChoices(s), now = capoChoice(s, s.capo), list = (c) => c.families.map((f) => familyLabel({ ...s, capo: c.capo }, f, env.notation)).join(' ');
     if (s.capo > 7) all.push(now);
     $('#cs-capo').innerHTML = all.map((c) => `<option value="${c.capo}"${c.capo === s.capo ? ' selected' : ''}>${c.capo ? `${c.capo}. Bund` : 'ohne'}: ${esc(list(c))}</option>`).join('');
+    if (!env.guitar) $('#cs-easy').textContent = s.capo0 ? `Der Kapodaster vom Blatt (${s.capo0}. Bund) ist eingerechnet: Die Akkorde stehen so, wie sie klingen.` : '';
     const best = easiestCapo(s), worth = best.capo !== s.capo && now.cost - best.cost > 2;
-    $('#cs-easy').innerHTML = worth ? `Leichtere Griffe gibt es mit Kapodaster ${best.capo ? `im ${best.capo}. Bund` : 'weg'}: <b>${esc(list(best))}</b>. <button class="linkish" id="cs-best" type="button" data-c="${best.capo}">Übernehmen</button>`
+    if (env.guitar) $('#cs-easy').innerHTML = worth ? `Leichtere Griffe gibt es mit Kapodaster ${best.capo ? `im ${best.capo}. Bund` : 'weg'}: <b>${esc(list(best))}</b>. <button class="linkish" id="cs-best" type="button" data-c="${best.capo}">Übernehmen</button>`
       : s.capo ? 'Ohne Kapodaster passen dieselben Griffe auch, es klingt nur tiefer.' : now.barre ? 'Hier kommen Barré-Griffe vor.' : '';
     $('#cs-grips').innerHTML = now.families.map((f) => chordSvg(namedShape(familyShape(f), familyLabel(s, f, env.notation)), 72)).join('');
     const n = beats(), same = s.rows.flatMap((r) => r.p || []).every((x, i, a) => x.b === a[0].b) && (s.rows.find((r) => r.p) || { p: [{}] }).p[0].b;
@@ -172,7 +174,7 @@ function editSheet(root, env) {
     if (!q) { sel = ''; return; }
     const n = beats(), lens = [...new Set([...Array.from({ length: n }, (_, i) => i + 1), n * 2, n * 4, q.x.b])].sort((a, b) => a - b);
     box.innerHTML = `<button class="nh-close" type="button" aria-label="Schließen">×</button>
-      <div class="nh-name">${q.x.c ? esc(chordName(s, q.x.c, env.notation)) : 'Akkord klingt weiter'}</div>
+      <div class="nh-name">${q.x.c ? esc(chordName(seen(), q.x.c, env.notation)) : 'Akkord klingt weiter'}</div>
       <div class="cs-lens" role="group" aria-label="Dauer">${lens.map((b) => `<button class="chip${b === q.x.b ? ' on' : ''}" type="button" data-len="${b}">${lenText(b)}</button>`).join('')}</div>
       <div class="cs-lens"><button class="chip" type="button" data-do="chord">Akkord ändern</button><button class="chip" type="button" data-do="text">Text ändern</button>
         <button class="chip" type="button" data-do="after">＋ Akkord dahinter</button>${q.row.p.length > 1 ? '<button class="chip" type="button" data-do="drop">Akkord weg</button>' : ''}
@@ -184,10 +186,10 @@ function editSheet(root, env) {
     if (raw == null || !raw.trim()) return null;
     const c = readChord(raw, env.notation === 'de');
     if (!c) { alert(`„${raw.trim().slice(0, 20)}“ kenne ich nicht als Akkord.`); return null; }
-    return chordName({ rows: [{ p: [{ c }] }], capo0: s.capo, capo: s.capo0 }, c, 'en');
+    return chordName({ rows: [{ p: [{ c }] }], capo0: seen().capo, capo: s.capo0 }, c, 'en');
   }
   const ACT = {
-    chord(q) { const c = askChord(q.x.c ? chordName(s, q.x.c, env.notation) : ''); if (c) change(() => { part().x.c = c; }); },
+    chord(q) { const c = askChord(q.x.c ? chordName(seen(), q.x.c, env.notation) : ''); if (c) change(() => { part().x.c = c; }); },
     text(q) { const t = prompt('Text unter diesem Akkord:', q.x.t); if (t != null) change(() => { part().x.t = t.replace(/\s+/g, ' ').trim(); }); },
     after(q) { const c = askChord(''); if (c) change(() => { q = part(); q.row.p.splice(q.k + 1, 0, { c, b: beats(), t: '' }); sel = `${q.r}-${q.k + 1}`; }); },
     // Text und Dauer wandern zum Nachbarn, damit nichts verschwindet
@@ -236,7 +238,7 @@ function editSheet(root, env) {
     location.replace('#/lieder');
   });
   // „Spielen“ erst, wenn gespeichert ist
-  $('#cs-play').addEventListener('click', async (e) => { e.preventDefault(); await save(); location.hash = `#/begleiten/ab-${env.id}`; });
+  $('#cs-play').addEventListener('click', async (e) => { e.preventDefault(); await save(); location.hash = `#/${env.guitar ? 'begleiten' : 'klavier'}/ab-${env.id}`; });
   const onHide = () => { if (dirty) save(); };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', onHide);
