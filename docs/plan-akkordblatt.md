@@ -15,5 +15,8 @@ Nutzer-Wunsch 01.01.2027: Akkorde und Texte, die es im Internet zum Herunterlade
 - **Speicher:** `sheets` neben `pieces` (darf fehlen). Gehört dem Gerät, geht mit in Sicherung und Abgleich, nicht ins Teilen.
 - **Rechte:** Liedtexte sind meist geschützt. Nichts davon ins Repository, Tests nur mit erfundenen Texten.
 
+- **Wechsel auf Schlägen (0.105.0):** Der Editor zeigt die Schläge jedes Takts. Angetippt wird der Schlag, auf dem ein Akkord beginnt, statt
+  Längen einzustellen: So verrutschen die Akkorde dahinter nicht.
+
 ## Später möglich
 Andere Muster je Abschnitt. (Guitar Pro, MIDI und TAB als Noten sowie Akkordblätter am Klavier: seit 0.103.0.)

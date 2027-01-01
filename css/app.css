@@ -1317,8 +1317,25 @@ body[data-look="jugendlich"] .sn-rhyme b { color: var(--blue); }
 .cs-bar { display: flex; gap: 2px; padding: 6px 4px; min-width: 0; background: var(--card); border: 2px solid var(--line); border-radius: 12px; }
 .cs-bar.on { border-color: var(--orange); background: var(--soft); }
 .cs-seg { flex: 1 1 0; min-width: min-content; display: flex; flex-direction: column; gap: 2px; padding: 2px 4px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 8px; font: inherit; }
-button.cs-seg { min-height: 64px; cursor: pointer; }
-button.cs-seg.sel { box-shadow: inset 0 0 0 3px var(--blue); }
+.cs-seg.tap { cursor: pointer; }
+/* Editor: jeder Schlag ein Knopf; dunkel umrandet = hier beginnt ein Akkord */
+.cs-beats { display: flex; gap: 2px; margin: 2px 0; }
+.cs-beat { flex: 1 1 0; min-width: 26px; min-height: 44px; padding: 0; border: 2px solid var(--line); border-radius: 10px; background: var(--well); color: var(--muted); font: 700 17px var(--font); cursor: pointer; touch-action: manipulation; }
+.cs-beat.new { border-color: var(--ink); color: var(--ink); background: var(--card); }
+.cs-beat.sel { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.cs-head .linkish { font: inherit; color: inherit; text-decoration: none; min-height: 44px; }
+.cs-head .linkish.sel { color: var(--blue-dark); }
+.cs-bar.tight .cs-seg { padding: 2px 1px; min-width: 0; }
+.cs-bar.tight .cs-chord { font-size: 18px; line-height: 1.5; }
+.cs-bar.tight .cs-text { font-size: 16px; overflow-wrap: anywhere; }
+.cs-small .chip { min-height: 44px; padding: 0 12px; font-size: 16px; }
+.cs-lens:empty { display: none; }
+.cs-bar.wide { grid-column: span 2; }   /* lange Namen auf einem einzelnen Schlag */
+@media (max-width: 700px) { .bar:has(.cs-play) { flex-wrap: wrap; } }
+.cs-where { padding-right: 40px; font-size: 18px; }
+.cs-line { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-weight: 700; }
+.cs-line input { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 6px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: 500 18px var(--font); }
+.cs-other { margin: 10px 0 0; justify-content: center; }
 .cs-chord { font-size: 24px; font-weight: 800; line-height: 1.15; }
 .cs-chord.held { color: var(--muted); font-weight: 600; opacity: .75; }
 .cs-text { font-size: 18px; line-height: 1.3; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
@@ -1331,10 +1348,11 @@ button.cs-seg.sel { box-shadow: inset 0 0 0 3px var(--blue); }
 .cs-strokes i.acc-ok { color: var(--on-green); background: var(--green); }
 .cs-strokes i.acc-bad { color: #fff; background: var(--red); }
 .nf-playing .cs-grid { padding-bottom: 50vh; }
-.cs-panel { width: min(720px, calc(100vw - 24px)); max-width: none; }
+.cs-panel { width: min(760px, calc(100vw - 24px)); max-width: none; max-height: 62vh; overflow-y: auto; }
+@media (max-width: 700px) { .cs-panel { max-height: 52vh; } }
 .cs-lens { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0 0; }
 .cs-lens .chip { min-height: 48px; }
-body.cs-open #app { padding-bottom: 320px; }
+body.cs-open #app { padding-bottom: 62vh; }
 @media (max-width: 700px) { .cs-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-set > span:first-child { flex-basis: 100%; } .cs-play { margin-left: 0; } }
 .sg-rows + .cs-add { margin: 14px 0 20px; }
 

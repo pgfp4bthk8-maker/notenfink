@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.105.0 – 01.01.2027
+
+- **Akkordblätter: Wechsel auf jedem Schlag.** Beim Bearbeiten zeigt jeder Takt seine Schläge. Tippe auf den Schlag, auf dem der Akkord wechselt, und wähle den neuen Akkord. Die anderen Takte bleiben, wo sie sind, und das Schlagmuster läuft über den Wechsel hinweg.
+- **Mit dem nächsten in einen Takt:** Ein Knopf macht aus zwei ganzen Takten zwei halbe.
+- **Gleiche Zeilen:** Zeilen mit denselben Akkorden ändern sich auf Wunsch gleich mit.
+- **Ohne Extra-Fenster:** Akkord, Text und Überschrift tippst du jetzt direkt auf der Seite ein.
+
 ## 0.104.1 – 01.01.2027
 
 - **Behoben:** Gitarre begleiten: Bei langen Liedern mit vielen Anschlägen, zum Beispiel „Zwei Takte im Wechsel“, konnte „Vorspielen“ am iPad stottern.

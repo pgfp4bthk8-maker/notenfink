@@ -278,7 +278,7 @@ export function familyLabel(sheet, f, notation = 'de') {
   return same ? root + /^[A-H][#b]?(.*)$/.exec(own)[1] : own;
 }
 const grip = (sheet, c) => chordFamily(formatChord(c, sheet.capo0 - sheet.capo, 'en', true).split('/')[0]);
-const allChords = (sheet) => [...new Set(sheet.rows.flatMap((r) => (r.p || []).map((x) => x.c)).filter(Boolean))];
+export const allChords = (sheet) => [...new Set(sheet.rows.flatMap((r) => (r.p || []).map((x) => x.c)).filter(Boolean))];
 /** Wie schwer sind die Griffe mit diesem Kapodaster? → { capo, families, barre (Anzahl), cost } */
 export function capoChoice(sheet, capo) {
   const families = [...new Set(allChords(sheet).map((c) => grip({ ...sheet, capo }, c)))];
@@ -287,6 +287,85 @@ export function capoChoice(sheet, capo) {
 }
 export const capoChoices = (sheet) => Array.from({ length: 8 }, (_, c) => capoChoice(sheet, c));
 export const easiestCapo = (sheet) => capoChoices(sheet).reduce((a, b) => (b.cost < a.cost - 1e-9 ? b : a));
+
+// ---------- Ändern auf Schlägen (Editor, seit 0.105.0) ----------
+// p = Akkorde einer Zeile, beat = Schlag ab Zeilenanfang, n = Schläge je Takt. Alle ändern p selbst und geben false, wenn nichts geht.
+// Bei setChord und clearChord bleibt die Zeile gleich lang: Kein anderer Akkord verrutscht.
+const MAX_LEN = 32, joinText = (a, b) => [a, b].filter(Boolean).join(' ');
+const len = (p) => p.reduce((a, x) => a + x.b, 0);
+/** Der letzte Akkord füllt seinen Takt auf, wie in sheetBars() */
+const fill = (p, n) => { p[p.length - 1].b += (n - (len(p) % n)) % n; };
+/** Welcher Akkord klingt auf diesem Schlag? → { k, off (Schläge seit seinem Beginn) } */
+export function partAt(p, beat) {
+  let from = 0;
+  for (let k = 0; k < p.length; k++) { if (beat < from + p[k].b || k === p.length - 1) return { k, off: beat - from }; from += p[k].b; }
+  return null;
+}
+/** Akkord k ab Schlag off in zwei teilen; die Wörter teilen sich wie in der Anzeige */
+function split(p, k, off) {
+  const x = p[k], words = x.t.split(' ').filter(Boolean), cutAt = Math.round((words.length * off) / x.b);
+  p.splice(k + 1, 0, { c: x.c, b: x.b - off, t: words.slice(cutAt).join(' ') });
+  x.b = off; x.t = words.slice(0, cutAt).join(' ');
+}
+/** Ab diesem Schlag klingt c, bis zum nächsten Wechsel */
+export function setChord(p, beat, c, n) {
+  fill(p, n);
+  const { k, off } = partAt(p, beat);
+  if (p[k].c === c || (off && p.length >= MAX_PARTS)) return false;
+  if (off) split(p, k, off);
+  p[off ? k + 1 : k].c = c;
+  return true;
+}
+/** Kein Wechsel auf diesem Schlag: Der Akkord davor klingt weiter */
+export function clearChord(p, beat, n) {
+  fill(p, n);
+  const { k, off } = partAt(p, beat);
+  if (off) return false;
+  if (!k) p[0].c = '';
+  else if (p[k - 1].b + p[k].b > MAX_LEN) p[k].c = p[k - 1].c;
+  else { p[k - 1].b += p[k].b; p[k - 1].t = joinText(p[k - 1].t, p[k].t); p.splice(k, 1); }
+  return true;
+}
+/** Zwei ganze Takte mit je einem Akkord → ein Takt mit beiden */
+export function canJoin(p, beat, n) {
+  const at = beat - (beat % n), { k, off } = partAt(p, at), last = k === p.length - 2;
+  return !off && p[k].b === n && !!p[k + 1] && (p[k + 1].b === n || (last && p[k + 1].b < n));
+}
+export function joinBars(p, beat, n) {
+  if (!canJoin(p, beat, n)) return false;
+  const { k } = partAt(p, beat - (beat % n));
+  p[k].b = Math.ceil(n / 2); p[k + 1].b = Math.floor(n / 2);
+  return true;
+}
+/** Ein Takt mehr: Was am Ende dieses Takts klingt, klingt einen Takt länger */
+export function addBar(p, beat, n) {
+  fill(p, n);
+  const end = beat - (beat % n) + n, { k, off } = partAt(p, end - 1);
+  if (p[k].b + n <= MAX_LEN) { p[k].b += n; return true; }
+  if (p.length + 1 >= MAX_PARTS) return false;
+  if (off + 1 < p[k].b) split(p, k, off + 1);
+  p.splice(k + 1, 0, { c: p[k].c, b: n, t: '' });
+  return true;
+}
+/** Takt weg; sein Text wandert zum Nachbarn, damit nichts verschwindet */
+export function dropBar(p, beat, n) {
+  fill(p, n);
+  if (len(p) <= n) return false;
+  const a = beat - (beat % n), z = a + n;
+  let from = 0;
+  p.forEach((x) => { const to = from + x.b; x.b -= Math.max(0, Math.min(z, to) - Math.max(a, from)); from = to; });
+  for (let k = p.length - 1; k >= 0; k--) {
+    if (p[k].b) continue;
+    if (k) p[k - 1].t = joinText(p[k - 1].t, p[k].t); else p[1].t = joinText(p[0].t, p[1].t);
+    p.splice(k, 1);
+  }
+  return true;
+}
+/** Zeilen mit derselben Akkordfolge und denselben Längen (auch r selbst) */
+export function sameRows(sheet, r) {
+  const n = SHEET_METERS[sheet.meter].beats, sig = (row) => { const p = row.p.map((x) => ({ ...x })); fill(p, n); return p.map((x) => `${x.c}:${x.b}`).join(' '); }, me = sig(sheet.rows[r]);
+  return sheet.rows.map((row, i) => i).filter((i) => sheet.rows[i].p && sig(sheet.rows[i]) === me);
+}
 
 // ---------- Takte und Schläge ----------
 /** Zeilen in Takte teilen → [{ h } | { row, bars: [{ segs: [{ row, part, c, held, t, b }] }] }] */
