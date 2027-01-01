@@ -20,7 +20,8 @@ import { SHAPES, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSv
 import { attachChordTap } from './chord-tap.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { ACC_STAGES, accExplain, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, strumState, strumExerciseId, parseStrumExercise,
-  strumProgress, strumUnlock, makeAccExercise, makeStrumExercise, songAccompaniment, accStageOf, ACC_UNLOCK_RUNS } from './accompany.js';
+  strumProgress, strumUnlock, makeAccExercise, makeStrumExercise, songAccompaniment, accStageOf, ACC_UNLOCK_RUNS, FULL_FROM, fullGrips } from './accompany.js';
+import { attachPatternPlay } from './pattern-play.js';
 import { STRUM_STAGES, patternName, patternHtml, patternArrows, createStrumTrack, judgeStroke, hitInRest } from './strum.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,17 +31,29 @@ const TEMPO_START = 85;                  // Tempo je Stück: seit 0.57.0 je Prof
 const seedOf = new Map();
 const modeOf = new Map();                // Lied: 'allein' | 'mit' | 'zusammen'
 const patternOf = new Map();             // gewähltes Schlagmuster je Stück (Sitzung)
+let patternHear = '';   // gerade im Blatt ausgesucht → nach dem Neuaufbau vorspielen
 const MODES = [{ id: 'allein', label: '🎯 Allein', sub: 'nur du, mit Sternen' }, { id: 'mit', label: '🎶 Mit der App', sub: 'die App spielt die Melodie' },
   { id: 'zusammen', label: '👫 Zu zweit', sub: 'jemand spielt oder singt dazu' }];
 export const ACC_SONG_PREFIX = 'bg-';
 
-/** Griff, mit dem das Kind einen Akkord (Familie) auf seiner Stufe spielt; noch unbekannte: der leichtere Mini-Griff, wenn es einen gibt */
+/** Griff, mit dem das Kind einen Akkord (Familie) auf seiner Stufe spielt; noch unbekannte: der Mini-Griff, wenn es einen gibt, bei „Normale Griffe“ der ganze */
 export function shapeFor(family, n) {
   const cfg = accConfig(n);
-  return cfg.byFamily[family] || SHAPES.find((s) => s.family === family && s.mini) || SHAPES.find((s) => s.family === family) || null;
+  return cfg.byFamily[family] || SHAPES.find((s) => s.family === family && !!s.mini !== fullGrips()) || SHAPES.find((s) => s.family === family) || null;
 }
 const griffRow = (families, n) => families.map((f) => shapeFor(f, n)).filter(Boolean)
   .map((sh) => `<button class="acc-grip" type="button" data-shape="${sh.id}" title="${esc(sh.label)} anhören">${chordSvg(sh, 84)}</button>`).join('');
+
+// Mini- oder normale Griffe (seit 0.91.0); leer, sobald der Lernpfad ohnehin bei den normalen ist
+const GRIPS = [{ id: 'mini', label: 'Mini-Griffe', sub: 'meist ein Finger, zum Anfangen' }, { id: 'voll', label: 'Normale Griffe', sub: 'gleich die ganzen Akkorde' }];
+export const gripSeg = (p) => (accState(p).stage >= FULL_FROM ? '' : `<div class="grip-choice" role="group" aria-label="Griffe">${choiceHtml(GRIPS, fullGrips() ? 'voll' : 'mini', 'grips')}</div>`);
+export function wireGrips(root, pid, mutate, done, ok = () => true) {
+  root.querySelectorAll('[data-grips]').forEach((b) => b.addEventListener('click', async () => {
+    if (!ok() || (b.dataset.grips === 'voll') === fullGrips()) return;
+    try { await mutate((d) => { const q = d.profiles.find((x) => x.id === pid); if (b.dataset.grips === 'voll') q.grips = 'voll'; else delete q.grips; }); } catch (e) { return; /* Banner zeigt den Grund */ }
+    done();
+  }));
+}
 
 /** Lieder mit Begleit-Stufe (Startseite) */
 const stageCache = new Map();
@@ -77,6 +90,7 @@ export function viewAccStages(root, env) {
     </header>
     <main class="stage-page acc-page">
       <section class="panel">
+        ${gripSeg(p)}
         <h2>${esc(stage.title)}</h2>
         ${accExplain(stage).map((t) => `<p>${esc(t)}</p>`).join('')}
         ${shapes.length ? `<div class="acc-grips">${shapes.map((sh) => `<button class="acc-grip big" type="button" data-shape="${sh.id}">${chordSvg(sh, 120)}<span>🔊 anhören</span></button>`).join('')}</div>` : ''}
@@ -92,6 +106,7 @@ export function viewAccStages(root, env) {
     </main>`;
   const strummer = createStrummer();
   root.querySelectorAll('[data-shape]').forEach((b) => b.addEventListener('click', () => strummer.play(SHAPES.find((s) => s.id === b.dataset.shape))));
+  wireGrips(root, p.id, env.mutate, env.reroute);
   return () => strummer.close();
 }
 
@@ -121,28 +136,11 @@ export function viewStrumStages(root, env) {
       </section>
     </main>`;
   const strummer = createStrummer();
-  let run = 0;
-  const btn = root.querySelector('#sm-hear'), cells = root.querySelectorAll('.sm-cell');
-  const stop = () => { run++; strummer.stop(); btn.textContent = '🔊 Muster anhören'; cells.forEach((c) => c.classList.remove('now')); };
-  btn.addEventListener('click', async () => {
-    if (/Stopp/.test(btn.textContent)) { stop(); return; }
-    const me = ++run;
-    btn.textContent = '■ Stopp';
-    try { await strummer.prepare([em]); } catch (e) { stop(); return; }
-    if (me !== run) return;
-    const e8 = 420, t0 = performance.now() + 250, rounds = cells.length > 8 ? 2 : 3, hits = [...cells].map((c, i) => ({ i, c })).filter((x) => !x.c.classList.contains('air'));
-    strummer.pattern(Array.from({ length: rounds }, (_, r) => hits.map((x) => ({ at: t0 + (r * cells.length + x.i) * e8, shape: em, up: x.c.classList.contains('up') }))).flat());
-    const tick = () => {
-      if (me !== run) return;
-      const k = Math.floor((performance.now() - t0) / e8);
-      if (k >= cells.length * rounds) { stop(); return; }
-      cells.forEach((c, i) => c.classList.toggle('now', k >= 0 && i === k % cells.length));
-      requestAnimationFrame(tick);
-    };
-    tick();
-  });
-  root.querySelector('[data-shape]').addEventListener('click', () => { stop(); strummer.play(em); });
-  return () => { run++; strummer.close(); };
+  const btn = root.querySelector('#sm-hear');
+  const pat = attachPatternPlay(root, strummer, em, { onState: (on) => { btn.textContent = on ? '■ Stopp' : '🔊 Muster anhören'; } });
+  btn.addEventListener('click', () => (pat.running() ? pat.stop() : pat.play()));
+  root.querySelector('[data-shape]').addEventListener('click', () => { pat.stop(); strummer.play(em); });
+  return () => { pat.close(); strummer.close(); };
 }
 
 // ---------- Üben ----------
@@ -181,6 +179,7 @@ export function viewAccompany(root, env) {
     tools: akN ? '<button class="chip" id="newnotes" type="button">🎲 Neue Akkorde</button>' : '',
     sheet: (exN ? '' : `<h3>Wie spielst du?</h3>${choiceHtml(MODES, mode, 'mode')}
       ${mode === 'mit' ? `<div class="sw-list opts-gap">${switchHtml('phones', env.settings.phones, '🎧 Kopfhörer', 'Melodie im Kopfhörer, die App hört dir zu')}</div>` : ''}`)
+      + (test || smN || !gripSeg(p) ? '' : `<h3>Griffe</h3>${gripSeg(p)}`)
       + (smN ? '' : acc.beats ? `<h3>Schlagmuster</h3>${choiceHtml(STRUM_STAGES.map((s, i) => ({ id: String(i + 1), label: esc(patternName(i + 1, acc.beats)), sub: `${patternArrows(i + 1, acc.beats)}${i + 1 > sm.unlocked ? ` · Stufe ${i + 1}` : ''}` })), String(pattern), 'pattern')}`
       : '<h3>Schlagmuster</h3><p class="muted">In dieser Taktart gibt es einen Abschlag je Schlag.</p>'),
     tempo: test ? 100 : songTempo(p.id, key, TEMPO_START),
@@ -222,8 +221,16 @@ export function viewAccompany(root, env) {
   const idle = () => !player || (player.state !== 'play' && player.state !== 'loading');
   const bar = wirePractice(root, { pid: p.id, id: key, idle, reroute: env.reroute });
   cleanup.push(() => bar.close());
+  // Pfeil-Zeile antippen → Muster im Tempo des Stücks hören; ein neu ausgesuchtes Muster klingt gleich (seit 0.91.0)
+  const patPlay = attachPatternPlay(root, strummer, shapeFor(families[0], n) || SHAPES.find((s) => s.id === 'em'), { canPlay: idle,
+    e8: () => Math.min(600, Math.max(170, 30000 / ((song.qpm || 72) * (test ? 100 : bar.tempo()) / 100))) });
+  cleanup.unshift(() => patPlay.close());
+  ['#play', '#demo'].forEach((q) => $(q).addEventListener('click', () => patPlay.stop(), true));   // still, schon während das Mikrofon geöffnet wird (Regel 2)
+  if (patternHear === key) Promise.resolve().then(() => patPlay.play());   // erst, wenn die Seite fertig aufgebaut ist
+  patternHear = '';
   root.querySelectorAll('[data-shape]').forEach((b) => b.addEventListener('click', () => {
     if (player && (player.state === 'play' || player.state === 'loading')) return;   // still während des Spielens
+    patPlay.stop();
     strummer.play(SHAPES.find((s) => s.id === b.dataset.shape));
   }));
   // Kopfhörer an/aus (gleiche Geräte-Einstellung wie auf der Übe-Seite); beim ersten Einschalten nachfragen
@@ -239,7 +246,8 @@ export function viewAccompany(root, env) {
     modeOf.set(key, b.dataset.mode);
     bar.again();
   }));
-  root.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => { if (idle()) { patternOf.set(key, Number(b.dataset.pattern)); bar.again(); } }));
+  root.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => { if (idle()) { patternOf.set(key, Number(b.dataset.pattern)); patternHear = key; bar.again(); } }));
+  if (!test) wireGrips(root, p.id, env.mutate, () => bar.again(), idle);
   if ($('#way-pick')) $('#way-pick').addEventListener('click', () => { location.hash = `#/lied/${encodeURIComponent(base.id)}`; });
   // Pfeil-Zeile, die beim Spielen in der Leiste mitläuft: Das Plektrum pendelt, auf der Zahl nach unten, auf „und“ nach oben
   if (patBeats) {
@@ -284,6 +292,7 @@ export function viewAccompany(root, env) {
       const busy = s === 'play' || s === 'loading';
       $('#play').classList.toggle('stop', busy);
       bar.setBusy(busy);
+      if (busy) patPlay.stop();
       if (busy && chordTap) chordTap.hide();
       $('#demo').disabled = s === 'play' || s === 'loading';
       if (s === 'done') finish(true);

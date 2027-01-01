@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.91.0 – 01.01.2027
+
+- **Musikzeichen verstehen:** Im Lernpfad gibt es die neue Seite „Musikzeichen“. Sie erklärt Piano, Forte, Crescendo und Decrescendo und spielt jedes Zeichen mit dem Klang deines Instruments vor.
+- **Notenschlüssel:** Violin-, Bass-, Alt-, Tenor- und Schlagzeugschlüssel mit Merksätzen für Linien und Zwischenräume. Dein eigener Schlüssel steht zuerst.
+- **Zeichen-Quiz:** Acht Fragen zum Sehen und Hören, mit Sternen.
+- **Gitarre:** Tippe auf ein Schlagmuster, dann spielt die App es dir vor. Das geht im Lernpfad, auf der Stufen-Seite und beim Begleiten von Liedern.
+- **Gitarre:** Du kannst jetzt zwischen Mini-Griffen und normalen Griffen wählen. Mit den normalen Griffen lernst du C, G7 und G gleich als ganze Akkorde. Der Schalter steht im Lernpfad unter „Griffe“ und beim Begleiten unter „Einstellen“.
+
 ## 0.90.0 – 01.01.2027
 
 - **Passt jetzt zu dir:** Unter „Lieder“ schlägt dir der Fink drei Stücke vor, passend zu deinem Lernstand: eins, das bestimmt klappt, eins, das genau richtig ist, und eins als Ziel. Dabei steht immer, warum.

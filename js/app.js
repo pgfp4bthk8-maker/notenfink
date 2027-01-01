@@ -39,6 +39,8 @@ import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
 import { viewBlitz } from './blitz-view.js';
+import { viewSigns, signTitle, SIGN_QUIZ } from './signs.js';
+import { attachPatternPlay } from './pattern-play.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
@@ -66,9 +68,9 @@ import { viewChordTest } from './chord-view.js';
 import { attachChordTap } from './chord-tap.js';
 import { viewPlacement } from './placement.js';
 import { STRUM_STAGES, patternHtml, patternArrows } from './strum.js';
-import { viewAccompany, viewAccStages, viewStrumStages, accSongs, accTitle, ACC_SONG_PREFIX } from './acc-view.js';
-import { ACC_STAGES, accExplain, accState, accExerciseId, accProgress, setAccStage, strumState, strumExerciseId, strumProgress, setStrumStage, ACC_UNLOCK_RUNS } from './accompany.js';
-import { chordSvg, shapeById } from './guitar-chords.js';
+import { gripSeg, wireGrips, viewAccompany, viewAccStages, viewStrumStages, accSongs, accTitle, ACC_SONG_PREFIX } from './acc-view.js';
+import { ACC_STAGES, accExplain, accState, accExerciseId, accProgress, setAccStage, strumState, strumExerciseId, strumProgress, setStrumStage, setFullGrips, ACC_UNLOCK_RUNS } from './accompany.js';
+import { chordSvg, shapeById, createStrummer } from './guitar-chords.js';
 import { viewPiano } from './piano-view.js';
 import { keyName } from './piano-sheet.js';
 import { createTapListener } from './tap.js';
@@ -86,7 +88,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.90.0';
+export const APP_VERSION = '0.91.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -144,6 +146,7 @@ function applyLook() {
   if (meta) meta.setAttribute('content', LOOK_INFO[look].bar);
   setFinchWear(p ? finchLook(p, Math.floor(totalStars(getState(), p.id))) : {});   // was der Fink trägt (Fink-Album, seit 0.28.0; Federfarbe seit 0.58.0)
   instrument = setInstrument(p && p.instrument, p && p.clef, p && p.fingers);   // clef: Posaune im Bassschlüssel (seit 0.46.0)
+  setFullGrips(!!p && p.grips === 'voll');   // Gitarre: normale Griffe statt Mini-Akkorde (seit 0.91.0)
   setStageCap(syncStages());   // Lernpfad zum Instrument (Jagdhorn: nur Naturtöne, seit 0.43.0)
   setResultAlias(duetsOnly() ? OLD_OF : {});   // alte einstimmige Ergebnisse zählen für Stimme A (seit 0.65.0)
 }
@@ -179,7 +182,7 @@ function songFor(id) {
   if (!seedOf.has(id)) seedOf.set(id, Math.floor(Math.random() * 1e9));
   return makeExercise(id, seedOf.get(id));
 }
-const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || drumTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
+const titleOf = (id) => (songById(id) || {}).title || accTitle(id) || drumTitle(id) || duetTitle(id) || exerciseTitle(id) || earTitle(id) || blitzTitle(id) || signTitle(id) || problemTitle(id) || (id === WARMUP_ID ? 'Aufwärmen' : '')
   || (id.startsWith('st-') && (getState().pieces.find((x) => `st-${x.id}` === id) || {}).title) || id;
 
 // Knopf „📌 Zum Üben“ (seit 0.59.0) auf der Übe-Seite
@@ -498,7 +501,7 @@ const hashParts = () => (location.hash || '#/').slice(2).split('?')[0].split('/'
 const isTabPage = () => { const q = hashParts(); return q.length === 1 && q[0] in TAB_OF; };
 // Auf diesen Seiten steht die Leiste (nie beim Üben); der Bereich, zu dem sie gehören, ist hervorgehoben
 const navTab = (q) => (q.length === 1 && q[0] in TAB_OF ? TAB_OF[q[0]]
-  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) || q[0] === 'schlagmuster' ? 'pfad' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
+  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) || q[0] === 'schlagmuster' ? 'pfad' : q[0] === 'zeichen' ? 'pfad' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
 const nav = document.createElement('nav');
 nav.className = 'nav no-print';
 nav.setAttribute('aria-label', 'Bereiche');
@@ -599,7 +602,7 @@ function planSteps(p, d) {
   return steps;
 }
 const hrefOf = (id) => (/^tr-/.test(id) ? `#/trommeln/${esc(id)}` : id.startsWith(ACC_SONG_PREFIX) ? `#/begleiten/${esc(id.slice(ACC_SONG_PREFIX.length))}`
-  : id.startsWith('ohr-') ? `#/gehoer/${esc(id.split('-')[1])}`
+  : id === SIGN_QUIZ ? '#/zeichen/quiz' : id.startsWith('ohr-') ? `#/gehoer/${esc(id.split('-')[1])}`
   : /^(ak|sm)-/.test(id) ? `#/begleiten/${esc(id)}` : id === WARMUP_ID ? '#/aufwaermen' : `#/lied/${esc(id)}`);
 
 function planHtml(p, d) {
@@ -709,13 +712,19 @@ function viewPath() {
   app.innerHTML = `${tabHead('Lernpfad', `${esc(instLabel(instrument))} · Stufe ${M.n} von ${max}`)}
     <main class="home">
       ${waySeg(p)}
-      ${strumming(p) ? `<div class="sg-filter" role="group" aria-label="Weg">${GUITAR_PATHS.map(([k, name]) => `<button class="chip${k === pathMode ? ' on' : ''}" type="button" data-path="${k}" aria-pressed="${k === pathMode}">${name}</button>`).join('')}<a class="chip" href="#/einstieg">🧭 Was kannst du schon?</a></div>` : ''}
+      ${strumming(p) ? `<div class="sg-filter" role="group" aria-label="Weg">${GUITAR_PATHS.map(([k, name]) => `<button class="chip${k === pathMode ? ' on' : ''}" type="button" data-path="${k}" aria-pressed="${k === pathMode}">${name}</button>`).join('')}<a class="chip" href="#/einstieg">🧭 Was kannst du schon?</a></div>${pathMode === 'griffe' ? gripSeg(p) : ''}` : ''}
       ${from > 1 ? `<button class="chip pt-more" type="button">${range(1, from - 1)} zeigen</button>` : ''}
       <ol class="pt-path">${Array.from({ length: to - from + 1 }, (_, i) => stop(from + i)).join('')}</ol>
       ${to < max ? `<button class="chip pt-more" type="button">${range(to + 1, max)} zeigen</button>` : ''}
       ${earHome(p, d)}
     </main>`;
   markTodoCards(p);
+  // Schlagmuster antippen → anhören (seit 0.91.0)
+  if (M.before) {
+    const strummer = createStrummer(), pat = attachPatternPlay(app, strummer, shapeById('em'));
+    cleanup.push(() => { pat.close(); strummer.close(); });
+  }
+  wireGrips(app, p.id, mutate, () => { const y = window.scrollY; applyLook(); viewPath(); window.scrollTo(0, y); });
   wireWay(() => { pathAll = false; viewPath(); });
   app.querySelectorAll('[data-path]').forEach((b) => b.addEventListener('click', () => { pathMode = b.dataset.path; pathAll = false; viewPath(); }));
   app.querySelectorAll('.pt-more').forEach((b) => b.addEventListener('click', () => {
@@ -902,6 +911,11 @@ function earHome(p, d) {
   return `<section>
       <h2>${finchSvg(30, 'sing')} Gehör mit dem Fink</h2>
       <div class="cards">${cards}</div>
+    </section>
+    <section>
+      <h2>${finchSvg(30, 'happy')} Musikzeichen</h2>
+      <div class="cards"><a class="card ex" href="#/zeichen"><span class="card-title">🎼 Zeichen verstehen</span><span class="card-meta">Piano, Forte, Crescendo und Notenschlüssel</span></a>
+        <a class="card ex" href="#/zeichen/quiz"><span class="card-title">❓ Zeichen-Quiz</span><span class="card-meta">Acht Fragen zum Sehen und Hören</span>${starsHtml(songResult(d, p.id, SIGN_QUIZ).stars || 0)}</a></div>
     </section>`;
 }
 
@@ -2786,7 +2800,7 @@ async function route() {
       keepAwake(true);
       cleanup.push(viewAccompany(app, { id: decodeURIComponent(parts[1]), profile: p, prefs: prefs(), settings: loadSettings(), getListener, sim: simMode(), micError,
         mutate, recordPlay, earnItems, starsHtml, reroute: route }));
-    } else { keepAwake(false); cleanup.push(viewAccStages(app, { profile: p, mutate, getState })); }
+    } else { keepAwake(false); cleanup.push(viewAccStages(app, { profile: p, mutate, getState, reroute: route })); }
   }
   else if (parts[0] === 'schlagmuster' || parts[0] === 'einstieg') {   // Gitarre (seit 0.89.0)
     const p = currentProfile();
@@ -2808,6 +2822,7 @@ async function route() {
     keepAwake(true);
     cleanup.push(viewChordTest(app, { getListener, a4: prefs().a4, latencyMs: loadSettings().latencyMs, sim: simMode(), micError }));
   }
+  else if (parts[0] === 'zeichen') { keepAwake(false); cleanup.push(viewSigns(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
   else if (parts[0] === 'blitz') {
     keepAwake(true);
     const q = /(?:^|&)ton=([\d,]+)/.exec(location.hash.split('?')[1] || '');

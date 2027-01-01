@@ -80,7 +80,7 @@ export function viewStars(root, env) {
     .sort((a, b) => res[b].stars - res[a].stars || String(res[b].at || '').localeCompare(String(res[a].at || '')))
     .map((id) => {
       const r = res[id];
-      const plain = /^(ohr|blitz)-/.test(id);
+      const plain = /^(ohr|blitz|quiz)-/.test(id);
       const how = `${typeof r.share === 'number' ? `${pct(r.share)} richtig` : ''}${!plain && r.tempo ? ` · Tempo ${r.tempo} %` : ''}`;
       const next = !plain && r.stars < 3 && typeof r.share === 'number' ? nextStarText(r.share, r.tempo || 0, !!r.help) : '';
       return `<tr><td>${esc(env.titleOf(id))}${next ? `<br><span class="muted small">${esc(next)}</span>` : ''}</td><td>${starsHtml(r.stars)}</td><td class="muted">${esc(how)}</td></tr>`;

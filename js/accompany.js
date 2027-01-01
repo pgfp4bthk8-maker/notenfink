@@ -70,6 +70,36 @@ export const ACC_STAGES = [
       'E: 2. und 3. Finger im 2. Bund auf A- und D-Saite, 1. Finger im 1. Bund der G-Saite. Alle sechs Saiten.',
       'A7 und E7 entstehen, wenn du einen Finger weglässt – schau ins Griffbild.'] },
 ];
+// „Normale Griffe“ statt Mini-Akkorde (seit 0.91.0, Nutzer-Wunsch 01.01.2027): gleiche Stufen und Nummern, nur andere Griffe
+// und Texte. Speicher: profile.grips = 'voll' (darf fehlen → Mini zum Anfangen). Ab Stufe FULL_FROM gibt es keinen Unterschied mehr.
+export const FULL_FROM = 6;
+const C_TEXT = ACC_STAGES[4].explain, G_TEXT = ACC_STAGES[5].explain;
+const FULL = {
+  1: { title: 'Der C-Akkord', chords: ['c'],
+    explain: ['Ein Akkord sind mehrere Töne zusammen. C: 3. Finger im 3. Bund der A-Saite, 2. Finger im 2. Bund der D-Saite, 1. Finger im 1. Bund der H-Saite.', C_TEXT[1],
+      'Mit dem Daumen von der A-Saite bis zur dünnen e-Saite nach unten streichen – das ist ein Abschlag ↓. Auf jeden Schlag einmal, genau wenn der Ball landet.', ACC_STAGES[0].explain[2]],
+    steel: ['Ein Akkord sind mehrere Töne zusammen. C: 3. Finger im 3. Bund der A-Saite, 2. Finger im 2. Bund der D-Saite, 1. Finger im 1. Bund der H-Saite.', C_TEXT[1],
+      'Das Plektrum locker zwischen Daumen und Zeigefinger halten und von der A-Saite bis zur dünnen e-Saite nach unten streichen – das ist ein Abschlag ↓. Auf jeden Schlag einmal, genau wenn der Ball landet.', ...ACC_STAGES[0].steel.slice(2)] },
+  2: { title: 'G7 – der erste Wechsel', chords: ['g7'],
+    explain: ['G7: 3. Finger im 3. Bund der tiefen E-Saite, 2. Finger im 2. Bund der A-Saite, 1. Finger im 1. Bund der e-Saite. Alle sechs Saiten anschlagen.',
+      'Von C nach G7 behalten die Finger ihre Form: 2 und 3 rücken eine Saite nach oben zu den dicken, der 1. Finger geht zur e-Saite. Schon kurz vor dem neuen Takt umgreifen!', ACC_STAGES[1].explain[2]] },
+  3: { title: 'Der G-Akkord', chords: ['g'], explain: [G_TEXT[0], ACC_STAGES[2].explain[1]] },
+  5: { title: 'C sicher wechseln', chords: ['c'],
+    explain: ['C, G, G7 und e-Moll kennst du. Jetzt geht es darum, dass der Wechsel zum C rechtzeitig sitzt.', 'Tipp: Erst den 3. Finger auf die A-Saite setzen, die anderen kommen dann fast von selbst.'] },
+  6: { title: 'G und G7 sicher wechseln', chords: ['g', 'g7'],
+    explain: ['G und G7 kommen jetzt öfter dran. Schau beim Wechsel schon auf den nächsten Griff.', 'Tipp: Übe den Wechsel zuerst ohne Anschlagen, langsam hin und her.'] },
+  7: { title: 'Das F', chords: ['f'],
+    explain: [...ACC_STAGES[6].explain, 'Kannst du schon Barré greifen (ein Finger über alle Saiten)? Dann nimm ruhig das große F. Die App hört beides als F.'] },
+};
+const MINI = Object.fromEntries(Object.keys(FULL).map((n) => [n, { steel: undefined, ...ACC_STAGES[n - 1] }]));
+let full = false;
+export const fullGrips = () => full;
+/** Griffart des Profils einschalten (bei jedem Ansichtswechsel aus app.js) */
+export function setFullGrips(on) {
+  if (full === !!on) return;
+  full = !!on;
+  Object.keys(FULL).forEach((n) => Object.assign(ACC_STAGES[n - 1], { steel: undefined }, (full ? FULL : MINI)[n]));
+}
 export const ACC_MAX = ACC_STAGES.length;
 /** Erklärung einer Stufe; Western-Gitarre (seit 0.87.0): mit Plektrum statt Daumen */
 export const accExplain = (st) => (isSteel() && st.steel) || st.explain;
