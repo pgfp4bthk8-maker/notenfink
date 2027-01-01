@@ -2,7 +2,7 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.86.0';
+const CACHE = 'notenfink-v0.87.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/songs.js', './js/player.js', './js/finch.js',
@@ -23,6 +23,8 @@ for (let m = 50; m <= 82; m++) FILES.push(`./sounds/clarinet-mp3/${NOTE_NAMES[m 
 for (let m = 36; m <= 69; m++) FILES.push(`./sounds/cello-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Gitarre (seit 0.53.0, Konzertgitarre mit Nylonsaiten): klingend E2–G5 = notiert e bis g'''
 for (let m = 40; m <= 79; m++) FILES.push(`./sounds/acoustic_guitar_nylon-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
+// Western-Gitarre (seit 0.87.0, selbst gerechnet mit tools/make-steel-guitar.py): gleicher Umfang
+for (let m = 40; m <= 79; m++) FILES.push(`./sounds/acoustic_guitar_steel-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 // Klavier für die Begleitung im Kopfhörer-Modus (seit 0.56.0): klingend C2–C5
 // Blockflöte (seit 0.71.0): klingend C5–D7
 for (let m = 72; m <= 98; m++) FILES.push(`./sounds/recorder-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);

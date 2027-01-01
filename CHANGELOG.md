@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.87.0 – 01.01.2027
+- **Neues Instrument: Western-Gitarre** mit Stahlsaiten (Test). Du findest sie unter „Wer übt?“ neben der Konzertgitarre.
+- **Zuerst Akkorde:** Im Plan für heute, im Lernpfad und unter „Lieder“ steht bei der Western-Gitarre das Begleiten vorne. Melodien nach Noten gibt es genauso wie bei der Konzertgitarre.
+- **Spielen mit dem Plektrum:** Die Erklärungen zeigen, wie du es hältst, wann du nach unten und wann du nach oben anschlägst.
+- **Eigener Klang:** Beim Vorspielen und bei den Griffbildern klingen Stahlsaiten.
+- **Bessere Tipps für beide Gitarren:** Bei den Problem-Tönen standen bisher Tipps für Bläser. Jetzt geht es um Bünde, Finger und Anschlag.
+
 ## 0.86.0 – 31.12.2026
 - **Neu: am Klavier begleiten.** Unter „Lieder“ gibt es die Auswahl „🎹 Klavier“ mit allen Liedern, die Akkorde haben. Auf der Übe-Seite findest du den Knopf unter „Einstellen“ → „Mehr“.
 - **Große Akkorde, Takt für Takt:** Der Akkord, der gerade dran ist, leuchtet orange, der nächste hat einen blauen Rahmen. Auf Wunsch stehen kleine Melodie-Noten darüber. Oder du nimmst „Noten + Akkorde“, wenn alle auf ein iPad schauen.

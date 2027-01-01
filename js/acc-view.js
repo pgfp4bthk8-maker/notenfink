@@ -16,7 +16,7 @@ import { loadSettings, saveSettings, songTempo } from './settings.js';
 import { practiceHtml, choiceHtml, switchHtml, wirePractice } from './practice-bar.js';
 import { SHAPES, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
-import { ACC_STAGES, ACC_MAX, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, setAccStage,
+import { ACC_STAGES, ACC_MAX, accExplain, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, setAccStage,
   makeAccExercise, songAccompaniment, accStageOf, chordFamily, ACC_UNLOCK_RUNS } from './accompany.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,7 +71,7 @@ export function viewAccStages(root, env) {
     <main class="stage-page acc-page">
       <section class="panel">
         <h2>${esc(stage.title)}</h2>
-        ${stage.explain.map((t) => `<p>${esc(t)}</p>`).join('')}
+        ${accExplain(stage).map((t) => `<p>${esc(t)}</p>`).join('')}
         ${shapes.length ? `<div class="acc-grips">${shapes.map((sh) => `<button class="acc-grip big" type="button" data-shape="${sh.id}">${chordSvg(sh, 120)}<span>🔊 anhören</span></button>`).join('')}</div>` : ''}
         <p class="muted">Im Griffbild: senkrechte Linien = Saiten (links die dicke E-Saite), waagrechte = Bünde. Punkt mit Zahl = welcher Finger, o = leere Saite mitspielen, × = nicht anschlagen.</p>
         <p><a class="btn" href="#/begleiten/${accExerciseId(n)}">🔁 Akkordwechsel üben ›</a></p>

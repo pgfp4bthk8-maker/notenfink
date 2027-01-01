@@ -70,7 +70,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/songs.js` | Lieder als ABC-Text |
 | `js/finch.js` | Der Fink als Bild |
 | `lib/` | abcjs (Noten-Bibliothek, MIT-Lizenz) |
-| `sounds/` | Trompetenklang zum Vorspielen (Fluid R3, CC BY 3.0, siehe `sounds/LIZENZ.txt`) |
+| `sounds/` | Trompetenklang zum Vorspielen (Fluid R3, CC BY 3.0, siehe `sounds/LIZENZ.txt`) ; Stahlsaiten-Gitarre selbst gerechnet |
 | `sw.js` | Offline-Betrieb |
 | `tools/server.js` | Testserver für den PC |
 | `tools/make-icons.py` | erzeugt die App-Symbole |
@@ -99,5 +99,5 @@ Der Code von Notenfink liegt öffentlich auf GitHub, damit die App über GitHub 
 
 Ausgenommen sind die mitgelieferten Teile anderer, für sie gelten ihre eigenen Lizenzen:
 - `lib/` – abcjs, MIT-Lizenz (siehe `lib/abcjs-basic-min.js.LICENSE`)
-- `sounds/` – Klänge aus Fluid R3 GM, CC BY 3.0 (siehe `sounds/LIZENZ.txt`)
+- `sounds/` – Klänge aus Fluid R3 GM, CC BY 3.0 (siehe `sounds/LIZENZ.txt`); `acoustic_guitar_steel-mp3` ist für Notenfink selbst gerechnet
 - Die Melodien der Lieder sind gemeinfrei; die Fassungen in der App sind selbst geschrieben.
