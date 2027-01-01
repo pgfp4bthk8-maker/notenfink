@@ -9,16 +9,18 @@
 // Klangbereiche der MP3 (klingend, MIDI): RANGES – jede Note muss darin liegen, sonst bricht abcjs das Laden ab.
 
 import { PERC, dyn, MORE } from './orchestra-scores.js';   // sieben weitere Stücke (seit 0.76.0)
+import { xmasOrchestra } from './orchestra-xmas.js';   // Weihnachtslieder (seit 0.107.0)
 import { walkNotes } from './concert.js';
 
 const T = -2;   // B-Noten → klingend
 
 /** Klänge des Orchesters: General-MIDI-Programm → [Ordner, tiefster, höchster Ton] (auch für sw.js und Prüfungen) */
 export const RANGES = {
+  9: ['glockenspiel', 72, 108],   // selbst gerechnet (tools/make-bells.py)
   42: ['cello', 36, 69], 43: ['contrabass', 28, 55], 46: ['orchestral_harp', 36, 88], 47: ['timpani', 36, 60],
   48: ['string_ensemble_1', 43, 88], 56: ['trumpet', 52, 79], 57: ['trombone', 40, 67], 58: ['tuba', 28, 55],
   60: ['french_horn', 41, 77], 68: ['oboe', 58, 86], 70: ['bassoon', 34, 67], 71: ['clarinet', 50, 82],
-  73: ['flute', 60, 91], [PERC]: ['percussion', 36, 81],
+  73: ['flute', 60, 91], [PERC]: ['percussion', 36, 83],
 };
 
 // ---------- In der Halle des Bergkönigs ----------
@@ -177,7 +179,7 @@ const TE_DEUM = (() => {
 const ORCHESTRAS = { 'zw-bergkoenig': BK, 'zw-ode-an-die-freude': ODE, 'zw-te-deum': TE_DEUM, ...MORE };
 
 /** Orchester zu einem Duett (Id 'zw-…') oder null */
-export const orchestraFor = (duetId) => ORCHESTRAS[duetId] || null;
+export const orchestraFor = (duetId) => ORCHESTRAS[duetId] || xmasOrchestra(duetId);
 
 // Kopf (bis zur K:-Zeile) und Noten eines einstimmigen Lieds
 function split(abc) {
@@ -239,11 +241,11 @@ function softLimit(buffer) {
   }
 }
 const parts = (o) => o.voices.flatMap((v) => Array(v.gain || 1).fill(v));
-// Noten des Kindes; twice: zweimal hintereinander, ausgeschrieben (der Auftakt füllt den letzten Takt)
+// Noten des Kindes; twice: zweimal hintereinander, ausgeschrieben (der Auftakt füllt den letzten Takt; joinBar: kein Auftakt)
 function solo(music, o) {
   if (!o.twice) return music;
   const last = music[music.length - 1].replace(/\s*\|\]\s*$/, '');
-  return [...music.slice(0, -1), `${last} ${music[0]}`, ...music.slice(1)];
+  return [...music.slice(0, -1), `${last} ${o.joinBar ? '| ' : ''}${music[0]}`, ...music.slice(1)];
 }
 
 // ---------- Orchester in einer anderen Tonart (seit 0.80.0: Cello, Gitarre, Blockflöte) ----------

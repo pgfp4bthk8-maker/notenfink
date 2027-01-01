@@ -12,6 +12,7 @@
 - Seit 0.76.0 (Nutzer-Wahl 30.12.2026) sieben weitere Stücke: Trumpet Voluntary, Tochter Zion, Paukenschlag, Piraten, Zirkusmarsch, Amazing Grace, Auld Lang Syne. Weihnachtslieder bewusst noch nicht.
 - Das Te Deum ist kurz und läuft deshalb zweimal: erst kleine, dann volle Besetzung.
 - Seit 0.80.0 (Nutzer-Entscheidung 30.12.2026) auch für Cello, Gitarre und Blockflöte: Das Orchester wandert in die Tonart, die das Kind liest. Keine neuen Klänge; Töne außerhalb des Klangbereichs rücken eine Oktave.
+- Seit 0.107.0 (Nutzer-Wunsch 01.01.2027) alle 14 Weihnachtslieder: Die Partituren rechnet `js/orchestra-xmas.js` aus Melodie, zweiter Stimme und Akkorden. Neu sind Glöckchen und Schlittenglocken, beide selbst gerechnet.
 
 **Bewusst später oder gar nicht:**
 - Schalter für das Vorspiel, weitere Stücke, Anzeige der Orchesterstimmen

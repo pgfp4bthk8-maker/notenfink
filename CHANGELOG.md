@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.107.0 – 01.01.2027
+
+- **🎻 Weihnachtslieder mit Orchester:** Alle 14 Weihnachtslieder gibt es jetzt mit einem ganzen Orchester, von „Stille Nacht“ mit Harfe und Streichern bis „Jingle Bells“ mit Schlittenglocken. So geht es: Lied öffnen, „Einstellen“ antippen, „Mit Orchester“ wählen.
+- Zuerst spielt das Orchester ein kurzes Vorspiel, dann bist du der Solist. Kurze Lieder kommen zweimal: erst mit kleinem, dann mit großem Orchester.
+- Das geht mit allen Instrumenten, die Lieder spielen, auch beim Singen.
+- **Neue Klänge:** Glöckchen und Schlittenglocken. Die App lädt sie nach dem Update einmal im Hintergrund.
+
 ## 0.106.0 – 01.01.2027
 
 - **Eigenes Schlagmuster für Strophe und Refrain:** Bei Akkordblättern wählst du unter „Einstellen“ zuerst den Abschnitt und dann sein Muster, zum Beispiel die Strophe ruhig und den Refrain kräftig. Die Pfeile wechseln beim Spielen von selbst mit.
