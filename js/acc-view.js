@@ -1,5 +1,7 @@
 // Begleiten mit der Gitarre (seit 0.55.0): Ansichten #/begleiten (Lernpfad: Erklärung, Griffbilder, alle Stufen) und
-// #/begleiten/<id> (üben: ak-<stufe> = Akkordwechsel, sonst eine Lied-Id). Regeln in js/accompany.js.
+// #/begleiten/<id> (üben: ak-<stufe> = Akkordwechsel, sm-<stufe> = Schlagmuster, sonst eine Lied-Id). Regeln in js/accompany.js.
+// Seit 0.89.0: #/schlagmuster (Stufen-Seite), Auf- und Abschläge werden gezielt an der erwarteten Stelle gehört (js/strum.js),
+// Pfeil-Zeile mit Plektrum läuft beim Spielen mit, Vorspielen klingt im gewählten Muster.
 //
 // Bewertung („Allein“): je Schlag-Strich ein Anschlag – im Takt (± Einsatz-Toleranz der Strenge) und mit dem richtigen
 // Akkord (Akkord-Erkennung aus js/guitar-chords.js; der erwartete Akkord zählt, wenn er höchstens knapp hinter dem
@@ -15,9 +17,11 @@ import { hasGuitarVersion, guitarSong } from './guitar-songs.js';
 import { loadSettings, saveSettings, songTempo } from './settings.js';
 import { practiceHtml, choiceHtml, switchHtml, wirePractice } from './practice-bar.js';
 import { SHAPES, shapeMidis, rankChords, strumChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
+import { attachChordTap } from './chord-tap.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
-import { ACC_STAGES, ACC_MAX, accExplain, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, setAccStage,
-  makeAccExercise, songAccompaniment, accStageOf, chordFamily, ACC_UNLOCK_RUNS } from './accompany.js';
+import { ACC_STAGES, accExplain, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, strumState, strumExerciseId, parseStrumExercise,
+  strumProgress, strumUnlock, makeAccExercise, makeStrumExercise, songAccompaniment, accStageOf, ACC_UNLOCK_RUNS } from './accompany.js';
+import { STRUM_STAGES, patternName, patternHtml, patternArrows, createStrumTrack, judgeStroke, hitInRest } from './strum.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHORD_FROM = 60, CHORD_TO = 320;   // Akkord nach dem Anschlag messen (ms)
@@ -25,6 +29,7 @@ const NEAR = 0.03;                       // erwarteter Akkord zählt, wenn er h�
 const TEMPO_START = 85;                  // Tempo je Stück: seit 0.57.0 je Profil auf dem Gerät gemerkt (settings.js)
 const seedOf = new Map();
 const modeOf = new Map();                // Lied: 'allein' | 'mit' | 'zusammen'
+const patternOf = new Map();             // gewähltes Schlagmuster je Stück (Sitzung)
 const MODES = [{ id: 'allein', label: '🎯 Allein', sub: 'nur du, mit Sternen' }, { id: 'mit', label: '🎶 Mit der App', sub: 'die App spielt die Melodie' },
   { id: 'zusammen', label: '👫 Zu zweit', sub: 'jemand spielt oder singt dazu' }];
 export const ACC_SONG_PREFIX = 'bg-';
@@ -42,7 +47,7 @@ const stageCache = new Map();
 export function accSongs() {
   return SONGS.filter(hasGuitarVersion).map((s) => {
     if (!stageCache.has(s.id)) {
-      const a = songAccompaniment(guitarSong(s), 'q');
+      const a = songAccompaniment(guitarSong(s), 1);
       stageCache.set(s.id, a ? accStageOf(a.chords) : null);
     }
     return { s, st: stageCache.get(s.id) };
@@ -51,6 +56,8 @@ export function accSongs() {
 export const accTitle = (id) => {
   const n = parseAccExercise(id);
   if (n) return `Akkordwechsel · Stufe ${n}`;
+  const m = parseStrumExercise(id);
+  if (m) return `Schlagmuster · Stufe ${m}`;
   if (id && id.startsWith(ACC_SONG_PREFIX)) { const s = SONGS.find((x) => x.id === id.slice(ACC_SONG_PREFIX.length)); return s ? `Begleiten: ${s.title}` : null; }
   return null;
 };
@@ -88,48 +95,106 @@ export function viewAccStages(root, env) {
   return () => strummer.close();
 }
 
+/** Stufen-Seite „Schlagmuster“ (#/schlagmuster, seit 0.89.0) */
+export function viewStrumStages(root, env) {
+  const p = env.profile, st = strumState(p), n = st.stage, stage = STRUM_STAGES[n - 1];
+  const beats = stage.meter === '3/4' ? 3 : 4, em = SHAPES.find((s) => s.id === 'em');
+  root.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lernpfad</a>
+      <h1 class="bar-title">🎸 Schlagmuster · Stufe ${n}</h1>
+    </header>
+    <main class="stage-page acc-page">
+      <section class="panel">
+        <h2>${esc(stage.title)}</h2>
+        ${patternHtml(n, beats)}
+        ${stage.explain.map((t) => `<p>${esc(t)}</p>`).join('')}
+        <p class="muted">↓ = nach unten schlagen, ↑ = nach oben schlagen. Blass = Luftschlag: Die Hand schwingt mit, berührt aber keine Saite.</p>
+        <p><button class="demo" id="sm-hear" type="button">🔊 Muster anhören</button> <a class="btn" href="#/begleiten/${strumExerciseId(n)}">🔁 Muster üben ›</a></p>
+        <div class="acc-grips"><button class="acc-grip big" type="button" data-shape="em">${chordSvg(em, 120)}<span>🔊 anhören</span></button></div>
+        <p class="muted">Dieser Griff reicht für alle Schlagmuster. In Liedern kannst du jedes Muster mit deinen anderen Griffen spielen (Einstellen → Schlagmuster).</p>
+      </section>
+      <p><a class="btn" href="#/pfad">Alle Stufen im Lernpfad ›</a></p>
+      <section class="panel">
+        <p class="muted">Die nächste Stufe wird frei, wenn du ${ACC_UNLOCK_RUNS}× „Schlagmuster“ deiner höchsten Stufe mit 2 Sternen geschafft hast
+          (jetzt: ${strumProgress(env.getState(), p.id, st.unlocked)} von ${ACC_UNLOCK_RUNS}).</p>
+      </section>
+    </main>`;
+  const strummer = createStrummer();
+  let run = 0;
+  const btn = root.querySelector('#sm-hear'), cells = root.querySelectorAll('.sm-cell');
+  const stop = () => { run++; strummer.stop(); btn.textContent = '🔊 Muster anhören'; cells.forEach((c) => c.classList.remove('now')); };
+  btn.addEventListener('click', async () => {
+    if (/Stopp/.test(btn.textContent)) { stop(); return; }
+    const me = ++run;
+    btn.textContent = '■ Stopp';
+    try { await strummer.prepare([em]); } catch (e) { stop(); return; }
+    if (me !== run) return;
+    const e8 = 420, t0 = performance.now() + 250, rounds = cells.length > 8 ? 2 : 3, hits = [...cells].map((c, i) => ({ i, c })).filter((x) => !x.c.classList.contains('air'));
+    strummer.pattern(Array.from({ length: rounds }, (_, r) => hits.map((x) => ({ at: t0 + (r * cells.length + x.i) * e8, shape: em, up: x.c.classList.contains('up') }))).flat());
+    const tick = () => {
+      if (me !== run) return;
+      const k = Math.floor((performance.now() - t0) / e8);
+      if (k >= cells.length * rounds) { stop(); return; }
+      cells.forEach((c, i) => c.classList.toggle('now', k >= 0 && i === k % cells.length));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  root.querySelector('[data-shape]').addEventListener('click', () => { stop(); strummer.play(em); });
+  return () => { run++; strummer.close(); };
+}
+
 // ---------- Üben ----------
 // env: { id, profile, prefs: { level, a4 }, settings, getListener, sim, micError, mutate, recordPlay, earnItems, starsHtml, onDone? }
 export function viewAccompany(root, env) {
   const p = env.profile;
   const st = accState(p);
-  const exN = parseAccExercise(env.id);
+  const test = env.test || null;   // Einstiegstest (placement.js): { song, title, done(ok, total) } – speichert nichts
+  const akN = test ? (test.song.rests ? null : 13) : parseAccExercise(env.id), smN = test ? (test.song.rests ? test.song.pattern : null) : parseStrumExercise(env.id), exN = akN || smN;   // smN: Schlagmuster auf einem Griff
   const base = exN ? null : SONGS.find((s) => s.id === env.id && hasGuitarVersion(s));
   if (!exN && !base) { location.hash = '#/'; return () => {}; }
-  const n = exN || st.stage;
+  const n = akN || Math.max(st.stage, smN ? 4 : 1);   // Em kommt in Griff-Stufe 4
+  const sm = strumState(p);
   const cfg = accConfig(n);
-  const key = exN ? accExerciseId(exN) : ACC_SONG_PREFIX + base.id;
-  if (exN && !seedOf.has(key)) seedOf.set(key, Math.floor(Math.random() * 1e9));
-  const song = exN ? makeAccExercise(exN, seedOf.get(key)) : guitarSong(base);
-  const acc = exN ? { abc: song.abc, strums: song.strums, chords: song.chords } : songAccompaniment(song, cfg.pattern);
+  const key = smN ? strumExerciseId(smN) : akN ? accExerciseId(akN) : ACC_SONG_PREFIX + base.id;
+  if (akN && !seedOf.has(key)) seedOf.set(key, Math.floor(Math.random() * 1e9));
+  // Muster: Griffwechsel wie auf der Stufe vorgesehen; Lieder das höchste Muster, das sicher sitzt. Beides ist wählbar.
+  const pattern = test ? test.song.pattern : smN || patternOf.get(key) || (akN ? cfg.pattern : Math.max(1, sm.unlocked - 1));
+  const song = test ? test.song : smN ? makeStrumExercise(smN) : akN ? makeAccExercise(akN, seedOf.get(key), pattern) : guitarSong(base);
+  const acc = exN ? song : songAccompaniment(song, pattern);
   if (!acc) { root.innerHTML = '<p class="info">Dieses Lied lässt sich noch nicht begleiten.</p>'; return () => {}; }
   const families = [...new Set(acc.strums.map((x) => x.family))];
-  const needStage = exN ? exN : accStageOf(acc.chords);
+  const needStage = akN || (smN ? 0 : accStageOf(acc.chords));
+  const patBeats = acc.beats && (smN || pattern > 1) ? acc.beats : 0;   // Pfeil-Zeile zeigen (Schläge im Takt)
   const mode = exN ? 'allein' : modeOf.get(key) || 'allein';
   // Kopfhörer-Modus (seit 0.56.0): „Mitspielen“ mit 🎧 = die Melodie im Kopfhörer, die App hört trotzdem zu und bewertet
   const phonesMit = mode === 'mit' && env.settings.phones;
   const slashVoice = exN ? 0 : 1;
-  const level = (env.prefs && env.prefs.level) || 'locker';
+  const level = test ? 'locker' : (env.prefs && env.prefs.level) || 'locker';
   const tol = LEVELS[level].onsetMs;
 
   root.innerHTML = `
     ${practiceHtml({
-    back: exN ? ['#/begleiten', 'Begleiten'] : ['#/', 'Lieder'], title: song.title,
-    how: exN ? 'Jeden Strich einmal anschlagen' : `Begleiten · ${MODES.find((m) => m.id === mode).label.replace(/^\S+ /, '')}${phonesMit ? ' · 🎧 Kopfhörer' : ''}`,
-    tools: exN ? '<button class="chip" id="newnotes" type="button">🎲 Neue Akkorde</button>' : '',
-    sheet: exN ? '' : `<h3>Wie spielst du?</h3>${choiceHtml(MODES, mode, 'mode')}
-      ${mode === 'mit' ? `<div class="sw-list opts-gap">${switchHtml('phones', env.settings.phones, '🎧 Kopfhörer', 'Melodie im Kopfhörer, die App hört dir zu')}</div>` : ''}`,
-    tempo: songTempo(p.id, key, TEMPO_START),
+    back: test ? ['#/pfad', 'Lernpfad'] : smN ? ['#/schlagmuster', 'Schlagmuster'] : exN ? ['#/begleiten', 'Griffe'] : ['#/', 'Lieder'], title: test ? test.title : song.title,
+    how: smN ? STRUM_STAGES[smN - 1].title : exN ? (pattern > 1 ? `Muster: ${patternName(pattern, patBeats)}` : 'Jeden Strich einmal anschlagen') : `Begleiten · ${MODES.find((m) => m.id === mode).label.replace(/^\S+ /, '')}${phonesMit ? ' · 🎧 Kopfhörer' : ''}${patBeats ? ` · ${patternName(pattern, patBeats)}` : ''}`,
+    tools: akN ? '<button class="chip" id="newnotes" type="button">🎲 Neue Akkorde</button>' : '',
+    sheet: (exN ? '' : `<h3>Wie spielst du?</h3>${choiceHtml(MODES, mode, 'mode')}
+      ${mode === 'mit' ? `<div class="sw-list opts-gap">${switchHtml('phones', env.settings.phones, '🎧 Kopfhörer', 'Melodie im Kopfhörer, die App hört dir zu')}</div>` : ''}`)
+      + (smN ? '' : acc.beats ? `<h3>Schlagmuster</h3>${choiceHtml(STRUM_STAGES.map((s, i) => ({ id: String(i + 1), label: esc(patternName(i + 1, acc.beats)), sub: `${patternArrows(i + 1, acc.beats)}${i + 1 > sm.unlocked ? ` · Stufe ${i + 1}` : ''}` })), String(pattern), 'pattern')}`
+      : '<h3>Schlagmuster</h3><p class="muted">In dieser Taktart gibt es einen Abschlag je Schlag.</p>'),
+    tempo: test ? 100 : songTempo(p.id, key, TEMPO_START),
   })}
-    <div class="song-tips"><p class="ex-tip">${phonesMit ? '🎧 Die App spielt die Melodie in den Kopfhörer und hört dir zu, mit Sternen.'
+    <div class="song-tips">${exN ? '' : `<div class="seg way-seg" role="group" aria-label="Wie spielst du das Lied?"><button type="button" class="on" aria-pressed="true">🎸 Schlagen</button><button type="button" id="way-pick" aria-pressed="false">🎵 Zupfen</button></div>`}
+      ${patBeats ? patternHtml(pattern, patBeats) : ''}<p class="ex-tip">${phonesMit ? '🎧 Die App spielt die Melodie in den Kopfhörer und hört dir zu, mit Sternen.'
       : mode === 'mit' ? '🎶 Die App spielt die Melodie, du begleitest. Ohne Kopfhörer hört sie nicht zu, deshalb gibt es keine Sterne.'
       : mode === 'zusammen' ? '👫 Jemand spielt oder singt die Melodie (obere Zeile, in C-Dur wie Klavier, Flöte oder Gesang). Der Ball zählt ein, die App bleibt still.'
-      : exN ? '🎯 Schlag an, genau wenn der Ball landet. Kurz vor dem neuen Takt schon umgreifen!' : '🎯 Du begleitest und kannst dazu singen. Die App hört, ob Takt und Akkord stimmen.'}
-      ${needStage && needStage > st.unlocked ? ` <span class="muted">Hier kommen Akkorde ab Stufe ${needStage} vor. Probieren darfst du trotzdem.</span>` : needStage ? '' : ' <span class="muted">Ein Akkord hier ist noch nicht im Lernpfad.</span>'}</p></div>
+      : smN ? `🎯 Immer derselbe Griff, du achtest nur auf die Hand. ${STRUM_STAGES[smN - 1].explain[1]}` : exN ? '🎯 Schlag an, genau wenn der Ball landet. Kurz vor dem neuen Takt schon umgreifen!' : '🎯 Du begleitest und kannst dazu singen. Die App hört, ob Takt und Akkord stimmen.'}
+      ${test ? '' : needStage && needStage > st.unlocked ? ` <span class="muted">Hier kommen Akkorde ab Stufe ${needStage} vor. Probieren darfst du trotzdem.</span>` : needStage || smN ? '' : ' <span class="muted">Ein Akkord hier ist noch nicht im Lernpfad.</span>'}</p></div>
     <div class="acc-grips" id="grips">${griffRow(families, n)}</div>
     <main class="sheet acc-sheet"><div id="notes"></div></main>
-    <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen. Ein Griffbild antippen spielt den Akkord vor.</p>
-    <p class="info">${esc(song.key || 'C-Dur')} · Akkorde: ${families.map(esc).join(' · ')} · ${cfg.pattern === 'ddu' ? 'Schlagmuster Ab – Ab-Auf' : 'ein Abschlag je Schlag'}
+    <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen. Ein Griffbild antippen spielt den Akkord vor, ein Akkord über den Strichen zeigt den Griff.</p>
+    <p class="info">${esc(song.key || 'C-Dur')} · Akkorde: ${families.map(esc).join(' · ')} · ${patBeats ? `Schlagmuster „${esc(patternName(pattern, patBeats))}“` : 'ein Abschlag je Schlag'}
       · Zuhören: ${(mode === 'allein' || phonesMit) && env.settings.listen ? `an (${esc(LEVELS[level].name)})` : 'aus'}${env.sim ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(exN ? song.source : `${song.source || ''} · Begleitung: Notenfink`)}</span></p>
     <div class="done" id="done" hidden>
@@ -141,8 +206,8 @@ export function viewAccompany(root, env) {
         <p class="unlock" id="done-unlock" hidden></p>
         <div class="done-buttons">
           <button class="play" id="again" type="button">↺ Nochmal</button>
-          ${exN ? '<button class="btn" id="again-new" type="button">🎲 Neue Akkorde</button>' : ''}
-          <a class="btn" href="${exN ? '#/begleiten' : '#/'}">${exN ? 'Zur Stufe' : 'Andere Lieder'}</a>
+          ${akN ? '<button class="btn" id="again-new" type="button">🎲 Neue Akkorde</button>' : ''}
+          <a class="btn" href="${smN ? '#/schlagmuster' : exN ? '#/begleiten' : '#/'}">${exN ? 'Zur Stufe' : 'Andere Lieder'}</a>
         </div>
       </div>
     </div>`;
@@ -150,8 +215,8 @@ export function viewAccompany(root, env) {
   const strummer = createStrummer();
   const cleanup = [() => strummer.close()];
   let listener = null, unsub = null, stopMetro = null, grid = null, startedAt = null;
-  let recent = [];
-  let allTargets = [], targets = [], found = [], finder = null, gate = 0.01, countFrames = [], judged = 0, simTimer = null;
+  const lat = env.settings.latencyMs || 0;
+  let targets = [], found = [], finder = null, track = null, gate = 0.01, countFrames = [], judged = 0, live = 0, beatMs = 600;
   let slashEls = [];
 
   const idle = () => !player || (player.state !== 'play' && player.state !== 'loading');
@@ -174,21 +239,52 @@ export function viewAccompany(root, env) {
     modeOf.set(key, b.dataset.mode);
     bar.again();
   }));
+  root.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => { if (idle()) { patternOf.set(key, Number(b.dataset.pattern)); bar.again(); } }));
+  if ($('#way-pick')) $('#way-pick').addEventListener('click', () => { location.hash = `#/lied/${encodeURIComponent(base.id)}`; });
+  // Pfeil-Zeile, die beim Spielen in der Leiste mitläuft: Das Plektrum pendelt, auf der Zahl nach unten, auf „und“ nach oben
+  if (patBeats) {
+    $('#metro').insertAdjacentHTML('afterend', `<div class="sm-live" id="sm-live" hidden>${patternHtml(pattern, patBeats)}<i class="sm-plek" aria-hidden="true"></i></div>`);
+    cleanup.push(() => cancelAnimationFrame(live));
+  }
+  function runLive(g) {
+    const el = $('#sm-live');
+    if (!el) return;
+    cancelAnimationFrame(live);
+    el.hidden = !g;
+    if (!g) return;
+    const cells = [...el.querySelectorAll('.sm-cell')], plek = el.querySelector('.sm-plek'), perBar = patBeats * 2, e8 = g.beatMs / 2;
+    const first = acc.pickup || 0;   // Auftakt: das Muster zählt ab dem ersten vollen Takt
+    let last = -1;
+    const tick = () => {
+      if (!grid) return;
+      const e = (performance.now() - g.musicAt) / e8 - first * 2, k = ((Math.floor(e + 0.25) % cells.length) + cells.length) % cells.length;
+      if (k !== last) { cells.forEach((c, i) => c.classList.toggle('now', i === k)); last = k; }
+      const c = cells[k];
+      plek.style.transform = `translate(${c.offsetLeft + c.offsetWidth / 2 - 9}px, ${(Math.sin(Math.PI * e) * 9).toFixed(1)}px)`;
+      live = requestAnimationFrame(tick);
+    };
+    if (perBar) tick();
+  }
   if ($('#newnotes')) $('#newnotes').addEventListener('click', () => { seedOf.set(key, seedOf.get(key) + 1); env.reroute(); });
 
   const player = createPlayer($('#notes'), { ...song, abc: acc.abc }, {
     onGrid(g) {
       if (stopMetro) { stopMetro(); stopMetro = null; }
       grid = g;
+      if (g) beatMs = g.beatMs;
       if (g) stopMetro = startMetro($('#metro'), g, { keepRunning: env.settings.metro });
       else $('#metro').hidden = true;
+      runLive(g);
       if (g && listening()) planTargets(g);
+      if (g && player.mode === 'demo') strummer.pattern(timed(g, acc.strums).map((t) => ({ at: t.at, up: t.up, shape: shapeFor(t.family, n) || shapeFor('C', n) })));
+      if (!g) strummer.stop();
     },
     onState(s) {
       $('#play').textContent = s === 'play' ? '■ Stopp' : s === 'loading' ? '⏳ Lädt …' : '▶ Los';
       const busy = s === 'play' || s === 'loading';
       $('#play').classList.toggle('stop', busy);
       bar.setBusy(busy);
+      if (busy && chordTap) chordTap.hide();
       $('#demo').disabled = s === 'play' || s === 'loading';
       if (s === 'done') finish(true);
       if (s === 'stop') finish(false);
@@ -196,33 +292,36 @@ export function viewAccompany(root, env) {
   }, { abc: acc.abc, mixed: true });
   if (!player) return () => {};
   cleanup.push(() => player.destroy());
+  // Akkord über den Strichen antippen → Griffbild (seit 0.89.0)
+  const chordTap = attachChordTap($('#notes'), { stage: n, notation: 'en', canTap: idle });
+  cleanup.push(() => chordTap.close());
   slashEls = [...$('#notes').querySelectorAll(`.abcjs-note.abcjs-v${slashVoice}`)].filter((e) => !e.classList.contains('abcjs-rest'));
   if (slashEls.length !== acc.strums.length) slashEls = [];
 
   const listening = () => (mode === 'allein' || phonesMit) && env.settings.listen && !!listener && player.mode !== 'demo';
 
-  // Ziele: Zeitpunkt jedes Schlag-Strichs (Ganze ab Musikbeginn → ms)
+  const timed = (g, list) => list.map((x, i) => ({ ...x, i, at: g.musicAt + x.pos * g.beatMs * 4 / player.beats.len }));   // Ganze ab Musikbeginn → ms
+  // Ziele: jeder Schlag-Strich; beim Schlagmuster dazu die Luftschläge (dort darf nichts klingen)
   function planTargets(g) {
-    const wholeMs = g.beatMs * 4 / player.beats.len;
-    // Aufschläge (V) werden vorerst nicht bewertet: leiser, nur die dünnen Saiten – in der Simulation oft nicht
-    // erkannt (Entscheidung 19.12.2026, mit echter Gitarre prüfen). Sie bleiben in der Simulation, damit es echt klingt.
-    allTargets = acc.strums.map((x, i) => ({ ...x, i, at: g.musicAt + x.pos * wholeMs, res: null }));
-    targets = allTargets.filter((x) => !x.up);
-    found = []; judged = 0; countFrames = [];
-    finder = createStrumFinder(env.settings.latencyMs || 0);
+    const hits = timed(g, acc.strums);
+    hits.forEach((t, k) => { t.gap = Math.min(k ? t.at - hits[k - 1].at : 1e9, k + 1 < hits.length ? hits[k + 1].at - t.at : 1e9); t.next = k + 1 < hits.length ? hits[k + 1].at - t.at : 1e9; });
+    targets = hits.concat(timed(g, acc.rests || []).map((t) => ({ ...t, rest: true }))).sort((a, b) => a.at - b.at);
+    found = []; judged = 0; countFrames = []; sparks.length = 0;
+    finder = createStrumFinder(lat);
+    track = createStrumTrack(lat);
     gate = 0.01;
     slashEls.forEach((e) => e.classList.remove('acc-ok', 'acc-bad'));
-    if (listener.sim) simulate(g);
+    if (listener.sim) simulate();
   }
 
-  function simulate(g) {
+  function simulate() {
     const errs = env.sim === 'fehler';
-    const lat = env.settings.latencyMs || 0;
     const list = [];
-    allTargets.forEach((t, k) => {
+    targets.filter((t) => t.rest).forEach((t, k) => { if (errs && k % 3 === 2) list.push({ at: t.at + lat, midis: shapeMidis(shapeFor('Em', n)), dur: 500 }); });
+    targets.filter((t) => !t.rest).forEach((t, k) => {
       if (errs && k % 11 === 10) return;   // vergessen
       let fam = t.family;
-      if (errs && k % 5 === 4) { const others = families.filter((f) => f !== fam); fam = others[0] || (fam === 'C' ? 'G7' : 'C'); }
+      if (errs && !smN && k % 5 === 4) { const others = families.filter((f) => f !== fam); fam = others[0] || (fam === 'C' ? 'G7' : 'C'); }
       const sh = shapeFor(fam, n) || shapeFor('C', n);
       list.push({ at: t.at + lat + (errs && k % 7 === 6 ? 320 : ((k * 37) % 41) - 20), midis: t.up ? shapeMidis(sh).slice(-3) : shapeMidis(sh), dur: 700, up: t.up });
     });
@@ -239,32 +338,48 @@ export function viewAccompany(root, env) {
       gate = listener.gate;
       countFrames = null;
     }
-    if (f.chroma) { recent.push([f.t, f.chroma, f.rms]); while (recent.length && recent[0][0] < f.t - 300) recent.shift(); }
+    track.push(f);
     const hit = finder(f, gate);
-    // vorher = Nachklang kurz vor dem Anschlag (bezogen auf den Messpunkt, an dem er gefunden wurde)
-    if (hit != null) found.push({ t: hit, chromas: [], used: false, pre: recent.filter((r) => r[0] >= f.t - 220 && r[0] <= f.t - 70 && r[2] >= gate).map((r) => [r[1], r[2]]) });
-    found.forEach((x) => { const dt = f.t - x.t; if (dt >= CHORD_FROM && dt <= CHORD_TO && f.rms >= gate && f.chroma) x.chromas.push([f.chroma, f.rms]); });
+    if (hit != null) found.push({ t: hit, used: false });
     // fertig gemessene Schläge bewerten
-    while (judged < targets.length && f.t > targets[judged].at + tol + CHORD_TO + 40) { judge(targets[judged]); judged++; }
+    while (judged < targets.length && f.t > targets[judged].at + lat + tol + CHORD_TO + 40) { judge(targets[judged]); judged++; }
   }
 
+  const sparks = [];   // Stärke der gehörten Schläge (Maßstab für Luftschläge)
   function judge(t) {
+    if (t.rest) {
+      const usual = sparks.slice().sort((a, b) => a - b)[sparks.length >> 1] || 0;
+      t.res = hitInRest(track, t.at, beatMs / 2, gate, usual) ? { ok: false, reason: 'Luftschlag berührt' } : { ok: true, reason: 'ok' };
+      return;
+    }
+    // Kräftige Anschläge findet die Lautstärke (wie vor 0.89.0), leise und dichte die gezielte Messung in strum.js
+    const half = Math.min(tol, t.gap * 0.45);
     let best = null;
-    found.forEach((x) => { if (!x.used && Math.abs(x.t - t.at) <= tol && (!best || Math.abs(x.t - t.at) < Math.abs(best.t - t.at))) best = x; });
-    if (!best) {
-      // knapp daneben: zu früh / zu spät (bis zum halben Abstand zum Nachbar-Schlag)
-      const near = found.find((x) => !x.used && Math.abs(x.t - t.at) <= tol * 2.2);
-      t.res = { ok: false, reason: near ? (near.t < t.at ? 'zu früh' : 'zu spät') : 'nicht gehört' };
+    found.forEach((x) => { if (!x.used && Math.abs(x.t - t.at) <= half && (!best || Math.abs(x.t - t.at) < Math.abs(best.t - t.at))) best = x; });
+    const j = judgeStroke(track, t.at, t.gap, tol, gate);
+    // Abschläge sind kräftig: hört nur die gezielte Messung etwas und das schwach, war es ein Nebengeräusch (Umgreifen)
+    if (!best && j.ok && !t.up && sparks.length > 3 && j.r < sparks.slice().sort((a, b) => a - b)[sparks.length >> 1] * 0.5) { j.ok = false; j.reason = 'nicht gehört'; }
+    if (best) best.used = true;
+    if (j.ok) sparks.push(j.r);
+    const at = best ? best.t : j.ok ? j.t : null;
+    if (at == null) {
+      const near = found.find((x) => !x.used && Math.abs(x.t - t.at) <= Math.min(tol * 2.2, t.gap * 0.6));
       if (near) near.used = true;
+      t.res = { ok: false, reason: near ? (near.t < t.at ? 'zu früh' : 'zu spät') : j.reason || 'nicht gehört' };
+      if (t.up && t.res.reason === 'nicht gehört') t.res.reason = 'Aufschlag nicht gehört';
     } else {
-      best.used = true;
-      if (!best.chromas.length) t.res = { ok: true, reason: 'ok' };   // zu kurz gemessen: Takt zählt
+      // Akkord: beim Schlagmuster und bei Aufschlägen (nur ein paar Saiten) zählt nur der Zeitpunkt
+      const after = smN || t.up ? [] : track.between(at + CHORD_FROM, at + Math.min(CHORD_TO, t.next - 20)).filter((f) => f.rms >= gate && f.chroma).map((f) => [f.chroma, f.rms]);
+      if (!after.length) t.res = { ok: true, reason: 'ok' };
       else {
-        const rank = rankChords(strumChroma(best.chromas, best.pre));
-        const mine = rank.find((r) => r.family === t.family);
+        const pre = track.between(at - 200, at - 50).filter((f) => f.rms >= gate && f.chroma).map((f) => [f.chroma, f.rms]);
+        const rank = rankChords(strumChroma(after, pre));
         // G und G7 (D/D7, A/A7, E/E7, C/C7) unterscheiden sich nur in einem Ton – das zählt als richtig (seit 0.55.0)
-        const base = (f) => f.replace(/7$/, '');
-        const ok = !!mine && (base(rank[0].family) === base(t.family) || mine.score >= rank[0].score - NEAR);
+        const plain = (f) => f.replace(/7$/, '');
+        const fits = (list) => { const mine = list.find((r) => r.family === t.family); return !!mine && (plain(list[0].family) === plain(t.family) || mine.score >= list[0].score - NEAR); };
+        // Derselbe Akkord klingt bei schnellen Mustern noch nach: Ihn abzuziehen löscht ihn mit aus, dann zählt auch der ganze Klang
+        const before = targets.filter((x) => !x.rest && x.at < t.at).pop();
+        const ok = fits(rank) || (!!before && before.family === t.family && fits(rankChords(strumChroma(after, []))));
         t.res = ok ? { ok: true, reason: 'ok' } : { ok: false, reason: 'anderer Akkord', heard: rank[0].family };
       }
     }
@@ -272,6 +387,7 @@ export function viewAccompany(root, env) {
     if (el) el.classList.add(t.res.ok ? 'acc-ok' : 'acc-bad');
   }
 
+  const nextName = (k) => `${smN ? 'Schlagmuster' : 'Griffe'} Stufe ${k}`, nextStage = (k) => (smN ? STRUM_STAGES : ACC_STAGES)[k - 1];
   async function finish(done) {
     if (stopMetro) { stopMetro(); stopMetro = null; }
     $('#metro').hidden = true;
@@ -283,6 +399,7 @@ export function viewAccompany(root, env) {
     if (evalNow) { while (judged < targets.length) { judge(targets[judged]); judged++; } }
     const res = evalNow ? targets.map((t) => t.res) : null;
     targets = []; grid = null;
+    if (test) { test.done(res ? res.filter((r) => r.ok).length : 0, res ? res.length : 0); return; }
     const ok = res ? res.filter((r) => r.ok).length : 0, total = res ? res.length : 0;
     let earned = null, unlocked = null, cards = [];
     if (p && ms > 3000) {
@@ -290,9 +407,9 @@ export function viewAccompany(root, env) {
         await env.mutate((d) => {
           const before = cheerBefore(d, p.id);   // Feier-Fenster (seit 0.68.0)
           earned = env.recordPlay(d, p.id, { song: key, tempo: bar.tempo(), ms, ...(total ? { ok, total, level } : {}) });
-          if (total && exN) unlocked = accUnlock(d, p.id);
-          cards = cheerAfter(before, d, p.id, { stage: unlocked ? { label: `Begleit-Stufe ${unlocked}`, title: ACC_STAGES[unlocked - 1].title,
-            href: '#/begleiten', link: 'Ansehen ›' } : null });
+          if (total && exN) unlocked = smN ? strumUnlock(d, p.id) : accUnlock(d, p.id);
+          cards = cheerAfter(before, d, p.id, { stage: unlocked ? { label: nextName(unlocked), title: nextStage(unlocked).title,
+            href: smN ? '#/schlagmuster' : '#/begleiten', link: 'Ansehen ›' } : null });
         });
       } catch (e) { earned = null; }
     }
@@ -313,15 +430,16 @@ export function viewAccompany(root, env) {
       const heard = {};
       res.filter((r) => r.heard).forEach((r) => { heard[r.heard] = (heard[r.heard] || 0) + 1; });
       const top = Object.entries(heard).sort((a, b) => b[1] - a[1])[0];
-      $('#done-detail').innerHTML = `<b>${ok} von ${total}</b> ${acc.strums.some((x) => x.up) ? 'Abschlägen' : 'Anschlägen'} im Takt und mit dem richtigen Akkord`
-        + (acc.strums.some((x) => x.up) ? '<br><span class="muted">Die Aufschläge V zählt die App noch nicht mit – sie sind leise und schwer zu hören.</span>' : '')
+      $('#done-detail').innerHTML = `<b>${ok} von ${total}</b> ${smN ? ((acc.rests || []).length ? 'Schlägen und Luftschlägen richtig' : 'Schlägen im Takt') : 'Anschlägen im Takt und mit dem richtigen Akkord'}`
         + (Object.keys(why).length ? `<br><span class="muted">${Object.entries(why).map(([k, v]) => `${v}× ${esc(k)}`).join(', ')}</span>` : '')
         + (top ? `<br><span class="muted">Statt des richtigen Akkords klang es meist wie <b>${esc(top[0])}</b> – Griffbild oben antippen und vergleichen.</span>` : '')
-        + (why['zu spät'] > 2 ? '<br><span class="muted">Tipp: schon kurz vor dem Schlag umgreifen, dann kommt der Anschlag pünktlich.</span>' : '');
+        + (why['Aufschlag nicht gehört'] > 2 ? '<br><span class="muted">Tipp: Beim Aufschlag die dünnen Saiten etwas kräftiger mitnehmen, drei reichen.</span>' : '')
+        + (why['Luftschlag berührt'] > 2 ? '<br><span class="muted">Tipp: Beim Luftschlag die Hand etwas weiter weg von den Saiten schwingen lassen.</span>' : '')
+        + (!smN && why['zu spät'] > 2 ? '<br><span class="muted">Tipp: schon kurz vor dem Schlag umgreifen, dann kommt der Anschlag pünktlich.</span>' : '');
     }
     const un = $('#done-unlock');
     un.hidden = !unlocked;
-    if (unlocked) un.innerHTML = `✨ <b>Begleit-Stufe ${unlocked} ist frei:</b> ${esc(ACC_STAGES[unlocked - 1].title)}! <a href="#/begleiten">Ansehen ›</a>`;
+    if (unlocked) un.innerHTML = `✨ <b>${nextName(unlocked)} ist frei:</b> ${esc(nextStage(unlocked).title)}! <a href="${smN ? '#/schlagmuster' : '#/begleiten'}">Ansehen ›</a>`;
     $('#done').hidden = false;
   }
 
@@ -366,12 +484,14 @@ export function viewAccompany(root, env) {
   $('#demo').addEventListener('click', async () => {
     if (player.state === 'play' || player.state === 'loading') return;
     $('#done').hidden = true;
-    // Vorspielen: Melodie und die Akkorde (Gitarrenklang); die Schlag-Zeile selbst klingt nicht
-    try { await player.startDemo(bar.tempo(), { voicesOff: [slashVoice], chords: true }); } catch (e) { $('#msg').textContent = 'Vorspielen geht auf diesem Gerät nicht.'; $('#msg').hidden = false; }
+    // Vorspielen: die Melodie und dazu die Gitarre im gewählten Schlagmuster (onGrid → strummer.pattern)
+    try {
+      await strummer.prepare(families.map((f) => shapeFor(f, n)).filter(Boolean));
+      await player.startDemo(bar.tempo(), { voicesOff: [slashVoice] }); } catch (e) { $('#msg').textContent = 'Vorspielen geht auf diesem Gerät nicht.'; $('#msg').hidden = false; }
   });
   const onHide = () => { if (document.visibilityState === 'hidden') player.stop(); };
   document.addEventListener('visibilitychange', onHide);
   cleanup.push(() => document.removeEventListener('visibilitychange', onHide));
-  cleanup.push(() => { if (unsub) unsub(); if (stopMetro) stopMetro(); if (simTimer) clearTimeout(simTimer); });
+  cleanup.push(() => { if (unsub) unsub(); if (stopMetro) stopMetro(); });
   return () => cleanup.forEach((f) => f());
 }

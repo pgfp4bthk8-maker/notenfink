@@ -151,7 +151,7 @@ export function chordSvg(sh, size = 96) {
 const FILE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 /**
  * Akkord mit den Gitarrenklängen anschlagen (nur auf Fingertipp – nie während das Kind spielt, Regel 2).
- * → { play(shape), stop(), close() }; play muss im Fingertipp aufgerufen werden (Safari).
+ * → { play(shape), prepare(shapes), pattern(list), stop(), close() }; play und prepare müssen im Fingertipp aufgerufen werden (Safari).
  */
 export function createStrummer() {
   let ctx = null;
@@ -166,14 +166,45 @@ export function createStrummer() {
     buffers.set(sounding, buf);
     return buf;
   }
+  const open = () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!ctx) ctx = new AC();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    return true;
+  };
+  const sounding = (sh) => shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 79);
   return {
-    async play(sh) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC || !sh) return;
-      if (!ctx) ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
+    /** Klänge laden, bevor ein Muster läuft (seit 0.89.0) */
+    async prepare(shapes) { if (open()) await Promise.all(shapes.flatMap(sounding).map(load)); },
+    /** Anschläge einplanen: [{ at (performance.now()), shape, up }] – ein neuer Anschlag dämpft den vorigen */
+    pattern(list) {
+      if (!ctx) return;
       stop();
-      const ms = shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 79);
+      const off = ctx.currentTime - performance.now() / 1000 - Math.min(0.15, (ctx.outputLatency || 0) + (ctx.baseLatency || 0));
+      list.forEach((x, n) => {
+        const t = x.at / 1000 + off, next = list[n + 1] ? list[n + 1].at / 1000 + off : t + 2.2;
+        if (t < ctx.currentTime) return;
+        const ms = x.up ? sounding(x.shape).slice(-4).reverse() : sounding(x.shape);
+        ms.forEach((m, k) => {
+          const b = buffers.get(m);
+          if (!b) return;
+          const s = ctx.createBufferSource(), g = ctx.createGain(), on = t + k * (x.up ? 0.008 : 0.014), end = Math.min(next + k * 0.008, on + b.duration - 0.06);
+          g.gain.setValueAtTime(x.up ? 0.5 : 0.8, on);
+          g.gain.setValueAtTime(x.up ? 0.5 : 0.8, end);
+          g.gain.linearRampToValueAtTime(0, end + 0.05);
+          s.buffer = b;
+          s.connect(g).connect(ctx.destination);
+          s.start(on);
+          s.stop(end + 0.06);
+          nodes.push(s);
+        });
+      });
+    },
+    async play(sh) {
+      if (!sh || !open()) return;
+      stop();
+      const ms = sounding(sh);
       const bufs = await Promise.all(ms.map(load));
       if (!ctx) return;
       const t = ctx.currentTime + 0.03;

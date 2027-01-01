@@ -6,7 +6,7 @@ import { dayKey, songResult } from './store.js';
 
 const REAL_MS = 30000;   // ohne Bewertung zählt ein Durchgang ab 30 s
 const BORED_DAYS = 4;    // so oft in den letzten 7 Tagen geübt → auch mal ein anderes Lied vorschlagen
-const NO_SONG = /^(ue-|pt-|ak-|ohr-|blitz-|tr-\d|aufwaermen$)/;
+const NO_SONG = /^(ue-|pt-|ak-|sm-|ohr-|blitz-|tr-\d|aufwaermen$)/;
 export const isSongId = (id) => !NO_SONG.test(String(id));
 /** Duett: beide Stimmen sind dasselbe Stück */
 export const pieceKey = (id) => String(id).replace(/^(zw-.+)-[abc]$/, '$1');

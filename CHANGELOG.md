@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.89.0 – 01.01.2027
+
+- **Gitarre: Schlagmuster von Anfang an.** Neuer Weg im Lernpfad mit zehn Stufen, vom einfachen Abschlag bis zum Lagerfeuer-Muster. Du übst immer auf demselben Griff und achtest nur auf die Hand. Pfeile ↓ ↑ zeigen die Richtung, ein Plektrum pendelt im Takt mit.
+- **Die App hört jetzt auch Aufschläge.** Jeder Schlag wird grün oder rot. Beim Üben der Muster merkt sie auch, wenn du in eine Lücke hineinschlägst.
+- **Umschalter „Schlagen“ und „Zupfen“** in Heute, im Lernpfad und beim Lied. So lernst du beides: mit Akkorden begleiten und die Melodie spielen. Die Western-Gitarre beginnt mit Schlagen, die Konzertgitarre mit Zupfen.
+- **Lieder mit Schlagmuster begleiten:** Unter „Einstellen“ suchst du das Muster aus. „Vorspielen“ klingt dann genau in diesem Muster.
+- **Akkord antippen:** Bei der Gitarre zeigt ein Tipp auf den Akkord über den Noten das Griffbild mit Fingern und spielt ihn vor.
+- **Was kannst du schon?** Ein kurzer Einstiegstest für die Gitarre findet die passende Startstufe für Schlagmuster und Griffe. Du kannst sie danach noch ändern, und nichts geht verloren.
+- **Dein Instrument steht jetzt auf der Startseite**, mit Stimmung und Notenschlüssel, zum Beispiel „Euphonium in C · Bassschlüssel“ oder „Tenorhorn in B · Violinschlüssel“. Genauso unter „Wer übt?“.
+
 ## 0.88.0 – 01.01.2027
 - **Fünf neue Blechblas-Instrumente (Test):** Waldhorn in F, Tuba in B, Flügelhorn, Bariton und Ventilposaune (Tastenposaune).
 - **Waldhorn:** Noten in F, eigene Griffe für drei Ventile und eigene Erklärungen, zum Beispiel zur Hand im Schallbecher. Manche Melodien liegen hoch, dann ist die zweite Stimme meist bequemer.

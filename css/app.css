@@ -46,6 +46,7 @@ button, .btn { font: inherit; }
 /* ---------- Liederliste ---------- */
 .home-head { display: flex; align-items: center; gap: 14px; margin: 8px 0 22px; }
 .home-head h1 { font-size: 40px; letter-spacing: .5px; }
+.home-tuned { margin: 2px 0; font-weight: 700; color: var(--muted); }
 .lead { margin: 2px 0 0; color: var(--muted); font-size: 20px; }
 .home h2 { font-size: 22px; margin: 6px 0 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
@@ -1173,3 +1174,34 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 .pc-notes .abcjs-chord.pc-on { fill: #b35c00; }
 .pc-notes .abcjs-chord.pc-next { fill: #2f5fc4; }
 .nf-playing .pc-sheet { padding-bottom: 40vh; }
+
+/* Schlagmuster (js/strum.js, seit 0.89.0) */
+.sm-pat { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0 14px; }
+.sm-bar { display: inline-flex; background: var(--well); border-radius: 14px; padding: 6px 4px; }
+.sm-cell { width: 42px; text-align: center; border-radius: 10px; padding: 2px 0; }
+.sm-cell i { display: block; font: 800 30px/1.1 var(--font); font-style: normal; color: var(--ink); }
+.sm-cell.up i { color: var(--blue-dark); }
+.sm-cell.air i { opacity: .22; }
+.sm-cell small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.sm-cell.now { background: var(--orange); }
+.sm-cell.now i, .sm-cell.now small { color: var(--on-orange); }
+.sm-live { position: relative; }
+.sm-live[hidden] { display: none; }
+.sm-live .sm-pat { margin: 0; flex-wrap: nowrap; gap: 6px; }
+.sm-live .sm-cell { width: 34px; }
+.sm-live .sm-cell i { font-size: 24px; }
+.sm-plek { position: absolute; left: 0; top: -6px; width: 18px; height: 20px; background: var(--blue); clip-path: polygon(0 12%, 50% 0, 100% 12%, 62% 92%, 50% 100%, 38% 92%); }
+.way-seg { margin: 0 0 10px; }
+body[data-look="jugendlich"] .sm-cell.up i { color: var(--blue); }
+@media (max-width: 700px) { .sm-cell { width: 36px; } .sm-live .sm-cell { width: 25px; } .sm-live .sm-cell i { font-size: 19px; } .sm-live .sm-cell small { font-size: 11px; } }
+.ct-card .chord-svg { display: block; margin: 6px auto; }
+.ct-fingers { list-style: none; margin: 6px 0; padding: 0; font-size: 17px; line-height: 1.5; }
+.ct-fingers b { display: inline-block; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; background: var(--blue); color: var(--on-blue); }
+.acc-page .panel p .demo { vertical-align: middle; }
+/* Einstiegstest (js/placement.js, seit 0.89.0) */
+.place { text-align: center; }
+.place-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; padding: 12px 0; border-top: 1px solid var(--line); }
+.place-row b { display: block; font-size: 20px; }
+.place-row small { color: var(--muted); font-size: 16px; }
+.place-card { border: 2px solid var(--blue); margin-bottom: 14px; }
+.placing .song-tools .stepper, .placing #opts-open { display: none; }

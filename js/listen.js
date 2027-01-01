@@ -2,6 +2,7 @@
 // Jeder Messpunkt („Frame“): { t: performance.now(), rms, hz | null, midi | null (notiert, nach Transposition) }.
 // Zum Testen ohne Trompete gibt es eine Simulation (sim), die Töne nur in den Analyser schickt – nie in den Lautsprecher.
 
+import { sparkOf, SPARK_FFT } from './strum.js';
 import { yin, rms, midiFromHz, windowFor } from './pitch.js';
 import { playClick } from './click.js';
 
@@ -91,13 +92,19 @@ export async function createListener(opts = {}) {
   const input = ctx.createGain();
   input.connect(analyser);
   // Akkord-Erkennung (seit 0.54.0, opts.chroma): Spektrum mit feiner Auflösung (8192 Punkte ≈ 6 Hz) → Chroma je Messpunkt
-  let spec = null, specBuf = null;
+  let spec = null, specBuf = null, quick = null, quickBuf = null;
   if (opts.chroma) {
     spec = ctx.createAnalyser();
     spec.fftSize = CHROMA_FFT;
     spec.smoothingTimeConstant = 0;
     input.connect(spec);
     specBuf = new Float32Array(spec.frequencyBinCount);
+    // Anschläge (seit 0.89.0, strum.js): kurzes Fenster, hohe Anteile
+    quick = ctx.createAnalyser();
+    quick.fftSize = SPARK_FFT;
+    quick.smoothingTimeConstant = 0;
+    input.connect(quick);
+    quickBuf = new Float32Array(quick.frequencyBinCount);
   }
 
   let stream = null;
@@ -139,7 +146,7 @@ export async function createListener(opts = {}) {
       if (r && r.clarity > 0.7) { hz = r.hz; midi = midiFromHz(hz, a4) - transpose; }
     }
     const f = { t: performance.now(), rms: level, hz, midi };
-    if (spec) { spec.getFloatFrequencyData(specBuf); f.chroma = chromaOf(specBuf, ctx.sampleRate, CHROMA_FFT, a4); }
+    if (spec) { spec.getFloatFrequencyData(specBuf); f.chroma = chromaOf(specBuf, ctx.sampleRate, CHROMA_FFT, a4); quick.getFloatFrequencyData(quickBuf); f.spark = sparkOf(quickBuf, ctx.sampleRate); }
     return f;
   }
 
@@ -298,8 +305,14 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
             g.gain.setTargetAtTime(0, t + 0.03, 0.6);
             o.connect(g).connect(analyser);
             o.start(t);
-            o.stop(t + Math.max(0.3, (s.dur || 1000) / 1000) + 0.05);
+            const end = t + Math.max(0.3, (s.dur || 1000) / 1000);
+            g.gain.setTargetAtTime(0, end, 0.03);   // weich abdämpfen – ein harter Schnitt knackt und klänge wie ein Anschlag
+            o.stop(end + 0.25);
           });
+          // Plektrum auf den Saiten: kurzes helles Geräusch (seit 0.89.0)
+          const len = Math.round(ctx.sampleRate * 0.04), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.01)) * (s.up ? 0.012 : 0.02);
+          const src = ctx.createBufferSource(); src.buffer = b; src.connect(analyser); src.start();
         }, Math.max(0, s.at - performance.now())));
       });
     },
