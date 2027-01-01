@@ -7,6 +7,7 @@
 import { getState, mutate, updatePiece, deletePiece, addPiece } from './store.js';
 import {
   PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceTranspose, pieceSong, durName, isBar, BAR_KINDS, jumpProblems, DYN_LEVELS, hairpins,
+  TREBLE_KINDS, trebleKind,
 } from './pieces.js';
 import { JUMPS } from './jumps.js';
 import { STEPS as LOUD_STEPS } from './signs.js';
@@ -92,7 +93,7 @@ export function viewEditor(root, id) {
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
-      <h1 class="bar-title">Stück abtippen${piece.clef === 'bass' ? ' · Bassschlüssel' : piece.clef === 'horn' ? ' · Waldhorn in F' : ''}</h1>
+      <h1 class="bar-title">Stück abtippen${piece.clef === 'bass' ? ' · Bassschlüssel' : trebleKind(piece.clef) ? ` · ${trebleKind(piece.clef).label}` : ''}</h1>
     </header>
     <main class="editor">
       <section class="panel ed-meta">
@@ -483,13 +484,13 @@ export function viewEditor(root, id) {
       <h2>Kopie anlegen</h2>
       <p class="muted">Das Stück hier bleibt, wie es ist. Die Kopie ist ein neues Stück ohne Sterne und Aufnahmen.</p>
       <div class="ed-meta">
-        <label>Schlüssel <select id="cp-clef">${opt('treble', 'Violinschlüssel', copy.clef === 'treble')}${opt('bass', 'Bassschlüssel', copy.clef === 'bass')}${opt('horn', 'Waldhorn in F', copy.clef === 'horn')}</select></label>
+        <label>Schlüssel <select id="cp-clef">${opt('treble', 'Violinschlüssel', copy.clef === 'treble')}${opt('bass', 'Bassschlüssel', copy.clef === 'bass')}${Object.entries(TREBLE_KINDS).map(([k, x]) => opt(k, x.label, copy.clef === k)).join('')}</select></label>
         <label>Tonart <select id="cp-key">${targetKeys(piece).map((k) => opt(k.id, `${k.name} · ${k.signs}`, k.id === copy.key)).join('')}</select></label>
         <label>Lage <select id="cp-oct">${opt('1', 'eine Oktave höher', copy.octave === 1)}${opt('0', 'normal', copy.octave === 0)}${opt('-1', 'eine Oktave tiefer', copy.octave === -1)}</select></label>
       </div>
       <p>Tonumfang der Kopie: <b>${esc(noteName(r.low))} – ${esc(noteName(r.high))}</b>${r.fits ? '' : ' <span class="ed-err">Das passt nicht auf die Klaviatur. Wähle eine andere Lage oder Tonart.</span>'}</p>
       ${copy.clef !== own ? `<p class="muted small">${copy.clef === 'bass' ? 'Die Kopie hat klingende Noten im Bassschlüssel. Solche Stücke siehst du nur mit Instrumenten im Bassschlüssel (Cello, Euphonium, Tuba, Posaune).'
-    : copy.clef === 'horn' ? 'Die Kopie steht in F, so wie das Waldhorn liest. Du siehst sie nur mit dem Waldhorn.'
+    : trebleKind(copy.clef) ? `Die Kopie steht ${trebleKind(copy.clef).reads}. Du siehst sie nur ${trebleKind(copy.clef).at}.`
     : 'Die Kopie steht in B, für Trompete oder Klarinette.'} Mit der vorgeschlagenen Tonart passen beide Fassungen zusammen.</p>` : ''}
       <div class="btn-row"><button class="play" id="cp-go" type="button"${r.fits ? '' : ' disabled'}>Kopie anlegen</button>
         <button class="btn" id="cp-no" type="button">Abbrechen</button></div>`;

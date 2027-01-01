@@ -4,7 +4,7 @@
 // Nur wenn gerade nichts läuft – während des Spielens und Vorspielens bleibt die App still (CLAUDE.md, Regel 2).
 // Die Note unter dem Finger findet player.noteAt().
 
-import { valveGrip, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS, isRecorder, recorderGrip } from './exercises.js';
+import { valveGrip, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS, isRecorder, recorderGrip, isKeyed, keyGrip, keyParts } from './exercises.js';
 import { inst } from './settings.js';
 
 const DE = ['c', 'd', 'e', 'f', 'g', 'a', 'h'];
@@ -16,7 +16,7 @@ const TONE_SECONDS = 1.4;
 // Klarinette (seit 0.39.0): keine Griffe → null, dann zeigen alle Stellen nur den Notennamen
 // Cello (seit 0.45.0): 'D-1' = D-Saite, 1. Finger (celloGrip in exercises.js)
 // Gitarre (seit 0.53.0): 'H-1' = H-Saite, 1. Bund (guitarGrip in exercises.js)
-export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : isGuitar() ? guitarGrip(midi) : isRecorder() ? recorderGrip(midi) : valveGrip(midi) || null);
+export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : isGuitar() ? guitarGrip(midi) : isRecorder() ? recorderGrip(midi) : isKeyed() ? keyGrip(midi) : valveGrip(midi) || null);
 // Cello und Gitarre: Griff zerlegen → { string: 'D', finger: '1', extra: 'zurück' | 'weit' | '' }
 // (Gitarre: finger = Bund, in der 1. Lage greift derselbe Finger; die hohe e-Saite klein)
 export function celloParts(grip) {
@@ -36,13 +36,23 @@ function holesText(grip) {
   const l = side(1, 4), r = side(4, 8), t = grip[0];
   return [t === '1' ? 'Daumen' : t === 'h' ? 'Daumen mit Spalt' : 'ohne Daumen', l && `links ${l}`, r && `rechts ${r}`].filter(Boolean).join(', ');
 }
+// Querflöte und Saxofon (seit 0.96.0): Klappen in Worten, z. B. „Oktavklappe, links 1 2 3, rechts 4 5“
+function keysText(grip) {
+  const k = keyParts(grip);
+  if (!k) return '';
+  const sax = inst().wood === 'sax';
+  const list = [k.top ? (sax ? 'Oktavklappe' : 'Daumen') : sax ? '' : 'ohne Daumen', k.left && `links ${[...k.left].join(' ')}`, k.right && `rechts ${[...k.right].join(' ')}`,
+    k.extra && `${/ /.test(k.extra.replace('tiefes ', '').replace('hohes ', '')) ? 'Klappen' : 'Klappe'} ${k.extra}`].filter(Boolean);
+  return list.join(', ') || 'alles offen';
+}
 /** Für Sätze: Trompete „Griff 1 + 3“ / „offen“, Posaune „Zug 6“ */
-export const gripPhrase = (grip) => (!grip || !hasGrips() ? '' : isRecorder() ? holesText(grip) : isCello() || isGuitar() ? (celloParts(grip) ? fingerText(celloParts(grip)) : '')
+export const gripPhrase = (grip) => (!grip || !hasGrips() ? '' : isRecorder() ? holesText(grip) : isKeyed() ? keysText(grip) : isCello() || isGuitar() ? (celloParts(grip) ? fingerText(celloParts(grip)) : '')
   : usesSlide() ? `Zug ${slidePos(grip)}`
   : grip === '0' ? 'offen' : `Griff ${grip.split('-').join(' + ')}`);
 /** Zeile im Kärtchen (HTML) */
 export function gripHtml(grip) {
   if (isRecorder()) return `Löcher zu: <b>${esc(holesText(grip))}</b>`;
+  if (isKeyed()) return `Griff: <b>${esc(keysText(grip))}</b>`;
   if (isGuitar()) {
     const c = celloParts(grip);
     if (!c) return '';
@@ -60,7 +70,7 @@ export function gripHtml(grip) {
   return grip === '0' ? '<b>Offen</b> – kein Ventil drücken' : `Griff: <b>${esc(grip.split('-').join(' + '))}</b>`;
 }
 /** Zeichnung: Ventile oder Zug */
-export const gripSvg = (grip) => (isRecorder() ? holesSvg(grip) : isGuitar() ? fretsSvg(grip) : isCello() ? stringsSvg(grip) : usesSlide() ? slideSvg(slidePos(grip)) : valvesSvg(grip));
+export const gripSvg = (grip) => (isRecorder() ? holesSvg(grip) : isKeyed() ? keysSvg(grip) : isGuitar() ? fretsSvg(grip) : isCello() ? stringsSvg(grip) : usesSlide() ? slideSvg(slidePos(grip)) : valvesSvg(grip));
 /** „Griff“/„Griffe“ oder „Zug“/„Zugpositionen“ */
 export const gripWord = (plural) => (usesSlide() ? (plural ? 'Zugpositionen' : 'Zug') : (plural ? 'Griffe' : 'Griff'));
 
@@ -104,6 +114,23 @@ export function holesSvg(grip) {
     ${thumb}<text class="nh-cap" x="66" y="66" text-anchor="middle">Daumen</text>
     ${front}
     <text class="nh-cap" x="162" y="67">links</text><text class="nh-cap" x="162" y="146">rechts</text>
+  </svg>`;
+}
+
+// Querflöte und Saxofon (seit 0.96.0): sechs Klappen von oben nach unten, links daneben Daumen (Flöte) bzw. Oktavklappe (Saxofon),
+// darunter die weiteren Klappen als Text. Gedrückt = blau.
+export function keysSvg(grip) {
+  const k = keyParts(grip) || { top: false, left: '', right: '', extra: '' };
+  const down = k.left + k.right, sax = inst().wood === 'sax';
+  const Y = [0, 30, 56, 82, 116, 142, 168];
+  const front = [1, 2, 3, 4, 5, 6].map((n) => `<g class="nh-valve${down.includes(String(n)) ? ' on' : ''}"><circle cx="115" cy="${Y[n]}" r="11"/></g>
+    <text class="nh-cap" x="140" y="${Y[n] + 5}">${n}</text>`).join('');
+  return `<svg class="nh-valves nh-flute" viewBox="0 0 230 216" role="img" aria-label="${esc(keysText(grip))}">
+    <path class="nh-body" d="M98 6 H132 V190 H98 Z"/>
+    <g class="nh-valve${k.top ? ' on' : ''}"><circle cx="62" cy="30" r="10"/></g><text class="nh-cap" x="62" y="56" text-anchor="middle">${sax ? 'Oktave' : 'Daumen'}</text>
+    ${front}
+    <text class="nh-cap" x="162" y="61">links</text><text class="nh-cap" x="162" y="147">rechts</text>
+    ${k.extra ? `<g class="nh-valve on"><circle cx="${107 - k.extra.length * 4}" cy="204" r="6"/></g><text class="nh-cap nh-plus" x="${118 - k.extra.length * 4}" y="208">Klappe ${esc(k.extra)}</text>` : ''}
   </svg>`;
 }
 

@@ -4,7 +4,7 @@
 // Die Datei enthält nur die Noten: keine Profile, Namen, Sterne oder Aufnahmen.
 
 import { getState, mutate, addPiece } from './store.js';
-import { METERS, PIECE_KEYS, normalizePiece, isBar, cleanDyn } from './pieces.js';
+import { METERS, PIECE_KEYS, normalizePiece, isBar, cleanDyn, trebleKind } from './pieces.js';
 import { parseChord } from './chords.js';
 
 // Eigenes Kennzeichen statt 'notenfink': sonst hielten ältere Versionen die Datei beim Einspielen für eine Sicherung
@@ -96,7 +96,7 @@ export function viewShare(root, env) {
 
   const row = (p, on, attr, extra = '') => `<label class="sh-row"><input type="checkbox" ${attr}${on ? ' checked' : ''}>
       <span><b>${esc(cleanTitle(p.title) || 'Ohne Titel')}</b>
-      <span class="muted small">${esc(p.meter)}-Takt · ${noteCount(p) === 1 ? '1 Note' : `${noteCount(p)} Noten`}${p.clef === 'bass' ? ' · Bassschlüssel' : p.clef === 'horn' ? ' · Waldhorn in F' : ''}${extra}</span></span></label>`;
+      <span class="muted small">${esc(p.meter)}-Takt · ${noteCount(p) === 1 ? '1 Note' : `${noteCount(p)} Noten`}${p.clef === 'bass' ? ' · Bassschlüssel' : trebleKind(p.clef) ? ` · ${trebleKind(p.clef).label}` : ''}${extra}</span></span></label>`;
 
   root.innerHTML = `
     <header class="bar">
@@ -167,7 +167,7 @@ export function viewShare(root, env) {
     if (!incoming) { box.innerHTML = ''; return; }
     box.innerHTML = `${incoming.bad ? `<p class="muted">${count(incoming.bad)} in der Datei ${incoming.bad === 1 ? 'ist' : 'sind'} nicht lesbar und ${incoming.bad === 1 ? 'fehlt' : 'fehlen'} hier.</p>` : ''}
       ${incoming.pieces.map((p, i) => row(p, incoming.on.has(i), `data-i="${i}"`,
-    `${incoming.have.has(i) ? ' · hast du schon' : ''}${env.visible(p) ? '' : ` · erscheint nur ${p.clef === 'horn' ? 'beim Waldhorn' : `bei Instrumenten mit ${p.clef === 'bass' ? 'Bassschlüssel' : 'Violinschlüssel'}`}`}`)).join('')}
+    `${incoming.have.has(i) ? ' · hast du schon' : ''}${env.visible(p) ? '' : ` · erscheint nur ${trebleKind(p.clef) ? trebleKind(p.clef).at : `bei Instrumenten mit ${p.clef === 'bass' ? 'Bassschlüssel' : 'Violinschlüssel'}`}`}`)).join('')}
       <div class="btn-row"><button class="play" id="sh-take" type="button"${incoming.on.size ? '' : ' disabled'}>Übernehmen</button>
       <button class="btn" id="sh-cancel" type="button">Abbrechen</button></div>`;
     $('#sh-cancel').addEventListener('click', () => { incoming = null; preview(); });

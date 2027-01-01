@@ -189,7 +189,7 @@ function playSong(song, level, errors, tempo) {
   const box = $('notes');
   let result = null;
   const listener = fakeListener(M.ex.isGuitar());
-  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; } }, { transpose: M.inst().transpose });
+  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; } }, { transpose: M.inst().transpose, colors: window.testColors || "sofort" });
   try {
     player.start(tempo, { listener, level, latencyMs: LATENCY, simErrors: errors });
     if (!window.fakeClock.run(() => result, 15 * 60000)) return { notes: 0, skipped: 0, wrong: ['kein Ergebnis'] };
@@ -221,7 +221,8 @@ function playSong(song, level, errors, tempo) {
 }
 
 /** Alle Lieder eines Instruments (choice wie INST_CHOICES, z. B. 'posaune:bass') */
-async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', onProgress } = {}) {
+async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', colors = 'sofort', onProgress } = {}) {
+  window.testColors = colors;
   if (errors && level === 'locker') level = 'normal';   // locker läuft mit verspäteten Noten mit (followLag) – dort gibt es kein klares Richtig
   const c = M.choiceFields(choice);
   M.setInstrument(c.instrument, c.clef);

@@ -2,7 +2,7 @@
 // Umwandlung in js/musicxml.js. Die Datei wird nur auf dem Gerät gelesen, das Stück bleibt in „Meine Stücke“.
 
 import { openScore, listVoices, readVoice, adaptPiece } from './musicxml.js';
-import { pieceAbc, isBar, keyById, keyRange } from './pieces.js';
+import { pieceAbc, isBar, keyById, keyRange, trebleKind } from './pieces.js';
 import { cleanPiece, addShared } from './share.js';
 import { rawNoteName } from './pitch.js';
 
@@ -37,14 +37,14 @@ export function viewImport(root, env) {
   function draw() {
     const box = $('#im-box');
     if (!doc) { box.hidden = true; box.innerHTML = ''; return; }
-    const horn = env.clef === 'horn';   // Waldhorn (seit 0.88.0): Violinschlüssel in F, als eigenes Stück gekennzeichnet
+    const horn = !!trebleKind(env.clef);   // Waldhorn (seit 0.88.0): Violinschlüssel in F, als eigenes Stück gekennzeichnet
     let read = null, error = '';
     try { read = readVoice(doc, voices[at]); } catch (e) { error = e.message || 'Diese Stimme lässt sich nicht lesen.'; }
     const adapted = read && adaptPiece(read.piece, read.transpose, { clef: horn ? 'treble' : env.clef, transpose: env.transpose });
     const wrongClef = read && (read.piece.clef === 'bass' ? 'bass' : 'treble') !== (horn ? 'treble' : env.clef);
     const choice = adapted && !adapted.same;
     const piece = !read ? null : choice && (!asFile || wrongClef) ? adapted.piece : read.piece;
-    result = piece && cleanPiece(horn ? { ...piece, clef: 'horn' } : piece);
+    result = piece && cleanPiece(horn ? { ...piece, clef: env.clef } : piece);
     const warnings = read ? read.warnings.slice() : [];
     if (piece && adapted.off && piece === adapted.piece) warnings.push(`Die genau passende Tonart gibt es in Notenfink nicht. Das Stück klingt ${Math.abs(adapted.off) === 1 ? 'einen Halbton' : 'einen Ganzton'} ${adapted.off > 0 ? 'höher' : 'tiefer'} als das Original.`);
     if (read && !read.qpmFromFile) warnings.push('In der Datei steht kein Tempo. Eingestellt sind 80 Viertel pro Minute, das lässt sich im Editor ändern.');

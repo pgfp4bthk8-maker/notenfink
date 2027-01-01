@@ -18,15 +18,23 @@ import { isReed, isNatural, isCello, isGuitar, isRecorder, CELLO_STRINGS, GUITAR
 // Cello (seit 0.45.0): jede Saite einzeln, mit dem Feinstimmer (kleine Schraube unten am Saitenhalter).
 // Gitarre (seit 0.53.0): jede der sechs Saiten einzeln, mit dem Stimmwirbel (Mechanik am Kopf der Gitarre).
 // Blockflöte (seit 0.71.0): gestimmt wird am Kopfstück, Richtung wie beim Stimmzug; dazu macht stärkeres Pusten höher.
-export const slideName = () => (isRecorder() ? 'Kopfstück' : isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : inst().id === 'fluegelhorn' ? 'Mundrohr' : 'Hauptstimmzug');
+// Querflöte und Saxofon (seit 0.96.0): Kopfstück bzw. Mundstück auf dem Kork, Richtung wie beim Stimmzug
+const WOOD_TUNE = {
+  floete: { name: 'Kopfstück', where: 'Das <b>Kopfstück</b> ist das obere Teil mit der Mundplatte. Beim Schieben leicht drehen und nicht an der Mundplatte ziehen. Danach wieder gerade ausrichten.' },
+  sax: { name: 'Mundstück', where: 'Das <b>Mundstück</b> steckt auf dem Kork am S-Bogen. Beim Schieben leicht drehen, das Blatt dabei nicht verrutschen lassen.' },
+};
+const woodTune = () => WOOD_TUNE[inst().wood] || null;
+/** Vorgeschlagener Ton (B-Notation): g', bei der Querflöte angezeigt b', beim Altsaxofon h', beim Tenorsaxofon g' */
+export const tuneNote = () => ({ querfloete: 60, altsaxofon: 64, tenorsaxofon: 55 }[inst().id] || TUNE_NOTE);
+export const slideName = () => (woodTune() ? woodTune().name : isRecorder() ? 'Kopfstück' : isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : inst().id === 'fluegelhorn' ? 'Mundrohr' : 'Hauptstimmzug');
 // Seit 0.88.0: wo bei den übrigen Blechbläsern gestimmt wird
 const TUNE_WHERE = {
   fluegelhorn: 'Beim Flügelhorn verschiebst du das <b>Mundrohr</b>: das gerade Rohr, in dem das Mundstück steckt. Oft hält es eine kleine Schraube fest – erst lösen, nach dem Stimmen wieder anziehen.',
   waldhorn: 'Der <b>Hauptstimmzug</b> ist der große Bogen gleich hinter dem Mundrohr, nicht die kleinen Bögen an den Ventilen. Die rechte Hand liegt beim Stimmen so im Schallbecher wie beim Spielen.',
 };
 /** Artikel dazu: „der Stimmzug“, „das Mundrohr“ */
-export const slideDer = () => (isRecorder() || inst().id === 'fluegelhorn' ? 'das' : isReed() ? 'die' : 'der');
-const slideWhere = () => (isRecorder()
+export const slideDer = () => (woodTune() || isRecorder() || inst().id === 'fluegelhorn' ? 'das' : isReed() ? 'die' : 'der');
+const slideWhere = () => (woodTune() ? woodTune().where : isRecorder()
   ? 'Das <b>Kopfstück</b> ist das obere Teil mit dem Schnabel. Beim Schieben leicht drehen, nie knicken.'
   : isReed()
   ? 'Die <b>Birne</b> ist das kurze Stück zwischen Mundstück und Oberstück.'
@@ -60,7 +68,7 @@ const stringName = (m) => ((tuneStrings() || []).find(([, o]) => o === m) || ['?
 // Gitarre: hohe und tiefe E-Saite unterscheiden
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const stringLabel = (m) => (isGuitar() && m === 76 ? 'hohe e-Saite' : isGuitar() && m === 52 ? 'tiefe E-Saite' : `${stringName(m)}-Saite`);
-const HELLO = () => `Spiel ein <b>${esc(noteName(TUNE_NOTE))}</b> (oder einen anderen bequemen Ton) – ${isRecorder() ? 'ganz gleichmäßig pusten, nicht fester und nicht schwächer werden' : 'locker und gerade, nicht mit den Lippen nachdrücken'}.`;
+const HELLO = () => `Spiel ein <b>${esc(noteName(tuneNote()))}</b> (oder einen anderen bequemen Ton) – ${isRecorder() ? 'ganz gleichmäßig pusten, nicht fester und nicht schwächer werden' : `locker und gerade, nicht mit ${isReed() ? 'dem Mund' : 'den Lippen'} nachdrücken`}.`;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 
 // ---------- Auswertung eines Lieds ----------
@@ -154,7 +162,7 @@ export function mountTuner(el, env) {
       <p class="note-msg" id="tu-msg" hidden></p>
       <div class="tu-buttons">
         <button class="play" id="tu-go" type="button">▶ Stimmen</button>
-        <button class="demo" id="tu-hear" type="button">🔊 ${isGuitar() ? esc(stringLabel(76)) : isCello() ? 'A-Saite' : esc(noteName(TUNE_NOTE))} anhören</button>
+        <button class="demo" id="tu-hear" type="button">🔊 ${isGuitar() ? esc(stringLabel(76)) : isCello() ? 'A-Saite' : esc(noteName(tuneNote()))} anhören</button>
       </div>
     </div>`;
   const $ = (s) => el.querySelector(s);
@@ -281,12 +289,12 @@ export function mountTuner(el, env) {
       off(); off = null;
       quiet.sort((a, b) => a - b);
       if (quiet.length > 5) listener.setNoiseFloor(quiet[Math.floor(quiet.length * 0.3)]);
-      say(target != null ? `Jetzt die <b>${stringLabel(target)}</b> ${isGuitar() ? 'zupfen und klingen lassen' : 'lang streichen oder zupfen'}.` : `Jetzt spielen: am besten <b>${esc(noteName(TUNE_NOTE))}</b>, lang und gerade.`);
+      say(target != null ? `Jetzt die <b>${stringLabel(target)}</b> ${isGuitar() ? 'zupfen und klingen lassen' : 'lang streichen oder zupfen'}.` : `Jetzt spielen: am besten <b>${esc(noteName(tuneNote()))}</b>, lang und gerade.`);
       if (listener.sim) {
         // Simulation: erst 30 Cent zu tief, dann (wie nach dem Reinschieben) fast genau
         const t = performance.now();
         const want = env.sim === 'hoch' ? 0.35 : -0.3;
-        const base = target != null ? target : TUNE_NOTE;   // notiert (Cello: gleich klingend)
+        const base = target != null ? target : tuneNote();   // notiert (Cello: gleich klingend)
         listener.sim.play([{ at: t + 400, dur: 2600, midi: base + want }, { at: t + 3800, dur: 3500, midi: base + 0.04 }]);
       }
       off = listener.onFrame(onFrame);
@@ -303,7 +311,7 @@ export function mountTuner(el, env) {
   $('#tu-go').addEventListener('click', () => { if (off || timers.length) stop(); else start(); });
   $('#tu-hear').addEventListener('click', () => {
     quietUntil = performance.now() + LISTEN_PAUSE_MS;   // den eigenen Ton nicht messen
-    tone.play((target != null ? target : TUNE_NOTE) + (env.transpose || 0));
+    tone.play((target != null ? target : tuneNote()) + (env.transpose || 0));
   });
   // Cello: Saite wählen (läuft das Stimmen, geht es mit der neuen Saite weiter)
   el.querySelectorAll('#tu-strings [data-m]').forEach((b) => b.addEventListener('click', () => {
@@ -349,7 +357,7 @@ export function viewTuner(root, env) {
           <li><b>Grün und still:</b> gestimmt! 🎉 Dann die nächste Saite.</li>
         </ol>` : `<ol>
           <li><b>Erst einspielen:</b> ${inst().neuter ? 'Ein kaltes' : 'Eine kalte'} ${esc(inst().short)} klingt tiefer. Ein, zwei Minuten spielen (oder das Aufwärmen), dann stimmen.</li>
-          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(TUNE_NOTE))}. ${isRecorder() ? 'Immer gleich stark pusten: Fester pusten macht höher, schwächer macht tiefer.' : `Nicht mit ${!isReed() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.`}${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
+          <li><b>Ton lang und gerade spielen</b> – am besten ${esc(noteName(tuneNote()))}. ${isRecorder() ? 'Immer gleich stark pusten: Fester pusten macht höher, schwächer macht tiefer.' : `Nicht mit ${!isReed() ? 'den Lippen' : 'dem Mund'} nach oben oder unten drücken.`}${usesSlide() ? ' Den Zug ganz drin lassen (Zug 1).' : ''}</li>
           <li><b>Nadel links (zu tief):</b> ${slideName()} reinschieben. <b>Nadel rechts (zu hoch):</b> ${slideName()} rausziehen. Immer nur ein kleines Stück, dann neu anblasen.</li>
           <li><b>Grün und still:</b> gestimmt! 🎉</li>
         </ol>`}

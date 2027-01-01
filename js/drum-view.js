@@ -3,6 +3,7 @@
 // Drei Arten zu üben: „Trommeln“ (das Mikrofon hört, wann geschlagen wird, mit Sternen), „Auf dem iPad tippen“
 // (zwei Flächen, ohne Sterne wie „Rhythmus tippen“) und Anhören. Still, solange das Kind spielt (Regel 2).
 
+import { createReveal, lineOf, colorTime } from './reveal.js';
 import { createPlayer } from './player.js';
 import { startMetro } from './metronome.js';
 import { finchSvg } from './finch.js';
@@ -102,14 +103,15 @@ export function viewDrum(root, env) {
   if (!seedOf.has(env.id)) seedOf.set(env.id, 1 + Math.floor(Math.random() * 1e6));
   const song = makeDrum(env.id, seedOf.get(env.id));
   if (!song) { location.replace('#/'); return () => {}; }
-  const tapping = modeOf.now === 'tippen';
-  const level = (env.prefs && env.prefs.level) || 'locker', tol = LEVELS[level].onsetMs;
+  const test = env.test || null;   // Einstiegstest (placement.js): { title, done(ok, total) } – speichert nichts
+  const tapping = !test && modeOf.now === 'tippen';
+  const level = test ? 'locker' : (env.prefs && env.prefs.level) || 'locker', tol = LEVELS[level].onsetMs;
   root.innerHTML = `
     ${practiceHtml({
-    back: ['#/', 'Heute'], title: song.title, how: `${tapping ? 'Auf dem Bildschirm tippen' : 'Trommeln'} · ${song.meter}-Takt`,
-    tools: piece ? '' : '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>',
+    back: test ? ['#/pfad', 'Lernpfad'] : ['#/', 'Heute'], title: test ? test.title : song.title, how: `${tapping ? 'Auf dem Bildschirm tippen' : 'Trommeln'} · ${song.meter}-Takt`,
+    tools: piece || test ? '' : '<button class="chip" id="newnotes" type="button">🎲 Neue Noten</button>',
     sheet: `<h3>Wie spielst du?</h3>${choiceHtml([{ id: 'trommel', label: '🥁 Trommeln', sub: 'die App hört zu, mit Sternen' }, { id: 'tippen', label: '👆 Tippen', sub: 'leise auf dem Bildschirm, ohne Sterne' }], tapping ? 'tippen' : 'trommel', 'mode')}`,
-    tempo: songTempo(p.id, env.id, TEMPO_START),
+    tempo: test ? TEMPO_START : songTempo(p.id, env.id, TEMPO_START),
   })}
     <div class="song-tips"><p class="ex-tip">${tapping ? '👆 Tippe mit beiden Händen auf die zwei Flächen unten.' : '🥁 Schlag genau dann, wenn der Ball landet. Die App hört, <b>wann</b> du schlägst.'}${song.set ? ' Noten übereinander schlägst du gleichzeitig.' : ' R = rechte Hand, L = linke Hand.'}</p></div>
     <main class="sheet acc-sheet drum-sheet"><div id="notes"></div></main>
@@ -159,8 +161,10 @@ export function viewDrum(root, env) {
   let els = [...$('#notes').querySelectorAll('.abcjs-note')].filter((e) => !e.classList.contains('abcjs-rest'));
   if (els.length !== song.hits.length) els = [];
 
+  const reveal = createReveal(colorTime(p));   // Farbe gleich, nach der Zeile oder am Ende
   function plan(list) {
     targets = list; found = []; quiet = []; painted = 0; gate = 0.01;
+    reveal.clear();
     els.forEach((e) => e.classList.remove('acc-ok', 'acc-bad', 'acc-near'));
     finder = createHitFinder(env.settings.latencyMs || 0);
     if (!tapping && listener.sim) {
@@ -192,7 +196,7 @@ export function viewDrum(root, env) {
     while (to < targets.length && now > targets[to].at + tol * 1.5 + (env.settings.latencyMs || 0) + 60) to++;
     if (to === painted) return;
     const { res } = judgeHits(targets, found, tol);
-    for (; painted < to; painted++) color(painted, res[painted]);
+    for (; painted < to; painted++) { const i = painted, r = res[i]; reveal.add(lineOf(els[i]), () => color(i, r)); }
   }
   const color = (i, r) => { if (!els[i]) return; els[i].classList.remove('acc-ok', 'acc-bad', 'acc-near'); els[i].classList.add(r.ok ? 'acc-ok' : r.near ? 'acc-near' : 'acc-bad'); };
 
@@ -220,6 +224,7 @@ export function viewDrum(root, env) {
     startedAt = null; targets = []; grid = null; demo = false;
     if (unsub) { unsub(); unsub = null; }
     if (listener && listener.sim) listener.sim.cancel();
+    reveal.flush();
     if (!done || wasDemo) { if (wasDemo && !done) kit.cancel(); return; }
     let r = null;
     if (list.length) {
@@ -231,6 +236,7 @@ export function viewDrum(root, env) {
       const offs = j.res.filter((x) => x.off != null).map((x) => x.off).sort((a, b) => a - b);
       r = { ...j, good, near, ok, total: list.length, mid: offs.length ? offs[offs.length >> 1] : 0, some: offs.length >= 6 };
     }
+    if (test) { test.done(r ? r.ok : 0, r ? r.total : 0); return; }
     const starred = r && !tapping;
     let earned = null, unlocked = null, cards = [];
     if (ms > 3000) {

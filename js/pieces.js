@@ -61,9 +61,18 @@ export const durName = (d, tri) => (tri ? `${{ 1: 'Sechzehntel', 2: 'Achtel', 4:
 export const KEY_RANGE = [53, 84];   // Klaviatur: notiert f bis c'''
 export const BASS_RANGE = [36, 67];  // Klaviatur im Bassschlüssel (seit 0.67.0): klingend C bis g'
 const TUBA_RANGE = [28, 60];          // Tuba (seit 0.88.0): klingend E, bis c'
-export const keyRange = (piece) => (piece && piece.clef === 'bass' ? (inst().id === 'tuba' ? TUBA_RANGE : BASS_RANGE) : KEY_RANGE);
+export const keyRange = (piece) => (piece && piece.clef === 'bass' ? (inst().id === 'tuba' ? TUBA_RANGE : BASS_RANGE) : (piece && trebleKind(piece.clef) || {}).range || KEY_RANGE);
+// Violinschlüssel in eigener Notenschrift (Waldhorn seit 0.88.0, Holzbläser seit 0.96.0): tr = Klang − Schrift, level = Halbtöne über
+// den B-Noten der Trompete (transpose.js). Solche Stücke sieht nur das Instrument mit derselben Kennung (piece in settings.js).
+export const TREBLE_KINDS = {
+  horn: { tr: -7, level: 5, label: 'Waldhorn in F', at: 'beim Waldhorn', reads: 'in F, so wie das Waldhorn liest' },
+  flute: { tr: 0, level: 10, label: 'Querflöte in C', at: 'bei der Querflöte', reads: 'in C, so wie die Querflöte liest', range: [60, 89] },
+  alto: { tr: -9, level: 7, label: 'Altsaxofon in Es', at: 'beim Altsaxofon', reads: 'in Es, so wie das Altsaxofon liest', range: [59, 88] },
+  tenor: { tr: -14, level: 12, label: 'Tenorsaxofon in B', at: 'beim Tenorsaxofon', reads: 'eine Oktave höher als für die Trompete, so wie das Tenorsaxofon liest', range: [58, 88] },
+};
+export const trebleKind = (clef) => (Object.prototype.hasOwnProperty.call(TREBLE_KINDS, clef || '') ? TREBLE_KINDS[clef] : null);
 /** Klang − Schrift eines eigenen Stücks: Bassschlüssel klingend, 'horn' (seit 0.88.0) in F, sonst wie das Instrument */
-export const pieceTranspose = (piece) => (piece && piece.clef === 'bass' ? 0 : piece && piece.clef === 'horn' ? -7 : inst().transpose);
+export const pieceTranspose = (piece) => (piece && piece.clef === 'bass' ? 0 : piece && trebleKind(piece.clef) ? trebleKind(piece.clef).tr : inst().transpose);
 
 export const keyById = (id) => PIECE_KEYS.find((k) => k.id === id) || PIECE_KEYS[0];
 export const barLength = (meter) => { const [n, d] = String(meter).split('/').map(Number); return n && d ? (n * 16) / d : 16; };
@@ -88,7 +97,7 @@ export function normalizePiece(p) {
   if (!PIECE_KEYS.some((k) => k.id === out.key)) out.key = n.key;
   out.qpm = Number.isFinite(out.qpm) ? Math.min(200, Math.max(30, Math.round(out.qpm))) : n.qpm;
   out.pickup = pickupChoices(out.meter).some((c) => c.d === out.pickup) ? out.pickup : 0;
-  if (out.clef !== 'bass' && out.clef !== 'horn') delete out.clef;
+  if (out.clef !== 'bass' && !trebleKind(out.clef)) delete out.clef;
   out.pizz = out.clef === 'bass' && out.pizz === true;
   if (!out.pizz) delete out.pizz;
   out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => isBar(x) || (x && Number.isFinite(x.d) && x.d > 0))
@@ -266,7 +275,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
   const key = keyById(p.key);
   const bar = barLength(p.meter);
   const beam = (p.meter === '6/8' ? 6 : 4) * 3;
-  const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}${p.clef === 'bass' ? ' clef=bass' : p.clef === 'horn' ? ' clef=treble' : ''}\n`;
+  const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}${p.clef === 'bass' ? ' clef=bass' : trebleKind(p.clef) ? ' clef=treble' : ''}\n`;
   const groups = tripletGroups(p.notes);
   const manual = p.notes.some(isBar);
   const segs = manual ? barSegments(p, bar * 3) : [];

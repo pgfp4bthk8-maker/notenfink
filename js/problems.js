@@ -2,7 +2,7 @@
 // Die App merkt sich je Profil, welche Töne oft rot werden (store.js: recordNotes, problemNotes), und baut daraus
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
-import { abcMidi, isNatural, isCello, isGuitar, isRecorder, isVoice, NATURAL, midiOf } from './exercises.js';
+import { abcMidi, isNatural, isReed, isCello, isGuitar, isRecorder, isVoice, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { rawNoteName } from './pitch.js';
 
@@ -61,6 +61,12 @@ const TIPS_FLOETE = {
   'zu-kurz': 'Oft zu kurz: gleichmäßig bis zum Ende der Note weiterpusten.',
   'nicht-gehoert': 'Oft nicht gehört: ruhig und gleichmäßig pusten und prüfen, ob alle Löcher ganz dicht zu sind.',
 };
+// Holzbläser mit Klappen und Klarinette (seit 0.96.0, vorher standen bei der Klarinette die Blechbläser-Tipps)
+const TIPS_HOLZ = {
+  'zu-hoch': 'Oft zu hoch: den Mund etwas lockerer lassen und den Griff prüfen.',
+  'zu-tief': 'Oft zu tief: schneller blasen und den Griff prüfen. Sind alle Klappen und Löcher ganz zu?',
+  'zu-spaet': 'Oft zu spät: Finger schon vorher bereithalten und rechtzeitig einatmen.',
+};
 // Gesang (seit 0.81.0)
 const TIPS_STIMME = {
   'zu-hoch': 'Oft zu hoch: Hör dir den Ton vorher an (Note antippen) und summe ihn erst leise nach.',
@@ -71,7 +77,7 @@ const TIPS_STIMME = {
   falsch: 'Im Noten-Blitz verwechselt: Note antippen, anhören und noch einmal nachsingen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname noch einmal anschauen.',
 };
-export const problemTip = (reason) => (isVoice() && TIPS_STIMME[reason]) || (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isGuitar() && TIPS_GITARRE[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
+export const problemTip = (reason) => (isVoice() && TIPS_STIMME[reason]) || (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isGuitar() && TIPS_GITARRE[reason]) || (isReed() && TIPS_HOLZ[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {

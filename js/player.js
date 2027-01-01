@@ -2,6 +2,7 @@
 // und färbt – wenn das Mikrofon zuhört – jede Note grün (richtig) oder rot (falsch).
 // Still: Die App macht dabei keinen Ton (CLAUDE.md, Regel 2). Den Takt zeigen Vorzähler und Cursor.
 
+import { createReveal, lineOf } from './reveal.js';
 import { meterBeats, songProgram, FLUGELHORN } from './songs.js';
 import { inst, instShift } from './settings.js';
 import { showAbc } from './concert.js';
@@ -298,6 +299,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   }
 
   // ---------- Bewertung ----------
+  const reveal = createReveal(opts.colors || 'sofort');   // Farbe gleich, nach der Zeile oder am Ende (js/reveal.js)
   const clearMarks = () => svg.querySelectorAll('.nf-ok, .nf-bad, .nf-near').forEach((n) => n.classList.remove('nf-ok', 'nf-bad', 'nf-near'));
 
   // Zeitpunkt eines Messpunkts auf der Zeitachse der Noten (ms ab Musikbeginn, Mikrofon-Verzögerung abgezogen)
@@ -324,7 +326,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
       if (L.follow) run.lag = followLag(run.offsets, run.lag);
     }
     // grün = richtig, gelbgrün = fast richtig (seit 0.62.0), rot = daneben
-    orig.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : r.near ? 'nf-near' : 'nf-bad'));
+    reveal.add(lineOf(orig.elements[0]), () => orig.elements.forEach((n) => n.classList.add(r.ok ? 'nf-ok' : r.near ? 'nf-near' : 'nf-bad')));
   }
 
   function evaluateDue(final) {
@@ -345,6 +347,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     setTimeout(() => {
       if (!run) return;
       evaluateDue(true);
+      reveal.flush();
       const results = run.results.filter(Boolean);
       const notes = run.targets.map((t, i) => ({ t, r: run.results[i] })).filter((x) => x.r && x.t.midi != null);
       const reasons = {};
@@ -390,6 +393,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     leftTop = null;
     clearTimeout(aheadTimer);
     aheadTimer = null;
+    reveal.clear();
     if (!keepMarks) clearMarks();
     if (hooks.onGrid) hooks.onGrid(null);   // Metronom aus
   }

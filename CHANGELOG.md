@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.96.0 – 01.01.2027
+
+- **Neue Instrumente:** Querflöte in C, Altsaxofon in Es und Tenorsaxofon in B, mit Lernpfad, Liedern, Duetten und Orchester. Du findest sie unter „Wer übt?“ bei den Holzbläsern.
+- **Griffe für Flöte und Saxofon:** Tippe eine Note an, dann siehst du, welche Klappen du drückst. Auf Wunsch stehen die Griffe auch unter den Noten.
+- **Noch im Test:** Die drei Instrumente sind noch nicht mit echten Instrumenten ausprobiert. Beim Vorspielen klingt das Altsaxofon vorerst wie eine Klarinette und das Tenorsaxofon wie ein Waldhorn. Kommt dir ein Griff falsch vor, frag deine Lehrkraft und gib uns Bescheid.
+- **Klarinette:** Die Tipps passen jetzt besser zum Instrument.
+
+## 0.95.0 – 01.01.2027
+
+- **„Was kannst du schon?“ für alle Instrumente:** Der Einstiegstest war bisher nur bei der Western-Gitarre dabei. Jetzt findest du ihn bei jedem Instrument oben im Lernpfad. Du spielst kurze Runden, die immer schwerer werden, und die App schlägt dir eine Startstufe vor.
+- Du kannst die Stufe danach ändern oder gleich selbst wählen. Es gibt keine Sterne, und was du schon geschafft hast, bleibt.
+
+## 0.94.0 – 01.01.2027
+
+- **Farben stören nicht mehr beim Spielen:** Grün und Rot erscheinen jetzt erst, wenn eine Zeile fertig ist. So schaust du nach vorn und nicht auf die letzte Note.
+- Unter „Einstellungen“ kannst du wählen: sofort, nach jeder Zeile oder erst am Ende. Die Einstellung gilt für das Profil.
+- Im Warte-Modus und beim Noten-Blitz siehst du weiterhin sofort, ob der Ton stimmt.
+
 ## 0.93.0 – 01.01.2027
 
 - **Gitarre: Akkordblätter einfügen.** Kopiere einen Text mit Akkorden oder öffne eine Datei (.txt, .cho, .pro). Die App macht daraus eine Begleitung zum Üben, mit Text, Akkorden und Schlagpfeilen. Du findest es unter „Lieder“ bei „Begleiten“ und „Meine“.

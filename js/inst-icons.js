@@ -1,7 +1,7 @@
 // Instrumenten-Icons (seit 0.52.0, Wunsch des Nutzers 18.12.2026: bunt im Stil des Finks). Eigene SVG-Zeichnungen,
 // Raster 0–100 wie finch.js, feste Farben (gleich in allen drei Aussehen), pastellfarbener Kreis dahinter.
 // instIcon(choice, size): choice = Auswahl aus INST_CHOICES ('trompete', 'posaune', 'posaune:bass', 'klarinette',
-// 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete'); Unbekanntes → Trompete.
+// 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete', 'querfloete', 'altsaxofon' …); Unbekanntes → Trompete.
 
 const B = '#f2b705', BD = '#8a6200', BR = '#d99a06', BH = '#ffe27a';   // Messing: Fläche, Umriss, Rand, Glanz
 const tube = (d, w) => `<path d="${d}" stroke="${BD}" stroke-width="${w + 3}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -271,7 +271,26 @@ const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b
 // Bariton (seit 0.88.0): gebaut wie das Tenorhorn, nur weiter – dieselbe Zeichnung, etwas größer, anderer Kreis
 DRAW.bariton = { bg: '#e3e6fb', svg: `<g transform="translate(51 50) scale(1.07) translate(-51 -51)">${DRAW.tenorhorn.svg}</g>` };
 
-export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'bariton', 'ventilposaune', 'fluegelhorn', 'waldhorn', 'tuba', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
+// Holzbläser (seit 0.96.0): silberne Querflöte, Saxofone mit dem typischen Bogen (Tenor größer, mit geschwungenem Hals)
+const SI = '#d5dbe4', SD = '#6f7885', SH = '#f6f9fc';
+DRAW.querfloete = { bg: '#dbe9f8', svg: `<g transform="rotate(-32 50 50)">
+  <rect x="3" y="46.5" width="94" height="7" rx="3" fill="${SI}" stroke="${SD}" stroke-width="1.4"/>
+  <path d="M6 48.6 H94" stroke="${SH}" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="31" y="45" width="4" height="10" rx="1.2" fill="#b9c2ce" stroke="${SD}" stroke-width="1.1"/><rect x="78" y="45" width="3.4" height="10" rx="1.2" fill="#b9c2ce" stroke="${SD}" stroke-width="1.1"/>
+  <ellipse cx="17" cy="47.5" rx="7" ry="4.2" fill="${SH}" stroke="${SD}" stroke-width="1.3"/><ellipse cx="17" cy="47.3" rx="2.8" ry="1.7" fill="#46505d"/>
+  <path d="M38 44.2 H90" stroke="${SD}" stroke-width="1.2"/>
+  ${[41, 47, 53, 60, 66, 72, 85, 91].map((x) => `<circle cx="${x}" cy="48.6" r="2.7" fill="${SH}" stroke="${SD}" stroke-width="1.2"/>`).join('')}</g>` };
+const sax = (neck) => `${neck}
+  <path d="M40 24 L46 24 L52 68 Q54 79 62 78 Q69 77 69 66 L67 50 L90 43 L83 68 Q79 92 61 92 Q43 92 41 72 Z" fill="${B}" stroke="${BD}" stroke-width="1.7" stroke-linejoin="round"/>
+  <ellipse cx="78.5" cy="46.5" rx="12.5" ry="4.2" transform="rotate(-17 78.5 46.5)" fill="${BR}" stroke="${BD}" stroke-width="1.5"/>
+  <path d="M43 29 L47 68" stroke="${BH}" stroke-width="1.8" stroke-linecap="round"/>
+  ${[[44, 34], [45, 42], [46, 50], [47, 60], [48.5, 68]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="${SH}" stroke="${BD}" stroke-width="1.2"/>`).join('')}
+  <circle cx="62" cy="85" r="3.2" fill="${SH}" stroke="${BD}" stroke-width="1.2"/><circle cx="75" cy="70" r="3.4" fill="${BR}" stroke="${BD}" stroke-width="1.2"/>`;
+const reedTip = (x, y, r) => `<path d="M-9 -3.2 L2 -3.6 L2 3.6 L-9 1.6 Z" transform="translate(${x} ${y}) rotate(${r})" fill="#2b2b2b" stroke="#111" stroke-width="1" stroke-linejoin="round"/>`;
+DRAW.altsaxofon = { bg: '#fde9cf', svg: sax(`${tube('M43 25 Q42 15 32 15 L24 18', 3.4)}${reedTip(23, 18.5, -20)}`) };
+DRAW.tenorsaxofon = { bg: '#e6e0f7', svg: `<g transform="translate(2 1)">${sax(`${tube('M43 25 Q44 9 35 9 Q29 9 27 15 Q25 20 18 19', 3.6)}${reedTip(17, 19, 6)}`)}</g>` };
+
+export const INST_ICON_IDS = ['querfloete', 'altsaxofon', 'tenorsaxofon', 'trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'bariton', 'ventilposaune', 'fluegelhorn', 'waldhorn', 'tuba', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
 
 export function instIcon(choice, size = 64) {
   // 'posaune:bass' → Posaune mit Bassschlüssel-Schild; 'euphonium:violin' ohne Schild
