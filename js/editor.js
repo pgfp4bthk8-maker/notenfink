@@ -6,7 +6,7 @@
 
 import { getState, mutate, updatePiece, deletePiece, addPiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceSong, durName, isBar, BAR_KINDS, jumpProblems,
+  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceTranspose, pieceSong, durName, isBar, BAR_KINDS, jumpProblems,
 } from './pieces.js';
 import { JUMPS } from './jumps.js';
 // Im Editor stehen die Namen so, wie geschrieben (rawNoteName): beim Euphonium-Profil verschiebt noteName() sonst
@@ -90,7 +90,7 @@ export function viewEditor(root, id) {
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
-      <h1 class="bar-title">Stück abtippen${piece.clef === 'bass' ? ' · Bassschlüssel' : ''}</h1>
+      <h1 class="bar-title">Stück abtippen${piece.clef === 'bass' ? ' · Bassschlüssel' : piece.clef === 'horn' ? ' · Waldhorn in F' : ''}</h1>
     </header>
     <main class="editor">
       <section class="panel ed-meta">
@@ -168,7 +168,7 @@ export function viewEditor(root, id) {
     dirty = false;
     clearTimeout(saveTimer); saveTimer = null;
     const data = { title: piece.title, meter: piece.meter, key: piece.key, qpm: piece.qpm, pickup: piece.pickup, notes: piece.notes,
-      ...(piece.clef === 'bass' ? { clef: 'bass', pizz: !!piece.pizz } : {}) };
+      ...(piece.clef === 'bass' ? { clef: 'bass', pizz: !!piece.pizz } : piece.clef ? { clef: piece.clef } : {}) };
     return mutate((d) => { updatePiece(d, id, JSON.parse(JSON.stringify(data))); }).catch(() => {
       status.innerHTML = '<b>Speichern hat nicht geklappt.</b> Bitte die App schließen und neu öffnen.';
     });
@@ -379,7 +379,7 @@ export function viewEditor(root, id) {
   // Bassschlüssel-Stücke stehen klingend, Violinschlüssel-Stücke verschiebt das Instrument
   const playTone = (m) => {
     if (!loadSettings().editorSound) return;
-    tone.play(m + (piece.clef === 'bass' ? 0 : inst().transpose)).catch(() => false);
+    tone.play(m + pieceTranspose(piece)).catch(() => false);
   };
   function showSound() {
     const on = loadSettings().editorSound, b = $('#ed-sound');
@@ -428,7 +428,7 @@ export function viewEditor(root, id) {
       if (hear !== me) return;
       stopHear();
       // Für jeden Ton braucht es eine Klangdatei – sehr tiefe und sehr hohe Töne haben keine
-      const up = piece.clef === 'bass' ? 0 : inst().transpose, [lo, hi] = inst().soundRange;
+      const up = pieceTranspose(piece), [lo, hi] = inst().soundRange;
       const far = [...new Set(piece.notes.filter((x) => !isBar(x) && x.m !== null && (x.m + up < lo || x.m + up > hi)).map((x) => noteName(x.m)))];
       status.innerHTML = far.length
         ? `<b>Anhören geht hier nicht:</b> Für ${esc(far.join(', '))} hat die App keinen Klang (${esc(inst().short)}). Üben kannst du das Stück trotzdem.`
@@ -449,18 +449,19 @@ export function viewEditor(root, id) {
     if (!targetKeys(piece).some((k) => k.id === copy.key)) copy.key = suggestedKey(piece, copy.clef);   // Tonart des Stücks wurde geändert
     const r = transposePiece(piece, copy);
     const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
-    const own = piece.clef === 'bass' ? 'bass' : 'treble';
+    const own = piece.clef || 'treble';
     box.innerHTML = `
       <h2>Kopie anlegen</h2>
       <p class="muted">Das Stück hier bleibt, wie es ist. Die Kopie ist ein neues Stück ohne Sterne und Aufnahmen.</p>
       <div class="ed-meta">
-        <label>Schlüssel <select id="cp-clef">${opt('treble', 'Violinschlüssel', copy.clef === 'treble')}${opt('bass', 'Bassschlüssel', copy.clef === 'bass')}</select></label>
+        <label>Schlüssel <select id="cp-clef">${opt('treble', 'Violinschlüssel', copy.clef === 'treble')}${opt('bass', 'Bassschlüssel', copy.clef === 'bass')}${opt('horn', 'Waldhorn in F', copy.clef === 'horn')}</select></label>
         <label>Tonart <select id="cp-key">${targetKeys(piece).map((k) => opt(k.id, `${k.name} · ${k.signs}`, k.id === copy.key)).join('')}</select></label>
         <label>Lage <select id="cp-oct">${opt('1', 'eine Oktave höher', copy.octave === 1)}${opt('0', 'normal', copy.octave === 0)}${opt('-1', 'eine Oktave tiefer', copy.octave === -1)}</select></label>
       </div>
       <p>Tonumfang der Kopie: <b>${esc(noteName(r.low))} – ${esc(noteName(r.high))}</b>${r.fits ? '' : ' <span class="ed-err">Das passt nicht auf die Klaviatur. Wähle eine andere Lage oder Tonart.</span>'}</p>
-      ${copy.clef !== own ? `<p class="muted small">${copy.clef === 'bass' ? 'Aus B-Noten (Trompete, Klarinette) werden klingende Noten im Bassschlüssel. Solche Stücke siehst du nur mit Cello, Euphonium oder Posaune im Bassschlüssel.'
-    : 'Aus klingenden Noten im Bassschlüssel werden B-Noten für Trompete oder Klarinette.'} Mit der vorgeschlagenen Tonart passen beide Fassungen zusammen.</p>` : ''}
+      ${copy.clef !== own ? `<p class="muted small">${copy.clef === 'bass' ? 'Die Kopie hat klingende Noten im Bassschlüssel. Solche Stücke siehst du nur mit Instrumenten im Bassschlüssel (Cello, Euphonium, Tuba, Posaune).'
+    : copy.clef === 'horn' ? 'Die Kopie steht in F, so wie das Waldhorn liest. Du siehst sie nur mit dem Waldhorn.'
+    : 'Die Kopie steht in B, für Trompete oder Klarinette.'} Mit der vorgeschlagenen Tonart passen beide Fassungen zusammen.</p>` : ''}
       <div class="btn-row"><button class="play" id="cp-go" type="button"${r.fits ? '' : ' disabled'}>Kopie anlegen</button>
         <button class="btn" id="cp-no" type="button">Abbrechen</button></div>`;
     $('#cp-clef').addEventListener('change', (e) => { copy.clef = e.target.value; copy.key = suggestedKey(piece, copy.clef); copy.octave = 0; drawCopy(); });
@@ -480,7 +481,7 @@ export function viewEditor(root, id) {
   }
   $('#ed-copy').addEventListener('click', () => {
     if (copy) { closeCopy(); return; }
-    copy = { clef: piece.clef === 'bass' ? 'bass' : 'treble', key: piece.key, octave: 0 };
+    copy = { clef: piece.clef || 'treble', key: piece.key, octave: 0 };
     $('#ed-copybox').hidden = false;
     $('#ed-copy').setAttribute('aria-expanded', 'true');
     drawCopy();

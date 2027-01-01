@@ -48,6 +48,9 @@ export function yin(buf, sampleRate, { threshold = 0.15, minHz = 100, maxHz = 14
   return { hz: sampleRate / better, clarity: 1 - c[tau] };
 }
 
+/** So viele Messwerte braucht yin() für den tiefsten Ton minHz (zwei Perioden) */
+export const windowFor = (sampleRate, minHz) => 2 * (Math.ceil(sampleRate / minHz) + 2);
+
 // Frequenz → MIDI-Tonhöhe als Kommazahl (69 = Kammerton a'). a4 = Kammerton in Hz (440 oder 442).
 export const midiFromHz = (hz, a4 = 440) => 69 + 12 * Math.log2(hz / a4);
 export const hzFromMidi = (midi, a4 = 440) => a4 * Math.pow(2, (midi - 69) / 12);

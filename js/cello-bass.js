@@ -57,10 +57,10 @@ function down(b) {
 // Zug ab dem tiefen E), am liebsten F bis f (= notiert g bis g' in B-Notation), kleine Sprünge
 function bassPitch(pc, prev, kind) {
   let best = null, score = Infinity;
-  const brass = kind === 'brass';
-  for (let m = brass ? 40 : 36; m <= (brass ? 62 : 57); m++) {
+  const brass = kind !== 'cello', o = kind === 'tuba' ? 12 : 0;   // Tuba (seit 0.88.0): klingend E, bis d
+  for (let m = brass ? 40 - o : 36; m <= (brass ? 62 - o : 57); m++) {
     if (((m % 12) + 12) % 12 !== pc) continue;
-    const s = brass ? Math.abs(m - prev) + (m < 41 ? 5 : 0) + (m > 53 ? (m - 53) * 2 : 0)
+    const s = brass ? Math.abs(m - prev) + (m < 41 - o ? 5 : 0) + (m > 53 - o ? (m - 53 + o) * 2 : 0)
       : (celloPitchStage(m) || 16) * 2 + Math.abs(m - prev) + (m > 52 ? 4 : 0);
     if (s < score) { score = s; best = m; }
   }
@@ -127,7 +127,7 @@ export function celloBass(duetAbc, kind = 'cello') {
     lines.push(measures);
   });
 
-  let root = null, prev = kind === 'brass' ? 46 : 45;
+  let root = null, prev = kind === 'tuba' ? 34 : kind === 'brass' ? 46 : 45;
   const pitches = [], names = {};
   const total = lines.length;
   const out = lines.map((measures, li) => measures.map((mm, mi) => {

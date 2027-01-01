@@ -21,7 +21,7 @@ export function showAbc(abc) {
   const s = instShift();
   if (!abc || !s) return clefAbc(abc);
   if (isShown(abc)) return abc;
-  return transposeAbc(abc, s, inst().clef || 'bass');
+  return transposeAbc(abc, s, inst().clef || 'treble');   // Waldhorn (seit 0.88.0): Violinschlüssel, eine Quarte höher
 }
 
 /**
@@ -33,7 +33,9 @@ export function transposeAbc(abc, s, clef, chords = false) {
   // Akkorde vor strTranspose schützen (als Beschriftung „^§…“): sie sind schon transponiert
   const prot = chords ? abc : abc.split('\n').map((line) => (/^([A-Za-z]:|%%)/.test(line) ? line
     : line.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : `"^§${t}"`)))).join('\n');
-  const out = fixAccidentals(prot, ABCJS.strTranspose(prot, ABCJS.renderAbc(document.createElement('div'), prot), s), s);
+  const move = (abcIn, n) => fixAccidentals(abcIn, ABCJS.strTranspose(abcIn, ABCJS.renderAbc(document.createElement('div'), abcIn), n), n);
+  // abcjs verliert bei mehr als zwei Oktaven eine davon (Tuba, -26; seit 0.88.0) → in zwei Schritten
+  const out = s < -14 ? move(move(prot, s + 12), -12) : move(prot, s);
   return addClef(out.replace(/"\^§([^"]*)"/g, '"$1"'), clef);
 }
 
@@ -113,12 +115,18 @@ function fixAccidentals(src, out, s) {
   return fixes.reduceRight((abc, f) => abc.slice(0, f.at) + f.txt + abc.slice(f.at + f.len), out);
 }
 
-// Tonarten eine None (= einen Ganzton) tiefer, mit Vorzeichen – nur für shift -14 (das einzige, was es gibt)
+// Tonarten eine None (= einen Ganzton) tiefer, mit Vorzeichen – für shift -14 und -26 (Tuba)
 const KEY_DOWN = {
   'C-Dur': 'B-Dur', 'F-Dur': 'Es-Dur', 'G-Dur': 'F-Dur', 'D-Dur': 'C-Dur', 'B-Dur': 'As-Dur', 'A-Dur': 'G-Dur',
   'Es-Dur': 'Des-Dur', 'As-Dur': 'Ges-Dur', 'Des-Dur': 'Ces-Dur', 'E-Dur': 'D-Dur', 'c-Moll': 'b-Moll', 'a-Moll': 'g-Moll', 'd-Moll': 'c-Moll', 'e-Moll': 'd-Moll', 'g-Moll': 'f-Moll', 'h-Moll': 'a-Moll',
 };
+// Waldhorn in F (seit 0.88.0, shift 5): eine Quarte höher
+const KEY_HORN = {
+  'C-Dur': 'F-Dur', 'F-Dur': 'B-Dur', 'G-Dur': 'C-Dur', 'D-Dur': 'G-Dur', 'B-Dur': 'Es-Dur', 'A-Dur': 'D-Dur', 'Es-Dur': 'As-Dur',
+  'As-Dur': 'Des-Dur', 'Des-Dur': 'Ges-Dur', 'E-Dur': 'A-Dur', 'c-Moll': 'f-Moll', 'a-Moll': 'd-Moll', 'd-Moll': 'g-Moll', 'e-Moll': 'a-Moll', 'g-Moll': 'c-Moll', 'h-Moll': 'e-Moll',
+};
 const SIGNS = {
+  'A-Dur': '3 ♯ (fis, cis, gis)', 'e-Moll': '1 ♯ (fis)',
   'C-Dur': 'keine', 'F-Dur': '1 ♭ (b)', 'B-Dur': '2 ♭ (b, es)', 'Es-Dur': '3 ♭ (b, es, as)', 'As-Dur': '4 ♭ (b, es, as, des)',
   'Des-Dur': '5 ♭ (b, es, as, des, ges)', 'Ges-Dur': '6 ♭ (b, es, as, des, ges, ces)', 'Ces-Dur': '7 ♭', 'b-Moll': '5 ♭ (b, es, as, des, ges)', 'G-Dur': '1 ♯ (fis)', 'D-Dur': '2 ♯ (fis, cis)',
   'a-Moll': 'keine', 'd-Moll': '1 ♭ (b)', 'g-Moll': '2 ♭ (b, es)', 'c-Moll': '3 ♭ (b, es, as)', 'f-Moll': '4 ♭ (b, es, as, des)',
@@ -146,6 +154,6 @@ export function shownInfo(song) {
   // Bass-Stimme der Duette (seit 0.66.0): steht schon klingend im Bassschlüssel (clef=) – nichts verschieben, wie showAbc
   if (!instShift() || /clef=/.test(song.abc || '')) return { key: song.key, signs: song.signs, range: song.range };
   const m = /^([A-Ha-h](?:is|es|s)?-(?:Dur|Moll))(.*)$/.exec(song.key || '');
-  const key = m && KEY_DOWN[m[1]] ? KEY_DOWN[m[1]] : song.key;
+  const key = (m && (instShift() > 0 ? KEY_HORN : KEY_DOWN)[m[1]]) || song.key;
   return { key, signs: SIGNS[key] || song.signs, range: shownRange(song.range) };
 }

@@ -2,7 +2,7 @@
 // Jeder Messpunkt („Frame“): { t: performance.now(), rms, hz | null, midi | null (notiert, nach Transposition) }.
 // Zum Testen ohne Trompete gibt es eine Simulation (sim), die Töne nur in den Analyser schickt – nie in den Lautsprecher.
 
-import { yin, rms, midiFromHz } from './pitch.js';
+import { yin, rms, midiFromHz, windowFor } from './pitch.js';
 import { playClick } from './click.js';
 
 const FFT = 2048;   // bei 48 kHz ≈ 43 ms Signal pro Messung
@@ -82,7 +82,9 @@ export async function createListener(opts = {}) {
   // Safari kann resume() ohne Fingertipp ewig offen lassen – höchstens eine Sekunde warten
   if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
   const analyser = ctx.createAnalyser();
-  analyser.fftSize = FFT;
+  // Tuba (seit 0.88.0): Für 41 Hz reichen 2048 Punkte nicht – YIN braucht zwei Perioden des tiefsten Tons. Alle anderen wie bisher.
+  const need = Math.max(FFT, windowFor(ctx.sampleRate, opts.minHz || 100));
+  analyser.fftSize = need > FFT ? FFT * 2 : FFT;
   analyser.smoothingTimeConstant = 0;
   // Eingang: Mikrofon bzw. Simulation → input → Analyser (seit 0.54.0 ein eigener Knoten, damit die Akkord-Erkennung
   // einen zweiten, feineren Analyser anhängen kann)
@@ -110,7 +112,8 @@ export async function createListener(opts = {}) {
     ctx.createMediaStreamSource(stream).connect(input);   // nicht an die Lautsprecher!
   }
 
-  const buf = new Float32Array(FFT);
+  const full = new Float32Array(analyser.fftSize);
+  const buf = full.subarray(full.length - Math.min(need, full.length));   // nur die jüngsten Messwerte
   const subs = new Set();
   let raf = 0;
   let a4 = opts.a4 || 440;
@@ -126,7 +129,7 @@ export async function createListener(opts = {}) {
   let recDest = null;     // nur Simulation: Ziel, aus dem die Aufnahme liest       // Mindestlautstärke für einen Ton, passt sich dem Raum an (setNoiseFloor)
 
   function measure() {
-    analyser.getFloatTimeDomainData(buf);
+    analyser.getFloatTimeDomainData(full);
     const level = rms(buf);
     let hz = null, midi = null;
     if (level >= gate) {
@@ -228,7 +231,7 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
   // Obertöne: Trompete mit schwachem Grundton, Posaune mit kräftigerem Grundton und weniger hohen Obertönen
   // Klarinette (seit 0.39.0): kräftige ungerade Obertöne, gerade fast weg (zylindrisches Rohr)
   // Cello (seit 0.45.0): gestrichene Saite, alle Obertöne, langsam schwächer (wie ein Sägezahn)
-  const amps = opts.timbre === 'posaune' || opts.timbre === 'tenorhorn' ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04]
+  const amps = ['posaune', 'ventilposaune', 'tenorhorn', 'bariton', 'tuba', 'waldhorn'].includes(opts.timbre) ? [0.6, 1, 0.85, 0.6, 0.4, 0.25, 0.15, 0.1, 0.06, 0.04]
     : opts.timbre === 'cello' ? [1, 0.7, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.08]
     // Gitarre (seit 0.53.0): gezupfte Nylonsaite, kräftiger Grundton, Obertöne fallen schnell ab
     : opts.timbre === 'gitarre' ? [1, 0.6, 0.35, 0.25, 0.15, 0.1, 0.06, 0.04, 0.02, 0.01]

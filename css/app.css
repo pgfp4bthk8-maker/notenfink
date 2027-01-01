@@ -89,13 +89,20 @@ button.card { font: inherit; text-align: left; cursor: pointer; color: inherit; 
 .new-profile input:focus { outline: none; border-color: var(--orange); }
 /* Instrumenten-Kacheln (seit 0.52.0, Icons aus inst-icons.js) */
 .new-profile .inst-pick { flex-basis: 100%; }
-.inst-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.inst-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.inst-group { margin: 14px 0 6px; text-align: center; font-size: 15px; color: var(--muted); }
+.inst-notes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin-top: 14px; }
+.inst-notes:empty { display: none; }
+.inst-notes-lbl { font-weight: 700; }
+.inst-pick .inst-info { max-width: 560px; margin: 12px auto 4px; text-align: center; }
 .inst-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 96px; padding: 8px 3px; border-radius: 16px;
   border: 3px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; font-size: 15px; line-height: 1.15; cursor: pointer; }
 .inst-tile.on { border-color: var(--orange); background: var(--soft); }
 .inst-tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .inst-sub { font-weight: 400; font-size: 13.5px; color: var(--muted); }
-.inst-pick.small { justify-content: flex-start; gap: 6px; }
+.inst-pick.small .inst-row, .inst-pick.small .inst-notes { justify-content: flex-start; gap: 6px; }
+.inst-pick.small .inst-notes { margin-top: 8px; }
+.inst-pick.small .seg button { padding: 10px 14px; font-size: 15px; }
 .inst-pick.small .inst-tile { flex-direction: row; width: auto; padding: 3px 10px 3px 4px; gap: 6px; border-radius: 999px; font-size: 14px; }
 .inst-pick.small .inst-sub { font-size: 13.5px; }
 .inst-icon { flex: none; vertical-align: middle; }

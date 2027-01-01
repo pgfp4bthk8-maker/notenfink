@@ -41,6 +41,57 @@ const DRAW = {
       <ellipse cx="84" cy="36" rx="3" ry="20" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
     </g>`,
   },
+  // Flügelhorn (seit 0.88.0): wie die Trompete, aber kürzer, weiteres Rohr und großer Schallbecher
+  fluegelhorn: {
+    bg: '#fbe3ee',
+    svg: `<g transform="rotate(-12 50 50)">
+      ${tube('M26 50 L26 62 Q26 74 38 74 L56 74 Q66 74 66 64 L66 52', 6)}
+      ${tube('M16 44 L64 44', 5)}
+      ${mouthpiece(6, 44)}
+      ${valve(34, 36, 26)}${valve(44, 36, 26)}${valve(54, 36, 26)}
+      ${brass('M58 39 L66 38 Q82 34 92 18 L92 76 Q82 58 68 53 L58 51 Z')}
+      <path d="M67 41 Q81 37 89 26" stroke="${BH}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="92" cy="47" rx="4" ry="29" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+    </g>`,
+  },
+  // Waldhorn (seit 0.88.0): kreisrund gewunden, drei Drehventile mit Hebeln in der Mitte, großer Schallbecher unten rechts
+  waldhorn: {
+    bg: '#ffeccc',
+    svg: `${tube('M62 74 A30 30 0 1 1 74 50', 6.5)}
+      ${tube('M58 62 A19 19 0 1 1 64 50', 4.2)}
+      ${tube('M22 32 L10 20', 3)}
+      <g transform="rotate(45 7 17)">${mouthpiece(1, 17)}</g>
+      ${[36, 45, 54].map((x) => `<path d="M${x} 50 L${x - 3} 35" stroke="${BD}" stroke-width="2" stroke-linecap="round"/><ellipse cx="${x - 3}" cy="34" rx="3.8" ry="2.2" fill="#fff" stroke="${BD}" stroke-width="1.1"/>
+        <circle cx="${x}" cy="51" r="4.6" fill="${BR}" stroke="${BD}" stroke-width="1.4"/><circle cx="${x}" cy="51" r="1.6" fill="${BH}"/>`).join('')}
+      ${brass('M40 77 Q56 80 64 70 Q72 60 90 50 L96 90 Q80 84 68 86 Q52 90 40 84 Z')}
+      <path d="M48 80.4 Q60 80 67 72" stroke="${BH}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="92.5" cy="70" rx="5" ry="20" transform="rotate(-8 92.5 70)" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+      <ellipse cx="93" cy="70" rx="2.4" ry="13" transform="rotate(-8 93 70)" fill="${BD}" opacity=".45"/>`,
+  },
+  // Tuba (seit 0.88.0): groß und breit, weiter Schallbecher nach oben, dickes Rohr
+  tuba: {
+    bg: '#dfe9d2',
+    svg: `${tube('M68 44 L68 70 Q68 91 47 91 Q25 91 25 70 L25 46 Q25 36 33 36', 11)}
+      ${tube('M56 60 L56 72 Q56 80 47 80 Q38 80 38 72 L38 68', 5)}
+      ${tube('M34 44 L17 32', 3.2)}
+      <g transform="rotate(32 12 29)">${mouthpiece(6, 29)}</g>
+      ${brass('M38 7 L96 7 Q81 17 76 32 L74 60 L62 60 L60 32 Q54 17 38 7 Z')}
+      <path d="M62.5 32 Q58 19 46 11" stroke="${BH}" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+      <ellipse cx="67" cy="7" rx="29" ry="5" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+      ${valve(36, 46, 20)}${valve(45, 46, 20)}${valve(54, 46, 20)}`,
+  },
+  // Ventilposaune (seit 0.88.0): Posaunen-Form, statt des Zugs drei Ventile
+  ventilposaune: {
+    bg: '#ffe2dc',
+    svg: `<g transform="rotate(-10 50 50)">
+      ${tube('M24 72 L88 72 Q94 72 94 66 Q94 60 88 60 L14 60 Q8 60 8 54 L8 42 Q8 36 14 36 L52 36', 4)}
+      ${mouthpiece(14, 72)}
+      ${valve(36, 54, 24)}${valve(45, 54, 24)}${valve(54, 54, 24)}
+      ${brass('M50 32 L56 32 Q70 30 84 16 L84 56 Q70 42 56 40 L50 40 Z')}
+      <path d="M56 34 Q70 32 81 22" stroke="${BH}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="84" cy="36" rx="3" ry="20" fill="${BR}" stroke="${BD}" stroke-width="1.4"/>
+    </g>`,
+  },
   klarinette: {
     bg: '#fde6d2',
     svg: `<g transform="rotate(38 50 50)">
@@ -217,11 +268,15 @@ const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b
   <circle cx="73.9" cy="77.6" r="3.5" fill="#2b2b2b"/>
   <circle cx="91" cy="74.4" r="1.7" fill="#2b2b2b"/><circle cx="91" cy="81.4" r="1.7" fill="#2b2b2b"/>`;
 
-export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
+// Bariton (seit 0.88.0): gebaut wie das Tenorhorn, nur weiter – dieselbe Zeichnung, etwas größer, anderer Kreis
+DRAW.bariton = { bg: '#e3e6fb', svg: `<g transform="translate(51 50) scale(1.07) translate(-51 -51)">${DRAW.tenorhorn.svg}</g>` };
+
+export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'bariton', 'ventilposaune', 'fluegelhorn', 'waldhorn', 'tuba', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
 
 export function instIcon(choice, size = 64) {
-  const bass = choice === 'posaune:bass';
-  const d = DRAW[bass ? 'posaune' : choice] || DRAW.trompete;
+  // 'posaune:bass' → Posaune mit Bassschlüssel-Schild; 'euphonium:violin' ohne Schild
+  const [id, notes] = String(choice || '').split(':'), bass = notes === 'bass';
+  const d = DRAW[id] || DRAW.trompete;
   return `<svg class="inst-icon" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
     <circle cx="50" cy="50" r="48" fill="${d.bg}"/>${d.svg}${bass ? BASS_BADGE : ''}</svg>`;
 }

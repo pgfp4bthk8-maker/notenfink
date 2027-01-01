@@ -41,7 +41,7 @@ export function viewPrint(root, env) {
   function draw() {
     $('#pr-title').textContent = both ? duet.title : song.title;
     const abc = showAbc(chordsForDisplay(both ? duet.abc : song.abc,
-      { show: chords, steps: song.clef === 'bass' ? 0 : instShift(), notation: settings.notation }));
+      { show: chords, steps: song.clef ? 0 : instShift(), notation: settings.notation }));
     const el = $('#pr-notes');
     el.innerHTML = '';
     window.ABCJS.renderAbc(el, abc, {
