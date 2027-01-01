@@ -97,3 +97,47 @@ export function judgeTaps(task, taps, tolMs) {
   // Ein Tipp daneben gehört meist zu einem verpassten Schlag; nur was darüber hinausgeht, zieht ab
   return { total: want.length, ok: Math.max(0, hit - Math.max(0, extra - missed)), extra, marks };
 }
+
+// ---------- Ein Lied nach dem Dirigenten spielen (seit 0.103.0) ----------
+// Der Player rechnet jede Zeit des Lieds (gleichmäßiges Tempo) über diese Karte um: Cursor, Bewertung und Zählzeiten folgen dann
+// dem Dirigenten. Schläge zählen ab dem ersten Zählschlag; der Zähl-Takt (mit Auftakt) bleibt im Grundtempo.
+export const CONDUCT_MODES = [['', 'Aus'], ['ruhig', 'Ruhig'], ['lebendig', 'Lebendig']];
+/**
+ * count = Schläge je Takt, beatMs = Schlag im Grundtempo, lead = Schläge bis zum ersten Ton (Auftakt: weniger als count),
+ * notes = [{ start, end }] der klingenden Töne in ms ab dem ersten Ton (Grundtempo), endMs = Ende des Lieds.
+ * → { beats: [{ t, ms, b, hold?, last? }] (ms ab dem ersten Zählschlag), at(ms ab erstem Ton) → ms ab erstem Ton, beatOf(ms) → Schläge seit dem ersten Ton }
+ */
+export function conductSong({ count, beatMs, lead, notes, endMs, mode }, rnd = Math.random) {
+  const wild = mode === 'lebendig', total = Math.max(count + 1, Math.ceil(lead + endMs / beatMs - 0.02)), bars = Math.ceil((total - count) / count);
+  // alle vier Takte ein neues Tempo, dazwischen gleitend; im letzten Takt langsamer
+  const choice = wild ? [0.82, 0.94, 1.1, 1.2] : [0.93, 1, 1.07];
+  let now = 1;
+  const speed = Array.from({ length: bars + 1 }, (_, i) => {
+    if (i && i % 4 === 0) { const other = choice.filter((x) => Math.abs(x - now) > 0.04); now = other[Math.floor(rnd() * other.length)]; }
+    return bars > 2 && i >= bars - 1 ? now * (wild ? 0.74 : 0.86) : now;
+  });
+  // Fermate nur auf einem Ton, der bis zum Ende seines letzten Schlags klingt und keinen Nachbarn in diesem Schlag hat
+  let holdAt = -1;
+  if (wild && bars >= 5) {
+    const near = (x) => Math.abs(x - Math.round(x)) < 0.02;
+    const can = notes.map((n) => ({ a: lead + n.start / beatMs, z: lead + n.end / beatMs })).filter((n) => near(n.z) && Math.round(n.z) - 1 >= n.a - 0.02)
+      .map((n) => ({ k: Math.round(n.z) - 1, len: n.z - n.a, bar: (Math.round(n.z) - 1 - count) / count })).filter((n) => n.bar >= 2 && n.bar < bars - 1.5);
+    const most = Math.max(0, ...can.map((n) => n.len)), best = can.filter((n) => n.len >= most - 0.1);
+    if (best.length) holdAt = best[Math.floor(rnd() * best.length)].k;
+  }
+  const beats = [];
+  let t = 0;
+  for (let k = 0; k < total; k++) {
+    const at = (k - count) / count, i = Math.max(0, Math.floor(at)), f = Math.max(0, at - i);
+    const ms = k < count ? beatMs : beatMs / (speed[i] + ((speed[i + 1] ?? speed[i]) - speed[i]) * f);
+    beats.push({ t, ms: k === holdAt ? ms * 2.8 : ms, b: k % count, ...(k === holdAt ? { hold: ms } : {}) });
+    t += beats[k].ms;
+  }
+  beats[total - 1].last = true;
+  const time = (x) => { const k = Math.max(0, Math.min(total - 1, Math.floor(x + 1e-6))); return beats[k].t + (x - k) * beats[k].ms; };
+  const zero = time(lead);
+  return {
+    beats, at: (ms) => time(lead + ms / beatMs) - zero,
+    beatOf(ms) { const x = ms + zero; let k = 0; while (k < total - 1 && beats[k + 1].t <= x) k++; return k + (x - beats[k].t) / beats[k].ms - lead; },
+  };
+}

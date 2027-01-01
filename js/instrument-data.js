@@ -40,6 +40,10 @@ const newReed = ['blattneu', 'monat', 'Blatt prüfen und wechseln', 'Hat es eine
 const cork = (where) => ['kork', 'monat', `Kork fetten (${where})`, 'Ganz wenig Korkfett mit dem Finger verteilen, wenn es beim Zusammenstecken schwer geht.'];
 const reedMouth = ['mundstueck', 'woche', 'Mundstück ausspülen', 'Nur lauwarmes Wasser, heißes verzieht das Material. Mit einem weichen Tuch trocknen, nicht mit der Bürste kratzen.'];
 const padsCare = ['polster', 'mal', 'Feuchte Polster trocknen', 'Klebt oder schmatzt eine Klappe, leg ein Stück saugfähiges Papier darunter, drück kurz zu und lass wieder los. Nicht ziehen.'];
+const REED2 = (x, y) => ['Rohr', x, y, 'Zwei dünne Blätter aus Schilf, die aufeinander liegen. Sie schwingen gegeneinander, wenn du bläst. Die Lippen halten es ganz sanft.'];
+const reedSoak = ['Rohr ein paar Minuten in Wasser stellen', 'Ein trockenes Rohr schwingt nicht und bricht leicht. Ein kleines Glas mit etwas Wasser reicht.'];
+const reed2Care = ['rohr', 'mal', 'Rohr abnehmen und trocknen', 'Das Wasser vorsichtig herausblasen und das Rohr in sein Kästchen mit Luftlöchern stecken. In einer dichten Dose schimmelt es.'];
+const newReed2 = ['rohrneu', 'monat', 'Rohre prüfen', 'Ist die Spitze beschädigt oder geht der Ton schwer los? Dann ein anderes nehmen. Hab immer mindestens zwei gute dabei.'];
 const woodShop = ['werkstatt', 'jahr', 'In die Werkstatt bringen', 'Dort werden Polster und Klappen geprüft. Verbogene Klappen nie selbst zurückbiegen.', 'e'];
 const sax = (dx) => ({
   parts: [['Mundstück', 19 + dx, 18, 'Sitzt auf dem Kork des S-Bogens. Wie weit du es aufsteckst, entscheidet über die Stimmung: weiter drauf klingt höher.'], REED(12 + dx, 25),
@@ -111,6 +115,18 @@ export const INFO = {
       ['zapfen', 'woche', 'Steckverbindungen sauber wischen', 'Nur mit einem trockenen Tuch. Fett braucht die Querflöte hier nicht, es sammelt Schmutz.'], ['mundloch', 'woche', 'Mundlochplatte säubern', 'Mit einem leicht feuchten Tuch abwischen und trocknen.'], woodShop],
     never: 'Kein Silberputzmittel und kein Silbertauchbad: Das zerstört die Polster. Und nicht an der kleinen Kappe am Kopfende drehen, sie hält den Stimmkork.' },
   altsaxofon: sax(0), tenorsaxofon: sax(0),
+  oboe: { parts: [REED2(14, 21), ['Oberstück', 37, 41, 'Hier spielt die linke Hand. Die kleinen Oktavklappen helfen bei den hohen Tönen.'], ['Unterstück', 62, 60, 'Hier spielt die rechte Hand. Der Daumen trägt am Halter hinten das Gewicht.'],
+      ['Klappen', 46, 48, 'Viele kleine Klappen hängen zusammen: Ein Finger bewegt oft zwei. Deshalb nie fest um die Mechanik greifen.'], ['Schallbecher', 84, 76, 'Das runde Ende. Er gehört vor allem zu den tiefsten Tönen.']],
+    build: [reedSoak, ['Schallbecher auf das Unterstück stecken', 'Mit kleinen Drehungen, nicht kippen.'], ['Ober- und Unterstück zusammenstecken', 'Langsam drehen und die kleinen Verbindungshebel genau übereinander bringen. Sie verbiegen leicht.'],
+      ['Warme Luft durchblasen', 'Eine kalte Oboe aus Holz langsam in den Händen anwärmen, dann reißt sie nicht.'], ['Rohr ganz hineinstecken', 'Zuletzt und nur am Kork anfassen, die Spitze ist sehr empfindlich.']],
+    care: [reed2Care, ['durchziehen', 'mal', 'Trocken durchziehen', 'Ein dünnes Tuch für Oboen langsam durchziehen. Bleibt es stecken, nicht ziehen, sondern Hilfe holen.'], padsCare, wipe, newReed2, cork('Zapfen'), woodShop],
+    never: 'Eine neue Holzoboe nie lange am Stück spielen und nie kalt kräftig anblasen. Sie kann reißen. Und an den kleinen Schrauben dreht nur die Werkstatt.' },
+  fagott: { parts: [REED2(15, 26), ['S-Bogen', 33, 35, 'Das dünne, gebogene Metallrohr. Es hat ein winziges Loch, das der linke Daumen mit der Pianoklappe schließt.'], ['Flügel', 48, 50, 'Das kurze Stück neben dem langen Rohr. Hier liegen die drei Finger der linken Hand.'],
+      ['Bassröhre', 57, 42, 'Das lange Rohr nach oben. Hier arbeitet vor allem der linke Daumen.'], ['Stiefel', 53, 80, 'Hier macht das Rohr einen Knick und läuft wieder nach oben. Unten sammelt sich das Wasser.'], ['Schallstück', 57, 9, 'Das obere Ende. Hier kommen die tiefsten Töne heraus.']],
+    build: [reedSoak, ['Sitzgurt auf den Stuhl legen', 'Auf ihm hängt das Gewicht, nicht an deinen Händen.'], ['Flügel in den Stiefel stecken', 'Mit kleinen Drehungen, nie mit Druck auf die Klappen.'], ['Bassröhre daneben einstecken', 'Flügel und Bassröhre liegen genau nebeneinander.'],
+      ['Schallstück aufsetzen', 'Die Klappe daran muss auf die Verbindung passen.'], ['S-Bogen vorsichtig einstecken', 'Nah am Kork anfassen und drehen. Zu viel Kraft verbiegt ihn.'], ['Rohr aufstecken', 'Zuletzt, es steckt nur locker auf dem S-Bogen.']],
+    care: [reed2Care, ['wasser', 'mal', 'Wasser ausleeren', 'S-Bogen abnehmen und ausblasen. Den Stiefel auskippen und mit dem Tuch durchziehen, das Gewicht zuerst.'], padsCare, wipe, ['sbogen', 'monat', 'S-Bogen säubern', 'Mit lauwarmem Wasser und der passenden dünnen Bürste durchputzen.', 'e'], newReed2, cork('Zapfen'), woodShop],
+    never: 'Das Fagott nie ohne Ständer abstellen und nie am S-Bogen hochheben.' },
   blockfloete: { parts: [['Schnabel', 20, 24, 'Hier bläst du hinein, ganz sanft. Nur die Lippen halten ihn, nicht die Zähne.'], ['Fenster', 31, 33, 'Hier trifft die Luft auf eine scharfe Kante und der Ton entsteht. Niemals mit dem Finger oder einem Stift hineingehen.'],
       ['Mittelstück', 50, 50, 'Hier liegen die Grifflöcher. Die linke Hand ist oben, die rechte unten.'], ['Daumenloch', 43, 36, 'Es ist hinten, im Bild nicht zu sehen. Für hohe Töne öffnet der linke Daumen es nur einen Spalt.'], ['Fußstück', 82, 79, 'Lässt sich drehen, damit der kleine Finger das letzte Loch gut erreicht.']],
     build: [['Kopfstück in der Hand oder Hosentasche anwärmen', 'Eine kalte Flöte wird innen nass und klingt heiser.'], ['Kopf- und Mittelstück zusammendrehen', 'Mit kleinen Drehungen, gerade halten.'], ['Fußstück anstecken', 'Ist deine Flöte aus einem Stück, fällt das weg.'],

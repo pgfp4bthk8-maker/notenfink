@@ -1,7 +1,8 @@
-// Seite #/import (seit 0.81.0): MusicXML-Datei auswählen → Stimme wählen → ansehen → als eigenes Stück übernehmen.
+// Seite #/import (seit 0.81.0; MIDI, Guitar Pro und TAB seit 0.103.0): Datei auswählen oder TAB einfügen → Stimme wählen → ansehen → als eigenes Stück übernehmen.
 // Umwandlung in js/musicxml.js. Die Datei wird nur auf dem Gerät gelesen, das Stück bleibt in „Meine Stücke“.
 
 import { openScore, listVoices, readVoice, adaptPiece } from './musicxml.js';
+import { readTab, scoreDoc } from './score-import.js';
 import { pieceAbc, isBar, keyById, keyRange, trebleKind } from './pieces.js';
 import { cleanPiece, addShared } from './share.js';
 import { rawNoteName } from './pitch.js';
@@ -13,7 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
  *        dative („deiner Trompete“), mutate }
  */
 export function viewImport(root, env) {
-  let doc = null, voices = [], at = 0, asFile = false, result = null, gone = false;
+  let doc = null, voices = [], at = 0, asFile = false, result = null, gone = false, tab = '', tabMeter = '4/4';
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Liederliste">‹ Lieder</a>
@@ -21,13 +22,25 @@ export function viewImport(root, env) {
     </header>
     <main class="settings">
       <section class="panel">
-        <h2>🎼 Datei aus einem Notenprogramm</h2>
-        <p class="muted">Notenprogramme wie MuseScore, Sibelius oder Finale können Noten als <b>MusicXML</b> exportieren
-          (Dateien mit .musicxml, .xml oder .mxl). Leg die Datei in „Dateien“ ab und wähle sie hier aus. Fotos und PDFs gehen nicht.</p>
+        <h2>🎼 Datei öffnen</h2>
+        <p class="muted">Leg die Datei in „Dateien“ ab und wähle sie hier aus.</p>
+        <ul class="muted im-kinds">
+          <li><b>MusicXML</b> aus Notenprogrammen wie MuseScore oder Sibelius (.musicxml, .xml, .mxl). Am genauesten.</li>
+          <li><b>MIDI</b> (.mid). Die Notenlängen werden gerundet.</li>
+          <li><b>Guitar Pro</b> (.gp, .gpx, .gp5, .gp4, .gp3).</li>
+        </ul>
+        <p class="muted">Fotos und PDFs gehen nicht.</p>
         <div class="btn-row"><label class="btn" for="im-file">Datei auswählen …</label><input id="im-file" type="file" hidden></div>
         <p class="note-msg" id="im-msg" role="status" hidden></p>
         <p class="muted small">Die Noten bleiben nur auf diesem Gerät. Importiere nur Dateien, die du benutzen darfst: selbst geschriebene,
           gemeinfreie oder solche, für die du die Erlaubnis hast.</p>
+      </section>
+      <section class="panel">
+        <h2>🎸 TAB einfügen</h2>
+        <p class="muted">Gitarren- oder Bass-Tabulatur als Text: Zeilen mit Strichen und Bundzahlen. Notenlängen stehen in einer TAB nicht, Notenfink schätzt sie aus den Abständen.</p>
+        <textarea id="im-tab" class="im-tab" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="TAB als Text" placeholder="e|-----------------|&#10;H|-1---1-3---1-----|&#10;G|-----------------|&#10;D|-----------------|&#10;A|-----------------|&#10;E|-----------------|"></textarea>
+        <div class="btn-row"><button class="btn" id="im-tab-go" type="button">TAB lesen</button></div>
+        <p class="note-msg" id="im-tab-msg" role="status" hidden></p>
       </section>
       <section class="panel" id="im-box" hidden></section>
     </main>`;
@@ -59,6 +72,7 @@ export function viewImport(root, env) {
     }
     box.hidden = false;
     box.innerHTML = `
+      ${tab ? `<div class="im-field">Takt <div class="seg" id="im-meter">${['4/4', '3/4', '2/4', '6/8'].map((m) => `<button type="button" data-m="${m}" class="${m === tabMeter ? 'on' : ''}">${m}</button>`).join('')}</div></div>` : ''}
       ${voices.length > 1 ? `<label class="im-field">Welche Stimme? <select id="im-voice">${voices.map((v, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${esc(v.name)} – ${v.notes} Noten</option>`).join('')}</select></label>` : ''}
       ${error ? `<p class="note-msg">${esc(error)}</p>` : ''}
       ${choice && !wrongClef ? `<div class="seg" id="im-how"><button type="button" data-file="0" class="${asFile ? '' : 'on'}">Für mein Instrument</button><button type="button" data-file="1" class="${asFile ? 'on' : ''}">Noten wie in der Datei</button></div>
@@ -74,11 +88,22 @@ export function viewImport(root, env) {
       wrap: { minSpacing: 1.5, maxSpacing: 2.4, preferredMeasuresPerLine: 4 }, format: { gchordfont: 'Helvetica 14 bold' } });
   }
 
+  // TAB lesen (auch aus einer Textdatei); scroll = Ergebnis ins Bild holen
+  function takeTab(text, out) {
+    out.hidden = true; doc = null;
+    try { doc = scoreDoc(readTab(text, tabMeter)); voices = listVoices(doc); tab = text; at = 0; asFile = false; } catch (e) { tab = ''; out.textContent = e.message || 'Diese Tabulatur lässt sich nicht lesen.'; out.hidden = false; }
+    draw();
+    if (doc) $('#im-box').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  $('#im-tab-go').addEventListener('click', () => { say(''); takeTab($('#im-tab').value, $('#im-tab-msg')); });
+
   $('#im-box').addEventListener('change', (e) => { if (e.target.id === 'im-voice') { at = Number(e.target.value); asFile = false; draw(); } });
   $('#im-box').addEventListener('click', async (e) => {
     const how = e.target.closest('#im-how button');
     if (how) { const t = $('#im-title').value; asFile = how.dataset.file === '1'; draw(); if ($('#im-title')) $('#im-title').value = t; return; }
-    if (e.target.id === 'im-cancel') { doc = null; draw(); say(''); return; }
+    const met = e.target.closest('#im-meter button');
+    if (met) { tabMeter = met.dataset.m; takeTab(tab, $('#im-tab-msg')); return; }
+    if (e.target.id === 'im-cancel') { doc = null; tab = ''; draw(); say(''); return; }
     if (e.target.id !== 'im-take' || !result) return;
     e.target.disabled = true;
     const piece = cleanPiece({ ...result, title: $('#im-title').value });
@@ -89,10 +114,11 @@ export function viewImport(root, env) {
   $('#im-file').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    say(''); doc = null; draw();
+    say(''); $('#im-tab-msg').hidden = true; doc = null; tab = ''; draw();
     try {
       const next = await openScore(await f.arrayBuffer());
       if (gone) return;
+      if (next.tab) { takeTab(next.tab, $('#im-msg')); e.target.value = ''; return; }
       voices = listVoices(next);
       if (!voices.length) throw new Error('In dieser Datei stehen keine Noten mit Tonhöhe.');
       doc = next; at = 0; asFile = false;

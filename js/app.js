@@ -7,7 +7,7 @@
 // Zum Testen ohne Trompete: an die Adresse ?sim (richtig gespielt) oder ?sim=fehler anhängen, z. B. #/lied/stille-nacht?sim
 // (?sim=spaet: hinkt wie ein Kind immer weiter hinter dem Ball her, Töne richtig – für die mitlaufende Bewertung)
 
-import { SONGS, GROUPS, songById, songProgram } from './songs.js';
+import { SONGS, GROUPS, songById, songProgram, meterBeats } from './songs.js';
 import { DUETS, duetOf, duetSong, duetTitle, voiceId, otherVoice, VOICES, TRIO, pairAbc, duetBass, voiceAbc, playsBass, bassName } from './duets.js';
 import { orchestraFor, introAbc, orchestraAbc, orchestraPan } from './orchestra.js';
 import { createPlayer } from './player.js';
@@ -41,7 +41,8 @@ import { viewEar } from './ear-view.js';
 import { viewBlitz } from './blitz-view.js';
 import { viewInstrument, instGameTitle, instGameHref, partsId, aboutTitle } from './instrument-view.js';
 import { mapHtml, wireMap } from './path-map.js';
-import { viewConductor, conductTitle, conductHref, conductStars } from './conductor.js';
+import { CONDUCT_MODES, FIGURES } from './conduct.js';
+import { startConductor, viewConductor, conductTitle, conductHref, conductStars } from './conductor.js';
 import { viewSigns, signTitle, loudTip, SIGN_QUIZ } from './signs.js';
 import { attachPatternPlay } from './pattern-play.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
@@ -71,13 +72,14 @@ import { viewChordTest } from './chord-view.js';
 import { colorTime, COLOR_TIMES, COLOR_HELP } from './reveal.js';
 import { attachChordTap } from './chord-tap.js';
 import { viewPlacement, wantsPlacement } from './placement.js';
-import { STRUM_STAGES, patternHtml, patternArrows } from './strum.js';
+import { STRUM_STAGES, stageKind, patternHtml, patternArrows } from './strum.js';
 import { gripSeg, wireGrips, viewAccompany, viewAccStages, viewStrumStages, accSongs, accTitle, ACC_SONG_PREFIX } from './acc-view.js';
 import { viewSheet } from './sheet-view.js';
 import { cleanSheet } from './chord-sheet.js';
 import { ACC_STAGES, accExplain, accState, accExerciseId, accProgress, setAccStage, strumState, strumExerciseId, strumProgress, setStrumStage, setFullGrips, ACC_UNLOCK_RUNS } from './accompany.js';
 import { chordSvg, shapeById, createStrummer } from './guitar-chords.js';
 import { viewPiano } from './piano-view.js';
+import { viewPianoSheet } from './piano-chords.js';
 import { keyName } from './piano-sheet.js';
 import { createTapListener } from './tap.js';
 import { viewShare } from './share.js';
@@ -94,7 +96,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.102.0';
+export const APP_VERSION = '0.103.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,6 +234,7 @@ const PHONES_OWN = 0.45;   // Kopfhörer: eigene Stimme so leise im Verhältnis 
 // Tempo je Lied in Prozent (TEMPO_MIN/MAX/STEP aus settings.js). Seit 0.57.0 je Profil auf dem Gerät gemerkt
 // (songTempo/saveSongTempo, Issue #3) – vorher nur in der Sitzung, nach dem Beenden der Web-App wieder 85 %.
 const TEMPO_START = 85;   // Start 85 % (Wunsch des Nutzers 04.12.2026, vorher 60 %)
+const condOf = new Map();   // Lied nach dem Dirigenten: '' | 'ruhig' | 'lebendig' (seit 0.103.0, nur in dieser Sitzung)
 const tapOf = new Map();    // Rhythmus tippen je Lied an/aus (seit 0.27.0, nur in dieser Sitzung)
 // Zweistimmige Stücke (seit 0.39.0): 'allein' | 'mit' (App spielt die andere Stimme) | 'zusammen' (zwei Spieler), je Stück
 const duetModeOf = new Map();
@@ -465,6 +468,15 @@ function placeDuet(x) {
 }
 const newMark = (x) => (x.neu ? ` · <b class="new-tone">${esc(x.neu)}</b>` : '');
 // Alle Stücke einer Lernpfad-Stufe für die Stufen-Seite (seit 0.81.0) → [{ id, title, key, abc, neu }]
+// Lieder zum Spielen nach dem Dirigenten (seit 0.103.0): bis zu sechs bekannte, die schwersten zuerst
+function conductSongs() {
+  const p = currentProfile(), d = getState();
+  if (!p || isDrums()) return [];
+  const u = unlockedStage(p), all = songItems(d).filter((x) => !['acc', 'duo', 'trio', 'meine', 'drum'].includes(x.group) && x.stage <= u);
+  const list = all.sort((a, b) => b.stage - a.stage || a.title.localeCompare(b.title, 'de')).slice(0, 6).map((x) => ({ id: x.id, title: x.title, sub: `ab Stufe ${x.stage}` }));
+  const own = exerciseId(currentStage(p), 'blatt');
+  return [{ id: own, title: 'Vom Blatt', sub: `neue Noten, Stufe ${currentStage(p)}` }].concat(list);
+}
 function stagePieces(n) {
   let list;
   if (isCello() || isGuitar() || ownKeys()) {
@@ -569,14 +581,14 @@ function planSteps(p, d) {
     add('b', { id: b, title: titleOf(b), href: hrefOf(b), text: n === st.unlocked && n < DRUM_STAGES.length ? runs(DRUM_RUNS - drumProgress(d, p.id, n), n + 1) : 'Neue Noten, jedes Mal anders' }, (id) => /^tr-\d+-blatt$/.test(id), 5);
   } else {
     if (!isGuitar()) add('w', { id: WARMUP_ID, title: 'Aufwärmen', href: '#/aufwaermen',
-      text: isCello() ? 'Lockern, stimmen, lange Bogenstriche' : isVoice() ? 'Atmen, summen, lange Töne' : isRecorder() || instrument.wood === 'floete' ? 'Atmen, Kopfstück, stimmen, lange Töne' : 'Atmen, Mundstück, stimmen, lange Töne' }, (id) => id === WARMUP_ID, 5);
+      text: isCello() ? 'Lockern, stimmen, lange Bogenstriche' : isVoice() ? 'Atmen, summen, lange Töne' : isRecorder() || instrument.wood === 'floete' ? 'Atmen, Kopfstück, stimmen, lange Töne' : ['oboe', 'fagott'].includes(instrument.wood) ? 'Atmen, Rohr, stimmen, lange Töne' : 'Atmen, Mundstück, stimmen, lange Töne' }, (id) => id === WARMUP_ID, 5);
     const n = currentStage(p), u = unlockedStage(p), isEx = (id) => /^(ue|pt)-/.test(id);
     const probs = problemNotes(d, p.id).map((x) => x.midi);
     const tried = d.log.some((e) => e.p === p.id && String(e.song).startsWith(`ue-${u}-`));
     const blatt = exerciseId(n, 'blatt'), pt = probs.length ? problemId(probs) : '';
     if (strumming(p)) {   // Schlagen: Muster, Griffwechsel, Lied begleiten (seit 0.89.0)
       const s = strumState(p), m = strumExerciseId(s.stage), a = accExerciseId(accState(p).stage);
-      add('m', { id: m, title: titleOf(m), text: `${esc(STRUM_STAGES[s.stage - 1].title)}: ${patternArrows(s.stage, STRUM_STAGES[s.stage - 1].meter === '3/4' ? 3 : 4)}`, href: hrefOf(m) }, (id) => id.startsWith('sm-'), 4);
+      add('m', { id: m, title: titleOf(m), text: `${esc(STRUM_STAGES[s.stage - 1].title)}: ${patternArrows(s.stage, stageKind(s.stage))}`, href: hrefOf(m) }, (id) => id.startsWith('sm-'), 4);
       add('a', { id: a, title: titleOf(a), text: 'Auf jeden Schlag anschlagen, rechtzeitig umgreifen', href: hrefOf(a) }, (id) => id.startsWith('ak-'), 4);
     } else if (u > n && !tried) add('e', { id: 'neu', title: `Neu: Stufe ${u}`, text: `${esc(STAGES[u - 1].title)} – erst anschauen, dann ausprobieren`, href: `#/stufe/${u}` }, isEx, 5);
     else if (pt && evenDay()) add('e', { id: pt, title: 'Problem-Töne üben', text: `Heute dran: ${probs.map((m) => esc(noteName(m))).join(', ')}`, href: hrefOf(pt) }, isEx, 4);
@@ -672,9 +684,9 @@ function pathModel(p, d) {
       ex: DRUM_TYPES.map((t) => ({ id: drumExerciseId(s.stage, t.id), title: t.title })), main: drumExerciseId(s.stage, 'blatt'), mainName: 'Vom Blatt', runs: DRUM_RUNS, done: drumProgress(d, p.id, s.unlocked) };
   }
   if (strumming(p) && pathMode === 'muster') {
-    const s = strumState(p), id = strumExerciseId(s.stage), x = STRUM_STAGES[s.stage - 1];
+    const s = strumState(p), id = strumExerciseId(s.stage);
     return { stages: STRUM_STAGES, n: s.stage, u: s.unlocked, text: (y) => y.explain[0], pieces: () => [], href: '#/schlagmuster', set: setStrumStage,
-      ex: [{ id, title: 'Schlagmuster' }], main: id, mainName: 'Schlagmuster', runs: ACC_UNLOCK_RUNS, done: strumProgress(d, p.id, s.unlocked), before: patternHtml(s.stage, x.meter === '3/4' ? 3 : 4) };
+      ex: [{ id, title: 'Schlagmuster' }], main: id, mainName: 'Schlagmuster', runs: ACC_UNLOCK_RUNS, done: strumProgress(d, p.id, s.unlocked), before: patternHtml(s.stage, stageKind(s.stage)) };
   }
   if (strumming(p)) {
     const s = accState(p), id = accExerciseId(s.stage);
@@ -861,7 +873,7 @@ function viewSongs() {
   const solo = items.filter((x) => !['acc', 'duo', 'trio', 'meine'].includes(x.group));
   const listHtml = () => {
     const f = songFilter;
-    if (f === 'klavier') return `<p class="muted">${FILTERS[f][1]}</p><div class="sg-rows">${pianoSongs(items).map((x) => `<a class="card sg-row" href="#/klavier/${esc(encodeURIComponent(x.id))}"><span class="sg-text"><span class="card-title">${esc(x.title)}</span><span class="card-meta">klingt in ${esc(x.key)} · ${esc(x.meter)}</span></span></a>`).join('')}</div>`;
+    if (f === 'klavier') return `<p class="muted">${FILTERS[f][1]}</p>${pianoSheets(d)}<h2>Lieder in Notenfink</h2><div class="sg-rows">${pianoSongs(items).map((x) => `<a class="card sg-row" href="#/klavier/${esc(encodeURIComponent(x.id))}"><span class="sg-text"><span class="card-title">${esc(x.title)}</span><span class="card-meta">klingt in ${esc(x.key)} · ${esc(x.meter)}</span></span></a>`).join('')}</div>`;
     if (f === 'dich') {
       // auch höhere Stücke, für die es schon Sterne gibt
       const can = (x) => x.stage <= u || (p && (x.voices || [x]).some((v) => songResult(d, p.id, v.id).stars));
@@ -952,11 +964,14 @@ const isHorn = () => !!instrument.horn;
 const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : trebleKind(x.clef) ? x.clef === instrument.piece : !isCello());
 
 // Eigene Stücke: Wege zum Anlegen (Bereich „Lieder“, Filter „Meine“)
-// Akkordblätter (seit 0.93.0): eigene Blätter zum Begleiten, nur beim Gitarren-Profil
-const sheetCard = '<a class="card add-piece" href="#/akkordblatt"><span class="card-title">🎸 Akkordblatt einfügen</span><span class="card-meta">Text mit Akkorden aus dem Internet oder ChordPro</span></a>';
+// Akkordblätter (seit 0.93.0): eigene Blätter zum Begleiten mit der Gitarre, seit 0.103.0 auch am Klavier (jedes Profil)
+const sheetCard = '<a class="card add-piece" href="#/akkordblatt"><span class="card-title">＋ Akkordblatt einfügen</span><span class="card-meta">Text mit Akkorden aus dem Internet oder ChordPro</span></a>';
+const sheetList = (d) => sheetsOf(d).map((x) => ({ id: x.id, ...cleanSheet(x) })).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+const pianoSheets = (d) => `<h2>Deine Akkordblätter</h2><div class="sg-rows">${sheetList(d).map((x) => `<a class="card sg-row" href="#/klavier/ab-${esc(x.id)}"><span class="sg-text"><span class="card-title">${esc(x.title)}</span>
+      <span class="card-meta">${x.meter}-Takt</span></span></a>`).join('')}</div><div class="cards cs-add">${sheetCard}</div>`;
 function sheetsHtml(p, d, card) {
   if (!isGuitar()) return '';
-  const list = sheetsOf(d).map((x) => ({ id: x.id, ...cleanSheet(x) })).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+  const list = sheetList(d);
   return `${list.length || card ? '<h2>Deine Akkordblätter</h2>' : ''}<div class="sg-rows">${list.map((x) => `<a class="card sg-row" href="#/begleiten/ab-${esc(x.id)}"><span class="sg-text"><span class="card-title">${esc(x.title)}</span>
       <span class="card-meta">${x.meter}-Takt${x.capo ? ` · Kapodaster ${x.capo}. Bund` : ''}</span></span>${p ? `<span class="sg-stars">${starsHtml(songResult(d, p.id, `${ACC_SONG_PREFIX}ab-${x.id}`).stars || 0)}</span>` : ''}</a>`).join('')}</div>${card ? `<div class="cards cs-add">${sheetCard}</div>` : ''}`;
 }
@@ -964,7 +979,7 @@ const pieceTools = () => `<div class="cards">${isGuitar() ? sheetCard : ''}
       <a class="card add-piece" href="#/stueck/neu"><span class="card-title">＋ Stück abtippen</span>
         <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span></a>
       <a class="card add-piece" href="#/import"><span class="card-title">🎼 Noten importieren</span>
-        <span class="card-meta">MusicXML-Datei aus einem Notenprogramm einlesen</span></a>
+        <span class="card-meta">Aus Notenprogrammen, MIDI, Guitar Pro oder TAB als Text</span></a>
       <a class="card add-piece" href="#/teilen"><span class="card-title">📤 Teilen und einlesen</span>
         <span class="card-meta">Eigene Stücke als Datei weitergeben oder von anderen übernehmen</span></a></div>`;
 
@@ -1066,7 +1081,7 @@ async function viewStage(n) {
 // Schritten: erst das Instrument, darunter die Notenschrift, wenn es zwei gibt (notationsOf). Der gewählte Wert ('posaune:bass' …)
 // steht in einem versteckten Feld mit der alten id, damit pickedInst() und die Formulare unverändert bleiben.
 // wireInstPickers() nach jedem Aufbau.
-const INST_SUB = { trompete: 'in B', fluegelhorn: 'in B', waldhorn: 'in F', tuba: 'in B', ventilposaune: 'Tastenposaune', klarinette: 'in B', altsaxofon: 'in Es', tenorsaxofon: 'in B', jagdhorn: 'Fürst-Pless',
+const INST_SUB = { trompete: 'in B', fluegelhorn: 'in B', waldhorn: 'in F', tuba: 'in B', ventilposaune: 'Tastenposaune', klarinette: 'in B', oboe: 'in C', altsaxofon: 'in Es', tenorsaxofon: 'in B', jagdhorn: 'Fürst-Pless',
   gitarre: 'Konzertgitarre', western: 'Stahlsaiten', blockfloete: 'Sopran', gesang: 'mit Liedtext', schlagzeug: 'Trommel und Set' };
 // Ein bis zwei Sätze zum gewählten Instrument
 const INST_INFO = {
@@ -1079,7 +1094,9 @@ const INST_INFO = {
   ventilposaune: 'Posaune mit Ventilen statt Zug: Griffe wie bei der Trompete.',
   tuba: 'Für die Tuba in B mit drei Ventilen: Griffe wie bei der Trompete, zwei Oktaven tiefer.',
   jagdhorn: 'Ohne Ventile: eigener Lernpfad mit den Naturtönen und eigene Stücke statt der Lieder.',
-  klarinette: 'Gleiche Noten wie die Trompete. Griffe zeigt die App hier noch nicht, nur Notennamen.',
+  klarinette: 'Gleiche Noten wie die Trompete, mit Griffen für jede Note. Deutsches System oder Böhm lässt sich nach dem Anlegen unter „Wer übt?“ wählen.',
+  oboe: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit g\', a\' und b\'.',
+  fagott: 'Mit Griffen für jede Note, Noten im Bassschlüssel. Der Lernpfad beginnt mit B, c, d, es und f.',
   querfloete: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit b\', c\'\' und d\'\'. Passt zu Trompete, Orchester und Klavier.',
   altsaxofon: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit g\', a\' und h\'.',
   tenorsaxofon: 'Mit Griffen für jede Note. Der Lernpfad beginnt mit h\', a\' und g\'.',
@@ -1246,7 +1263,10 @@ function viewProfiles() {
         ${choiceOf(cur) === 'blockfloete' ? `<h3>Griffweise der Blockflöte</h3>
         <p class="muted">Der Unterschied ist vor allem das f. Oft steht hinten an der Flöte ein B (barock) oder G (deutsch).
           Sonst hilft ein Vergleich der Löcher: Ist das vierte Loch von oben kleiner als das fünfte, ist sie barock – ist das fünfte kleiner, deutsch.</p>
-        <div class="seg" role="group" aria-label="Griffweise">${[['', 'Barock'], ['deutsch', 'Deutsch']].map(([v, t]) => `<button type="button" data-fingers="${v}" class="${(cur.fingers || '') === v ? 'on' : ''}" aria-pressed="${(cur.fingers || '') === v}">${t}</button>`).join('')}</div>` : ''}
+        <div class="seg" role="group" aria-label="Griffweise">${[['', 'Barock'], ['deutsch', 'Deutsch']].map(([v, t]) => `<button type="button" data-fingers="${v}" class="${(cur.fingers === 'deutsch') === !!v ? 'on' : ''}" aria-pressed="${(cur.fingers === 'deutsch') === !!v}">${t}</button>`).join('')}</div>` : ''}
+        ${choiceOf(cur) === 'klarinette' ? `<h3>Griffsystem der Klarinette</h3>
+        <p class="muted">In Deutschland und Österreich spielen viele das deutsche System, sonst ist Böhm üblich. Ein Zeichen: Böhm hat rechts unten vier Klappen für den kleinen Finger, das deutsche System nur zwei. Im Zweifel die Lehrkraft fragen.</p>
+        <div class="seg" role="group" aria-label="Griffsystem">${[['', 'Deutsch'], ['boehm', 'Böhm']].map(([v, t]) => `<button type="button" data-fingers="${v}" class="${(cur.fingers === 'boehm') === !!v ? 'on' : ''}" aria-pressed="${(cur.fingers === 'boehm') === !!v}">${t}</button>`).join('')}</div>` : ''}
         ${isDrums() ? `<h3>Trommel-Stufe</h3>
         <p class="muted">Startwert: die Stufe, an der ${esc(cur.name)} gerade steht. Alles darunter gilt als geschafft, höhere Stufen schaltet die App frei.</p>
         <form id="drum-form" class="new-profile">
@@ -1475,7 +1495,11 @@ function viewSong(id) {
   // Klarinette kennt nur Namen (seit 0.39.0): eine Griff-Einstellung vom Trompeten-Profil zeigt dort die Namen
   const shownMarks = settings.noteMarks && !hasGrips() ? 'name' : settings.noteMarks;
   // Was im Kopfhörer klingt (seit 0.56.0); bei „Zusammen“ (mehrere Spieler) gibt es keinen Kopfhörer-Modus
-  const phonesOn = (s) => !!s.phones && dmode !== 'zusammen';
+  // Nach dem Dirigenten (seit 0.103.0): schwankendes Tempo, deshalb nur ohne Begleitung, ohne Warte-Modus und ohne Taktwechsel
+  const condOk = !withOthers && !bassView && !orch && !loop && !!FIGURES[meterBeats(song.abc).count] && !/\[M:|\nM:[\s\S]*\nM:/.test(song.abc);
+  if (condOk && !condOf.has(id) && /(?:^|&)dirigent/.test(location.hash.split('?')[1] || '')) condOf.set(id, 'ruhig');
+  const cond = () => (condOk && !waitOf.get(id) ? condOf.get(id) || '' : '');
+  const phonesOn = (s) => !!s.phones && dmode !== 'zusammen' && !cond();
   // Lieder mit Akkorden: liegende Klavier-Akkorde im Kopfhörer (js/piano-accomp.js)
   const pianoOk = !phonesMit && !orch && !ex && hasChordSyms(song.abc);
   const phonesWhat = [orch ? 'Orchester' : phonesMit ? (celloVoice ? 'Stimme A und B' : trio ? `Stimme ${other} und Bass` : `Stimme ${other}`) : pianoOk ? 'Klavier-Akkorde' : '',
@@ -1536,6 +1560,8 @@ function viewSong(id) {
       </div>` : ''}
       <h3>Tempo</h3>
       <div class="opts-tempo"><input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${startTempo}" aria-label="Tempo"><span id="tempo-long"></span></div>
+      ${condOk ? `<h3>Dirigent</h3><div class="seg" id="cond" role="group" aria-label="Nach dem Dirigenten spielen">${CONDUCT_MODES.map(([k, n]) => `<button type="button" data-cond="${k}" class="${k === cond() ? 'on' : ''}" aria-pressed="${k === cond()}">${n}</button>`).join('')}</div>
+      <p class="muted small cond-note">Der Fink dirigiert statt des Balls. Ruhig: Das Tempo schwankt ein wenig. Lebendig: deutlich schneller und langsamer, oft mit einer Fermate. Der Kopfhörer bleibt dabei still.</p>` : ''}
       <h3>Hilfen</h3>
       ${(ex && ex.type === 'ton' && !isKeyed()) || both || bassView ? '' : `<div class="opts-marks"><span id="marks-lbl">${markIcon()} Unter den Noten</span>
         <div class="seg" id="marks" role="group" aria-labelledby="marks-lbl">${markModes().map((m) => `<button type="button" data-marks="${m}" class="${m === (shownMarks || '') ? 'on' : ''}" aria-pressed="${m === (shownMarks || '')}">${m ? esc(markLabel(m)) : 'nichts'}</button>`).join('')}</div></div>`}
@@ -1633,7 +1659,7 @@ function viewSong(id) {
       orch ? 'Mit Orchester' : bassView ? 'Bass zum Ansehen und Anhören' : dmode === 'mit' ? 'Mit der App' : dmode === 'zusammen' ? (trio ? 'Zu dritt' : 'Zu zweit') : duet || orchOk ? 'Allein' : '',
       duet && !bassView && dmode !== 'zusammen' ? (bassVoice ? 'Bass' : `Stimme ${duet.voice}`) : '',
       free && waitOf.get(id) ? '🐢 Warte-Modus' : '', free && tapOf.get(id) ? '👆 Tippen' : '',
-      phonesOn(settings) && !bassView ? '🎧 Kopfhörer' : '',
+      cond() ? '🪄 Nach dem Dirigenten' : '', phonesOn(settings) && !bassView ? '🎧 Kopfhörer' : '',
       unheard ? 'ohne Bewertung' : !settings.listen && !bassView && !tapOf.get(id) ? 'Zuhören ist aus' : '',
     ].filter(Boolean).join(' · ') || `${info.key}`;
   };
@@ -1654,7 +1680,7 @@ function viewSong(id) {
   let recStartAt = null, runGrid = null;   // Gleichlauf mit der Begleitung beim Anhören (seit 0.61.0, js/mixdown.js)
   // Stelle des Musikbeginns in der Aufnahme (Uhren) und erster erkannter Ton laut Bewertung – siehe docs/plan-aufnahme-mix.md
   const recSync = (r) => {
-    if (recStartAt == null || !runGrid || !r || !r.diag) return null;
+    if (recStartAt == null || !runGrid || runGrid.beats || !r || !r.diag) return null;   // beats = Dirigent: schwankendes Tempo, keine Begleitung dazu
     const lat = Number(r.diag.latencyMs) || 0;
     const f = (r.diag.frames || []).find((x) => x[1] != null && x[0] > -400);
     return { clock: Math.round(runGrid.musicAt + lat - recStartAt), first: f ? f[0] : null, gate: r.diag.gate || null,
@@ -1790,7 +1816,7 @@ function viewSong(id) {
       if (!grid) return;
       if (player.mode === 'play') runGrid = grid;
       const st = loadSettings();
-      stopMetro = startMetro(metroEl, grid, { keepRunning: st.metro });
+      stopMetro = grid.beats ? startConductor(metroEl, grid) : startMetro(metroEl, grid, { keepRunning: st.metro });
       // Kopfhörer-Modus (seit 0.56.0): Klick auf jedem Schlag bis zum Ende – im Kopfhörer hört das Mikrofon ihn nicht
       if (phonesOn(st) && st.phonesClick && player.mode === 'play') clicker.schedule(allClicks(grid), st.phonesVol / 100);
       // Klick beim Einzählen – nur vor dem ersten Ton, danach ist es still (Regel 2)
@@ -2024,10 +2050,17 @@ function viewSong(id) {
   }
 
   // Warte-Modus an/aus: Der Cursor bleibt auf jeder Note stehen, bis der richtige Ton kommt
+  app.querySelectorAll('[data-cond]').forEach((b) => b.addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    condOf.set(id, b.dataset.cond);
+    if (b.dataset.cond) waitOf.set(id, false);
+    again();
+  }));
   $('#wait').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     waitOf.set(id, !waitOf.get(id));
     const on = !!waitOf.get(id);
+    if (condOk && condOf.get(id)) { if (on) condOf.set(id, ''); again(); return; }   // entweder Warte-Modus oder Dirigent
     $('#wait').classList.toggle('on', on);
     $('#wait').setAttribute('aria-checked', String(on));
     showHow();
@@ -2259,7 +2292,7 @@ function viewSong(id) {
       click: s.phonesClick, own: s.phonesOwn, vol: s.phonesVol,
       plays: !plan || !plan.abc ? 'nichts' : orch ? 'orchester' : phonesMit ? `stimmen${partnerInst ? `:${partner}` : ''}${trio ? '+cello' : ''}` : 'klavier',
     } : null;
-    if (!plan) { player.start(Number(tempo.value), listen); return; }
+    if (!plan) { player.start(Number(tempo.value), listen, null, false, false, cond()); return; }
     helpRun = !!plan.own;
     try { await player.startPhones(Number(tempo.value), listen, plan); } catch (e) {
       msg.textContent = 'Der Kopfhörer-Ton ließ sich nicht starten. Bitte die Seite neu laden und noch einmal versuchen.';
@@ -2324,7 +2357,7 @@ function viewSong(id) {
     downloadText(`notenfink-messung-${song.id}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`,
       JSON.stringify({ ...result.diag, saved: d.toISOString(), version: APP_VERSION,
         // seit 0.57.2: wie geübt wurde – Duett-Modus und Kopfhörer (null = ohne 🎧)
-        mode: dmode, phones: runPhones, help: helpRun }));
+        mode: dmode, conductor: cond(), phones: runPhones, help: helpRun }));
   });
   keepAwake(true);
 }
@@ -2781,9 +2814,9 @@ async function route() {
     cleanup.push(viewSync(app, { download: downloadText, canShare: canShareFiles(), onMerged: () => applyLook() }));
   }
   else if (parts[0] === 'akkordblatt') {   // Akkordblätter (seit 0.93.0)
-    if (!isGuitar() || !currentProfile()) { location.replace('#/'); return; }
+    if (isDrums() || isNatural() || !currentProfile()) { location.replace('#/'); return; }
     keepAwake(false);
-    cleanup.push(viewSheet(app, { id: parts[1] ? decodeURIComponent(parts[1]) : '', notation: loadSettings().notation, getState, mutate }));
+    cleanup.push(viewSheet(app, { guitar: isGuitar(), id: parts[1] ? decodeURIComponent(parts[1]) : '', notation: loadSettings().notation, getState, mutate }));
   }
   else if (parts[0] === 'import') {   // MusicXML (seit 0.81.0)
     keepAwake(false);
@@ -2801,6 +2834,13 @@ async function route() {
   else if (parts[0] === 'klavier' && parts[1]) {   // Klavier begleiten (seit 0.86.0)
     const p = currentProfile(), s = loadSettings(), mine = choiceOf(p || {});
     if (isDrums() || isNatural()) { location.replace('#/'); return; }
+    if (parts[1].startsWith('ab-')) {   // eigenes Akkordblatt (seit 0.103.0)
+      const id = decodeURIComponent(parts[1]).slice(3), x = sheetsOf(getState()).find((y) => y.id === id);
+      if (!x) { location.replace('#/lieder'); return; }
+      keepAwake(true);
+      cleanup.push(viewPianoSheet(app, { id, sheet: cleanSheet(x), profile: p, settings: s, onPlayer: (y) => { player = y; }, reroute: route }));
+      return;
+    }
     // Anderes Melodie-Instrument als im Profil: gilt nur für diese Seite, applyLook() stellt beim nächsten Wechsel zurück
     const choice = s.pianoInst || mine;
     if (choice !== mine) { const c = choiceFields(choice); instrument = setInstrument(c.instrument, c.clef, p && p.fingers); }
@@ -2871,7 +2911,7 @@ async function route() {
     cleanup.push(viewChordTest(app, { getListener, a4: prefs().a4, latencyMs: loadSettings().latencyMs, sim: simMode(), micError }));
   }
   else if (parts[0] === 'instrument') { keepAwake(false); cleanup.push(viewInstrument(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
-  else if (parts[0] === 'dirigent') { keepAwake(true); cleanup.push(viewConductor(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
+  else if (parts[0] === 'dirigent') { keepAwake(true); cleanup.push(viewConductor(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level, songs: conductSongs() })); }
   else if (parts[0] === 'zeichen') { keepAwake(false); cleanup.push(viewSigns(app, { profile: currentProfile(), tab: parts[1] || '', level: prefs().level })); }
   else if (parts[0] === 'blitz') {
     keepAwake(true);

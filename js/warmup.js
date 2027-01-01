@@ -88,7 +88,7 @@ export function viewWarmup(root, env) {
   const beats = bowBeats(env.stage);
   const labels = cello ? ['🙆 Lockern', '🎚️ Stimmen', '🎻 Bogenstriche', '〰️ Saitenwechsel']
     : voice ? ['🫁 Atmen', '👄 Summen', '🎤 Lange Töne', '〰️ Bindungen']
-    : ['🫁 Atmen', isRecorder() || inst().wood === 'floete' ? '👄 Kopfstück' : '👄 Mundstück', '🎚️ Stimmen', `${isRecorder() || isReed() ? '🎶' : '🎺'} Lange Töne`, '〰️ Bindungen'];
+    : ['🫁 Atmen', isRecorder() || inst().wood === 'floete' ? '👄 Kopfstück' : ['oboe', 'fagott'].includes(inst().wood) ? '👄 Rohr' : '👄 Mundstück', '🎚️ Stimmen', `${isRecorder() || isReed() ? '🎶' : '🎺'} Lange Töne`, '〰️ Bindungen'];
   root.innerHTML = `
     <header class="bar">
       <a class="back" href="#/" aria-label="Zurück zur Startseite">‹ Lieder</a>
@@ -186,6 +186,7 @@ export function viewWarmup(root, env) {
       : isRecorder() ? 'Jetzt nur das Kopfstück: abnehmen, das offene Ende mit der Hand zuhalten und sanft „dü – dü – dü“ hineinpusten, jeder Ton gleich weich.'
       : inst().wood === 'floete' ? 'Jetzt nur das Kopfstück: einen geraden, ruhigen Ton blasen. Dann das offene Ende mit der Hand zuhalten – der Ton wird tiefer. Ein paar Mal abwechseln.'
       : inst().wood === 'sax' ? 'Jetzt nur das Mundstück auf dem S-Bogen: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.'
+      : ['oboe', 'fagott'].includes(inst().wood) ? 'Jetzt nur das Rohr, gut angefeuchtet: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.'
       : !isReed() ? 'Jetzt nur das Mundstück: Lippen summen lassen und wie eine Sirene rauf und runter brummen.'
       : 'Jetzt nur Mundstück und Birne: einen geraden, ruhigen Ton blasen – immer wieder neu ansetzen.');
     stageEl.innerHTML = `<div class="buzz"><div class="buzz-clock" id="wu-clock">${BUZZ_SECONDS}</div><div class="muted">Sekunden</div></div>`;

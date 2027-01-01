@@ -11,7 +11,7 @@
 // ob daraus z. B. b oder fis wird (Vorzeichen in K:). Längen in Sechzehnteln (L:1/16): 4 = Viertel, 16 = Ganze.
 
 import { rawNoteName, noteName } from './pitch.js';
-import { inst, instShift, germanFingers } from './settings.js';
+import { inst, instShift, germanFingers, boehmFingers } from './settings.js';
 
 const LETTERS = 'CDEFGAB';
 const STEP = [0, 2, 4, 5, 7, 9, 11];
@@ -100,18 +100,49 @@ const SAXOFON = {
   84: 'O|2||', 85: 'O|||', 86: 'O|||hohes D', 87: 'O|||hohes D Es', 88: 'O|||hohes D Es E',
 };
 for (let m = 74; m <= 83; m++) SAXOFON[m] = `O${SAXOFON[m - 12]}`;
-/** Griff eines Tons in B-Notation für Querflöte oder Saxofon, oder null */
-export const keyGrip = (m) => (inst().wood === 'floete' ? QUERFLOETE : SAXOFON)[m + instShift()] || null;
-/** Griff zerlegen: { top: true/false, left: '123', right: '45', extra: 'Es' } */
+// Klarinette, Oboe, Fagott (seit 0.103.0): verglichen am 01.01.2027 mit dem Woodwind Fingering Guide (je Ton der zuerst genannte
+// Griff, ohne Nebengriffe; Fagott Heckel-System). 'h' statt einer Zahl = Loch halb zu, weitere Klappen als Kennung aus KEY_NAMES.
+// Klarinette: D Daumenloch, R Überblasklappe. Deutsches System als Grundform, KLARINETTE_BOEHM nur mit den Abweichungen.
+const KLARINETTE = {
+  52: 'D|123|456|E', 53: 'D|123|456|F', 54: 'D|123|456|Fis', 55: 'D|123|456|', 56: 'D|123|456|As', 57: 'D|123|45|', 58: 'D|123|45|sB', 59: 'D|123|4|',
+  60: 'D|123||', 61: 'D|123||Cis', 62: 'D|12||', 63: 'D|12||Es', 64: 'D|1||', 65: 'D|1||sF', 66: 'D|||', 67: '|||', 68: '|||Gis', 69: '|||A', 70: 'R|||A',
+};
+for (let m = 71; m <= 83; m++) KLARINETTE[m] = KLARINETTE[m - 19].replace(/^D/, 'DR');   // überblasen: eine Duodezime höher
+KLARINETTE[84] = 'DR|2||';
+const KLARINETTE_BOEHM = { 58: 'D|123|4|', 59: 'D|123|5|', 65: 'D|||', 66: '|1||', 77: 'DR|123|4|', 78: 'DR|123|5|', 84: 'DR|||' };
+const OBOE = {
+  58: '|123|456|B C', 59: '|123|456|H C', 60: '|123|456|C', 61: '|123|456|Cis', 62: '|123|456|', 63: '|123|456|Es', 64: '|123|45|', 65: '|123|45|F', 66: '|123|4|', 67: '|123||', 68: '|123||Gis',
+  69: '|12||', 70: '|12|4|', 71: '|1||', 72: '|1|4|', 73: '|h23|456|Cis', 74: '|h23|456|', 75: '|h23|456|Es', 85: '|23|4|C', 86: '|h23||C',
+};
+for (let m = 76; m <= 84; m++) OBOE[m] = `${m < 81 ? 'I' : 'II'}${OBOE[m - 12]}`;
+const FAGOTT = {
+  34: '|123|456|lB E F', 35: '|123|456|lH E F', 36: '|123|456|lC E F', 37: '|123|456|lC Cis E F', 38: '|123|456|lD E F', 39: '|123|456|lD Es E F', 40: 'P|123|456|E F', 41: 'P|123|456|F',
+  42: 'P|123|456|rFis F', 43: 'P|123|456|', 44: 'P|123|456|As', 45: 'P|123|45|', 46: 'P|123|45|rB', 47: 'P|123|4|', 48: 'P|123||', 49: 'P|123||lD lCis', 50: 'P|12||', 51: 'P|13||', 52: 'P|1||', 53: 'P|||',
+  54: 'P|h23|456|rFis F', 55: 'P|h23|456|Es', 56: 'P|h23|456|As', 57: '|123|45|', 58: '|123|45|rB', 59: '|123|4|', 60: '|123||', 61: '|123||lD lCis', 62: '|12||', 63: '|12|456|', 64: '|13|456|Es',
+  65: '|13|45|Es', 66: '|23|45|Es rB', 67: 'P|h23|4|Es F',
+};
+// Was links neben den sechs Fingern gedrückt wird, in Worten
+export const KEY_TOPS = { floete: [['D', 'Daumen']], sax: [['O', 'Oktavklappe']], klarinette: [['D', 'Daumen'], ['R', 'Überblasklappe']], oboe: [['I', '1. Oktavklappe'], ['II', '2. Oktavklappe']], fagott: [['P', 'Pianoklappe']] };
+const KEY_NAMES = {
+  klarinette: { E: 'Klappe E/H', F: 'Klappe F/C', Fis: 'Klappe Fis/Cis', As: 'Klappe As/Es', Cis: 'Klappe Cis/Gis', Es: 'Klappe Es/B', sF: 'Klappe F/C rechts an der Seite', sB: 'Klappe B/F neben den rechten Ringen', Gis: 'Klappe Gis', A: 'Klappe A' },
+  fagott: { lB: 'linker Daumen B', lH: 'linker Daumen H', lC: 'linker Daumen C', lD: 'linker Daumen D', lCis: 'linker Daumen Cis', E: 'rechter Daumen E', rB: 'rechter Daumen B', rFis: 'rechter Daumen Fis',
+    F: 'rechter kleiner Finger F', As: 'rechter kleiner Finger As', Es: 'linker kleiner Finger Es', Cis: 'linker kleiner Finger Cis' },
+};
+/** Weitere Klappen in Worten (leer bei Querflöte, Saxofon und Oboe: dort steht der Name schon im Griff) */
+export const keyNames = (extra) => { const n = KEY_NAMES[inst().wood]; return n && extra ? extra.split(' ').map((x) => n[x] || x) : []; };
+const WOOD_GRIPS = { floete: QUERFLOETE, sax: SAXOFON, oboe: OBOE, fagott: FAGOTT, klarinette: KLARINETTE };
+/** Griff eines Tons in B-Notation für Instrumente mit Klappen, oder null */
+export const keyGrip = (m) => (inst().wood === 'klarinette' && boehmFingers() && KLARINETTE_BOEHM[m]) || WOOD_GRIPS[inst().wood][m + instShift()] || null;
+/** Griff zerlegen: { top: '' | 'D' | 'DR' …, left: '123' oder 'h23' (h = halb), right: '45', extra: 'Es' } */
 export function keyParts(grip) {
-  const m = /^([DO]?)\|(\d*)\|(\d*)\|(.*)$/.exec(grip || '');
-  return m ? { top: !!m[1], left: m[2], right: m[3], extra: m[4] } : null;
+  const m = /^([DORIP]*)\|([\dh]*)\|(\d*)\|(.*)$/.exec(grip || '');
+  return m ? { top: m[1], left: m[2], right: m[3], extra: m[4] } : null;
 }
 // Kurz über den Noten: „D 1 4“ (ohne die Es-Klappe der Flöte, die fast immer dabei ist), „O 123 45“, „offen“
 const keyShort = (grip) => {
   const k = keyParts(grip);
   if (!k) return '';
-  return [k.top && grip[0], k.left, k.right, inst().wood === 'sax' && k.extra].filter(Boolean).join(' ') || 'offen';
+  return [k.top, k.left.replace('h', '½'), k.right, inst().wood !== 'floete' && k.extra.replace(/\b[a-z](?=[A-Z])/g, '')].filter(Boolean).join(' ') || 'offen';
 };
 
 // Sopranblockflöte (seit 0.71.0): Griff als acht Zeichen – Daumenloch, dann Loch 1 bis 7. 1 = zu, 0 = offen, h = halb
@@ -839,7 +870,84 @@ function tenorStages() {
   };
   return BRASS_STAGES.map(({ title, explain, example, meters, keys }, i) => ({ title, explain, example, ...(meters ? { meters } : {}), ...(keys ? { keys } : {}), ...(own[i] || {}) }));
 }
-const WOOD_TEXTS = { querfloete: fluteTexts, altsaxofon: altoTexts };
+// Oboe (seit 0.103.0): zuerst g' a' b' mit der linken Hand, dann c'' und f'; die Töne ab dem d'' (halbes Loch, Oktavklappen) kommen
+// später. Töne intern wie überall in B-Notation (-2 = g' im Notenbild). Rhythmus-Themen wie bei den Bläsern.
+function oboeStages() {
+  const own = {
+    0: { title: "Die ersten Töne: g', a' und b'", range: [-2, 0], only: [-2, -1, 0], home: 0, explain: [...LONG_NOTES,
+      "Die linke Hand greift fast alles: Drei Finger für das g' (auf der zweiten Linie), zwei für das a' (im zweiten Zwischenraum). Für das b' (auf der mittleren Linie) kommt rechts der Zeigefinger dazu.",
+      `${SEE_GRIP} Das Rohr nur mit den Lippen halten, nicht mit den Zähnen.`,
+      'Die zwei ♭ am Anfang jeder Zeile gelten immer: Jedes h wird zum b, jedes e zum es. Diese Tonart heißt B-Dur.'],
+      example: { m: '4/4', k: 'C', abc: 'C16 | B,16 | A,16 | A,4 B,4 C8 |]' } },
+    1: { explain: ['Pausen sind Noten zum Stillsein. Die Viertelpause (die Zickzack-Linie) dauert einen Schlag, die halbe Pause (der kleine Hut) zwei.',
+      'Bei der Oboe bleibt oft noch alte Luft übrig. In der Pause erst ausatmen, dann neu einatmen – und im Kopf weiterzählen!'],
+      example: { m: '4/4', k: 'C', abc: 'C4 z4 B,4 z4 | A,8 z8 | B,4 z4 C8 |]' } },
+    2: { title: "Die Töne c'' und f'", range: [-3, 1], explain: [
+      "Das c'' (im dritten Zwischenraum) greifen nur die beiden Zeigefinger.",
+      "Das f' liegt im ersten Zwischenraum. Links bleiben drei Finger liegen, rechts kommen zwei dazu, und der rechte Ringfinger drückt die F-Klappe.",
+      'Für tiefe Töne: Kiefer locker lassen und ruhig weiterblasen.'],
+      example: { m: '4/4', k: 'C', abc: 'A,4 B,4 C8 | C4 D4 C8 | A,4 G,4 A,8 | C16 |]' } },
+    3: { example: { m: '4/4', k: 'C', abc: 'A,2A,2 B,2B,2 C4 C4 | D2C2 B,2B,2 C8 |]' } },
+    4: { example: { m: '3/4', k: 'C', abc: 'A,4 B,4 C4 | D12 | C4 B,4 A,4 | C12 |]' } },
+    5: { title: "Tiefer hinunter: es' und d'", range: [-5, 1], explain: [
+      "Das es' (auf der untersten Linie) und das d' (unter dem Notensystem) brauchen alle sechs Finger.",
+      "Beim es' drückt dazu der rechte kleine Finger die Es-Klappe.", 'Alle Löcher ganz dicht zudecken, sonst quietscht es.'],
+      example: { m: '4/4', k: 'C', abc: 'A,4 G,4 F,8 | F,4 E,4 F,8 | G,4 A,4 B,4 B,4 | C16 |]' } },
+    6: { title: 'Das as: Es-Dur', explain: ['Jetzt stehen drei ♭ am Anfang jeder Zeile: Zu b und es kommt das as – jedes a wird einen Halbton tiefer.',
+      'Das as greifst du wie das g, dazu drückt der linke kleine Finger die Gis-Klappe. Diese Tonart heißt Es-Dur.', KEY_WHOLE],
+      example: { m: '4/4', k: 'F', abc: 'F,4 G,4 A,4 B,4 | C4 B,4 A,4 G,4 | F,16 |]' } },
+    7: { example: { m: '4/4', k: 'C', abc: 'A,6B,2 C4 A,4 | C6D2 C8 |]' } },
+    8: { title: 'Nur ein ♭: F-Dur', explain: ['Jetzt steht nur ein ♭ am Anfang (das b). Das es fällt weg – jedes e bleibt ein normales e.',
+      "Das e' (auf der untersten Linie) greifst du wie das f', nur ohne die F-Klappe. Diese Tonart heißt F-Dur."],
+      example: { m: '4/4', k: 'G', abc: 'G,4 A,4 B,4 C4 | B,4 A,4 G,4 F,4 | G,16 |]' } },
+    9: { title: "Hohe Töne: d'', es'' und f''", range: [-5, 4], explain: [
+      "Beim d'' (auf der vierten Linie) und es'' (im obersten Zwischenraum) deckt der linke Zeigefinger sein Loch nur halb zu. Rolle den Finger ein kleines Stück nach unten.",
+      "Für das f'' (auf der obersten Linie) drückt der linke Daumen die erste Oktavklappe, sonst greifst du wie beim f'.",
+      'Für hohe Töne: schnellere Luft, aber nicht ins Rohr beißen.'],
+      example: { m: '4/4', k: 'C', abc: 'C4 D4 E4 F4 | G8 E8 | F4 E4 D4 C4 | C16 |]' } },
+    11: { title: "Die Töne g'', a'' und b''", range: [-5, 7], explain: [
+      "Das g'' sitzt direkt über dem Notensystem, das a'' auf der ersten Hilfslinie, das b'' darüber.",
+      "Das g'' greifst du wie das g' mit der ersten Oktavklappe. Ab dem a'' nimmst du die zweite: Sie liegt an der Seite, der linke Zeigefinger drückt sie."],
+      example: { m: '4/4', k: 'C', abc: 'G4 A4 B4 c4 | c4 B4 A4 G4 | c16 |]' } },
+    13: { title: 'Vier ♭: As-Dur', explain: ['Vier ♭ am Anfang: Zu b, es und as kommt das des – jedes d wird einen Halbton tiefer.',
+      "Das des'' greifst du wie das d'', dazu drückt der rechte kleine Finger die Cis-Klappe. Diese Tonart heißt As-Dur."],
+      example: { m: '4/4', k: 'Bb', abc: 'B,4 C4 D4 E4 | F4 E4 D4 C4 | B,16 |]' } },
+    14: { title: 'Ohne Vorzeichen: C-Dur', explain: ['Gar keine Vorzeichen am Anfang: Jetzt ist jedes h ein echtes h und jedes e ein echtes e. Diese Tonart heißt C-Dur.',
+      "Das h' (auf der mittleren Linie) greift der linke Zeigefinger allein."],
+      example: { m: '4/4', k: 'D', abc: 'D4 C4 B,4 A,4 | G,4 A,4 B,4 C4 | D16 |]' } },
+    15: { title: "Das c'''", range: [-5, 8], explain: ["Das c''' liegt auf der zweiten Hilfslinie. Griff wie beim c'', dazu die zweite Oktavklappe.",
+      'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen lockern.'],
+      example: { m: '4/4', k: 'C', abc: 'A4 B4 c4 d4 | c16 |]' } },
+  };
+  return BRASS_STAGES.map(({ title, explain, example, meters, keys }, i) => ({ title, explain, example, ...(meters ? { meters } : {}), ...(keys ? { keys } : {}), ...(own[i] || {}) }));
+}
+// Fagott (seit 0.103.0): Lage wie das Euphonium, klingend im Bassschlüssel
+function fagottTexts() {
+  return {
+    0: { title: 'Ganze, Halbe und Viertel', explain: [...LONG_NOTES,
+      `Die Töne im Bassschlüssel: B c d es f. ${SEE_GRIP}`,
+      'Das f ist am leichtesten: Alle Löcher sind offen, nur der linke Daumen drückt die Pianoklappe. Für d und c kommen links die Finger dazu, das es greifen Zeige- und Ringfinger.',
+      'Die zwei ♭ am Anfang jeder Zeile gelten immer: Jedes h wird zum b, jedes e zum es. Diese Tonart heißt B-Dur.'] },
+    2: { title: 'Tiefere Töne: A, G und F', explain: [
+      'Unter dem B geht es weiter nach unten: A (im ersten Zwischenraum), G (auf der untersten Linie) und F (unter dem Notensystem).',
+      'Für jeden tieferen Ton kommt rechts ein Finger dazu, beim F auch der kleine Finger.', 'Für tiefe Töne: Kiefer locker lassen und viel ruhige Luft blasen.'] },
+    5: { title: 'Hohe Töne: g und a', explain: [
+      'Das g (im obersten Zwischenraum) greifst du fast wie das G. Der linke Zeigefinger deckt sein Loch nur halb zu, und der linke kleine Finger drückt die Es-Klappe.',
+      'Beim a (auf der obersten Linie) lässt der linke Daumen die Pianoklappe los.', 'Für hohe Töne: schnellere Luft, aber nicht ins Rohr beißen.'] },
+    6: { title: 'Das as: Es-Dur', explain: ['Jetzt stehen drei ♭ am Anfang jeder Zeile: Zu b und es kommt das as – jedes a wird einen Halbton tiefer.',
+      'Das as greifst du wie das g, dazu drückt der rechte kleine Finger die As-Klappe. Diese Tonart heißt Es-Dur.', KEY_WHOLE] },
+    8: { title: 'Nur ein ♭: F-Dur', explain: ['Jetzt steht nur ein ♭ am Anfang (das b). Das es fällt weg – jedes e bleibt ein normales e.',
+      'Das e (im dritten Zwischenraum) greift der linke Zeigefinger allein. Diese Tonart heißt F-Dur.'] },
+    9: { title: 'Das hohe b', explain: ['Das b sitzt direkt über dem Notensystem, eine Oktave über dem B.', 'Du greifst es wie das B, nur ohne die Pianoklappe.'] },
+    11: { title: "Das c'", explain: ["Das c' liegt auf der ersten Hilfslinie über dem Notensystem.", 'Nur die drei Finger der linken Hand liegen auf, die Pianoklappe bleibt offen.'] },
+    13: { title: 'Vier ♭: As-Dur', explain: ['Vier ♭ am Anfang: Zu b, es und as kommt das des – jedes d wird einen Halbton tiefer.',
+      'Beim des hat der linke Daumen viel zu tun: Er drückt mehrere Klappen auf einmal. Tippe die Note an und schau genau hin. Diese Tonart heißt As-Dur.'] },
+    14: { title: 'Ohne Vorzeichen: C-Dur', explain: ['Gar keine Vorzeichen am Anfang: Jetzt ist jedes h ein echtes h und jedes e ein echtes e. Diese Tonart heißt C-Dur.',
+      'Beim H (auf der zweiten Linie) liegen links drei Finger auf und rechts nur der Zeigefinger.'] },
+    15: { title: "Das d'", explain: ["Das d' sitzt über der ersten Hilfslinie. Nur zwei Finger der linken Hand liegen auf.", 'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen lockern.'] },
+  };
+}
+const WOOD_TEXTS = { querfloete: fluteTexts, altsaxofon: altoTexts, fagott: fagottTexts };
 const bassStages = () => { const t = WOOD_TEXTS[inst().id] ? WOOD_TEXTS[inst().id]() : inst().horn ? hornTexts() : inst().id === 'tuba' ? tubaTexts() : bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
 
 // Gesang (seit 0.81.0, Plan docs/plan-singen.md): vom Kuckucksruf (g' – e') über fünf Töne bis zur Oktave, bequeme Kinderlage
@@ -929,12 +1037,12 @@ const STAGE_ZUG = {
 };
 // Klarinette (seit 0.39.0, Test): ohne Griffe und ohne Blechbläser-Tipps (Lippen, Mundstück)
 const STAGE_KL = {
-  0: { 2: "Die Töne: c' d' e' f' g'." },
+  0: { 2: "Die Töne: c' d' e' f' g'. Tippe eine Note an, dann siehst du den Griff." },
   2: { 1: 'Je tiefer der Ton, desto mehr Löcher und Klappen werden geschlossen – alle ganz dicht zudecken.', 2: 'Für tiefe Töne: locker bleiben und warme, ruhige Luft blasen.' },
-  5: { 0: "Über dem g' kommen a' und h' (auf der mittleren Linie). Das h' ist der erste Ton mit der Registerklappe – langsam üben.", 1: 'Für hohe Töne: Luft schneller blasen, den Mund fest ums Mundstück schließen – nicht beißen!' },
+  5: { 0: "Über dem g' kommen a' und h' (auf der mittleren Linie). Das h' ist der erste Ton mit der Überblasklappe – langsam üben.", 1: 'Für hohe Töne: Luft schneller blasen, den Mund fest ums Mundstück schließen – nicht beißen!' },
   6: { 1: "Das b' und das tiefe b haben eigene Griffe. Diese Tonart heißt F-Dur." },
   8: { 1: "Das fis' hat einen eigenen Griff. Diese Tonart heißt G-Dur." },
-  9: { 1: "Auch das c'' spielt man mit der Registerklappe – wie das h'." },
+  9: { 1: "Auch das c'' spielt man mit der Überblasklappe – wie das h'." },
   11: { 0: "Das d'' sitzt auf der vierten Linie.", 1: 'Je höher, desto wichtiger: gleichmäßige, schnelle Luft.' },
   13: { 1: "Das es' hat einen eigenen Griff. Diese Tonart heißt B-Dur." },
   14: { 1: 'Diese Tonart heißt D-Dur.' },
@@ -1033,7 +1141,7 @@ export const typeById = (id) => TYPES.find((t) => t.id === id);
 export function syncStages() {
   const nat = isNatural(), cello = isCello(), guitar = isGuitar(), recorder = isRecorder();
   if (isVoice()) { STAGES = VOICE_STAGES; TYPES = VOICE_TYPES; MAX_STAGE = STAGES.length; return MAX_STAGE; }
-  STAGES = recorder ? recorderStages() : guitar ? (isSteel() ? STEEL_STAGES : GUITAR_STAGES) : cello ? CELLO_STAGES : nat ? JAGD_STAGES : inst().id === 'tenorsaxofon' ? tenorStages() : instShift() ? bassStages() : BRASS_STAGES;
+  STAGES = recorder ? recorderStages() : guitar ? (isSteel() ? STEEL_STAGES : GUITAR_STAGES) : cello ? CELLO_STAGES : nat ? JAGD_STAGES : inst().id === 'tenorsaxofon' ? tenorStages() : inst().id === 'oboe' ? oboeStages() : instShift() ? bassStages() : BRASS_STAGES;
   TYPES = recorder ? RECORDER_TYPES : guitar ? (isSteel() ? STEEL_TYPES : GUITAR_TYPES) : cello ? CELLO_TYPES : nat ? JAGD_TYPES : isReed() ? WOOD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
   return MAX_STAGE;
@@ -1301,13 +1409,15 @@ function genRhythmus(rng, cfg) {
     const meter = chooseMeter(rng, cfg);
     const ev = cellEvents(rhythmBars(rng, cfg, meter, 7));
     ev.push({ len: FINAL[meter][0], rest: false, cell: 'final' });
-    ev.forEach((e) => { if (!e.rest) e.i = isCello() ? -6 : isGuitar() || isRecorder() ? 6 : inst().id === 'tenorsaxofon' ? -3 : 4; });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite, Blockflöte: h', Tenorsaxofon: angezeigtes g'
+    ev.forEach((e) => { if (!e.rest) e.i = rhythmIndex(); });   // alles auf g' (Griff 0), Cello: leere D-Saite, Gitarre: leere h-Saite, Blockflöte: h', Tenorsaxofon: angezeigtes g'
     best = { events: ev, meter, key: 'C' };
     if (!cfg.focus.cells.length || countIf(ev, (e) => cfg.focus.cells.includes(e.cell)) >= 4) break;
   }
   return best;
 }
 
+/** Ton der Rhythmus-Übungen als Stufen-Index (in B-Notation) */
+const rhythmIndex = () => (isCello() ? -6 : isGuitar() || isRecorder() ? 6 : { tenorsaxofon: -3, oboe: -2 }[inst().id] || 4);
 function genTonleiter(rng, cfg) {
   if (cfg.allowed) {
     // Jagdhorn: alle Naturtöne hinauf und hinunter, bei wenigen Tönen zweimal; Schluss auf dem c'
@@ -1536,7 +1646,7 @@ export function makeExercise(id, seed, { loud = true } = {}) {
       : 'Übung von Notenfink',
     check: false, abc, pizz: cfg.pizz,
     exercise: { stage: p.stage, type: p.type.id, tip: instShift() && p.type.id === 'rhythmus'
-      ? `Alles auf dem ${noteName(67)}${isKeyed() ? '' : ` (${usesSlide() ? 'Zug 1' : 'Griff 0'})`}. Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.`
+      ? `Alles auf dem ${noteName(midiOf(rhythmIndex(), 'C'))}${isKeyed() ? '' : ` (${usesSlide() ? 'Zug 1' : 'Griff 0'})`}. Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.`
       : isKeyed() && p.type.id === 'ton' ? TYPE_TIP_KLAPPEN : byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id], p.type.tip) },
   };
 }

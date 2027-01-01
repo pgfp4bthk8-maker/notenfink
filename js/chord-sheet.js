@@ -7,7 +7,7 @@
 // Jede Zeile beginnt mit einem neuen Takt; der letzte Akkord einer Zeile füllt den Takt auf.
 
 import { parseChord, formatChord, prefersFlats } from './chords.js';
-import { chordFamily, barStrums, strumLine, accStageOf } from './accompany.js';
+import { chordFamily, barStrums, patternMeter, strumLine, accStageOf } from './accompany.js';
 import { familyShape } from './guitar-chords.js';
 
 export const SHEET_METERS = { '4/4': { beats: 4, beat16: 4 }, '3/4': { beats: 3, beat16: 4 }, '2/4': { beats: 2, beat16: 4 }, '6/8': { beats: 2, beat16: 6 } };
@@ -325,7 +325,7 @@ export function sheetBars(sheet) {
  * view wie sheetBars, jeder Abschnitt dazu mit cells = [Nummer des Schlags | null] (Achtel bzw. Schläge)
  */
 export function sheetAccompaniment(sheet, pattern = 1, program = 25) {
-  const { beats, beat16 } = SHEET_METERS[sheet.meter], barLen = beats * beat16, patterned = beat16 === 4 && pattern > 1, step = patterned ? 2 : beat16;
+  const { beats, beat16 } = SHEET_METERS[sheet.meter], barLen = beats * beat16, patterned = pattern > 1, pm = patternMeter(beats, beat16), step = patterned ? 2 : beat16;
   const view = sheetBars(sheet), strums = [], lines = [];
   let barNo = 0, line = [];
   const all = view.reduce((a, r) => a + (r.bars ? r.bars.length : 0), 0);
@@ -334,11 +334,11 @@ export function sheetAccompaniment(sheet, pattern = 1, program = 25) {
     bar.segs.forEach((s) => { s.from = at; at += s.b * beat16; s.cells = Array.from({ length: (s.b * beat16) / step }, () => null); s.family = grip(sheet, s.c); });
     bar.no = barNo;
     barStrums(beats, beat16, pattern, { bar: barNo }).forEach((x) => {
-      line.push({ len16: x.len16, up: x.up, rest: x.rest });
+      line.push({ ...x });
       if (x.rest) return;
       const s = bar.segs.filter((y) => y.from <= x.at16).pop();
       s.cells[(x.at16 - s.from) / step] = strums.length;
-      strums.push({ pos: (barNo * barLen + x.at16) / 16, chord: s.c, family: s.family, up: !!x.up });
+      strums.push({ pos: (barNo * barLen + x.at16) / 16, chord: s.c, family: s.family, up: !!x.up, accent: x.accent, mute: x.mute });
     });
     barNo++;
     line.push({ bar: barNo === all ? ' |]' : ' |' });
@@ -346,5 +346,5 @@ export function sheetAccompaniment(sheet, pattern = 1, program = 25) {
   }));
   if (!strums.length) return null;
   return { abc: `X:1\nM:${sheet.meter}\nL:1/16\nV:S style=rhythm\n%%MIDI program ${program}\nK:C\n${lines.map((l) => `[V:S] ${l}`).join('\n')}\n`,
-    strums, chords: [...new Set(strums.map((x) => x.family))], pickup: 0, beats: beat16 === 4 ? beats : 0, barLen: barLen / 16, bars: barNo, view };
+    strums, chords: [...new Set(strums.map((x) => x.family))], pickup: 0, beats: pm.kind, cell: pm.cell / 16, barLen: barLen / 16, bars: barNo, view };
 }

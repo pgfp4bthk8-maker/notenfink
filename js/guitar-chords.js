@@ -200,28 +200,40 @@ export function createStrummer() {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return true;
   };
+  // Dämpfschlag (seit 0.103.0): kurzes „tschk“ vom Plektrum auf stillen Saiten
+  const chk = (t) => {
+    const len = Math.round(ctx.sampleRate * 0.07), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.014));
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.6; g.gain.value = 0.5;
+    s.buffer = b; s.connect(f).connect(g).connect(ctx.destination); s.start(t);
+    nodes.push(s);
+  };
   const sounding = (sh) => shapeMidis(sh).map((m) => m - 12).filter((m) => m >= 40 && m <= 79);
   return {
     /** Kapodaster im n. Bund: alles klingt n Halbtöne höher (Akkordblätter, seit 0.93.0) */
     capo(n) { rate = 2 ** (n / 12); },
     /** Klänge laden, bevor ein Muster läuft (seit 0.89.0) */
     async prepare(shapes) { if (open()) await Promise.all(shapes.flatMap(sounding).map(load)); },
-    /** Anschläge einplanen: [{ at (performance.now()), shape, up }] – ein neuer Anschlag dämpft den vorigen */
+    /** Anschläge einplanen: [{ at (performance.now()), shape, up, accent, mute }] – ein neuer Anschlag dämpft den vorigen */
     pattern(list) {
       if (!ctx) return;
       stop();
+      const accents = list.some((x) => x.accent);
       const off = ctx.currentTime - performance.now() / 1000 - Math.min(0.15, (ctx.outputLatency || 0) + (ctx.baseLatency || 0));
       list.forEach((x, n) => {
         const t = x.at / 1000 + off, next = list[n + 1] ? list[n + 1].at / 1000 + off : t + 2.2;
         if (t < ctx.currentTime) return;
         const ms = x.up ? sounding(x.shape).slice(-4).reverse() : sounding(x.shape);
+        const vol = (x.up ? 0.5 : 0.8) * (x.accent ? 1.25 : accents ? 0.6 : 1);
+        if (x.mute) chk(t);
         ms.forEach((m, k) => {
           const b = buffers.get(m);
           if (!b) return;
-          const s = ctx.createBufferSource(), g = ctx.createGain(), on = t + k * (x.up ? 0.008 : 0.014), end = Math.min(next + k * 0.008, on + b.duration / rate - 0.06);
+          const s = ctx.createBufferSource(), g = ctx.createGain(), on = t + k * (x.up ? 0.008 : 0.014), end = x.mute ? on + 0.03 : Math.min(next + k * 0.008, on + b.duration / rate - 0.06);
           s.playbackRate.value = rate;
-          g.gain.setValueAtTime(x.up ? 0.5 : 0.8, on);
-          g.gain.setValueAtTime(x.up ? 0.5 : 0.8, end);
+          g.gain.setValueAtTime(vol, on);
+          g.gain.setValueAtTime(vol, end);
           g.gain.linearRampToValueAtTime(0, end + 0.05);
           s.buffer = b;
           s.connect(g).connect(ctx.destination);

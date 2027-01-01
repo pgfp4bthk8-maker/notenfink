@@ -290,7 +290,22 @@ const reedTip = (x, y, r) => `<path d="M-9 -3.2 L2 -3.6 L2 3.6 L-9 1.6 Z" transf
 DRAW.altsaxofon = { bg: '#fde9cf', svg: sax(`${tube('M43 25 Q42 15 32 15 L24 18', 3.4)}${reedTip(23, 18.5, -20)}`) };
 DRAW.tenorsaxofon = { bg: '#e6e0f7', svg: `<g transform="translate(2 1)">${sax(`${tube('M43 25 Q44 9 35 9 Q29 9 27 15 Q25 20 18 19', 3.6)}${reedTip(17, 19, 6)}`)}</g>` };
 
-export const INST_ICON_IDS = ['querfloete', 'altsaxofon', 'tenorsaxofon', 'trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'bariton', 'ventilposaune', 'fluegelhorn', 'waldhorn', 'tuba', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
+// Oboe und Fagott (seit 0.103.0)
+DRAW.oboe = { bg: '#e2f1e4', svg: `<g transform="rotate(38 50 50)">
+  <path d="M1 49 L9 48 L9 52 L1 51 Z" fill="#e0b56a" stroke="#8a5a1e" stroke-width=".9"/><rect x="8" y="48.4" width="9" height="3.2" fill="#c9ced6" stroke="#7d848e" stroke-width=".8"/>
+  <path d="M16 46.5 L82 44.5 L82 55.5 L16 53.5 Z" fill="#2b2b2b" stroke="#111" stroke-width="1"/><path d="M80 44 Q86 41 90 41 Q95 41 95 45 L95 55 Q95 59 90 59 Q86 59 80 56 Z" fill="#2b2b2b" stroke="#111" stroke-width="1"/>
+  <rect x="16" y="45.6" width="2.4" height="8.8" rx="1" fill="#c9ced6"/><rect x="49" y="44.6" width="2.6" height="10.8" rx="1" fill="#c9ced6"/><rect x="79" y="43" width="2.4" height="14" rx="1" fill="#c9ced6"/>
+  ${[27, 34, 41, 57, 64, 71].map((x) => `<circle cx="${x}" cy="50" r="2.9" fill="#c9ced6" stroke="#7d848e" stroke-width="1"/>`).join('')}
+  <path d="M22 46 H46 M54 45.4 H76 M60 55.4 H84" stroke="#c9ced6" stroke-width="1.3" stroke-linecap="round"/></g>` };
+DRAW.fagott = { bg: '#f7e0d6', svg: `<path d="M47 41 Q30 35 24 23 L19 25" fill="none" stroke="#7d848e" stroke-width="3.4" stroke-linecap="round"/><path d="M47 41 Q30 35 24 23 L19 25" fill="none" stroke="#dfe4ea" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M21 22.5 L10 26 L11 30 L21 26.5 Z" fill="#e0b56a" stroke="#8a5a1e" stroke-width=".9"/>
+  <rect x="53" y="7" width="8.5" height="72" rx="2" fill="#8c3f22" stroke="#4e2010" stroke-width="1.3"/><rect x="44.5" y="40" width="8" height="40" rx="2" fill="#a24d2b" stroke="#4e2010" stroke-width="1.3"/>
+  <path d="M43.5 66 H62.5 V87 Q62.5 92 53 92 Q43.5 92 43.5 87 Z" fill="#8c3f22" stroke="#4e2010" stroke-width="1.3"/>
+  <rect x="52" y="5" width="10.5" height="5" rx="1.5" fill="#fffdf5" stroke="#b9ab8b" stroke-width="1"/><rect x="52.4" y="34" width="9.7" height="3" fill="#c9ced6"/><rect x="43" y="65" width="20" height="3" fill="#c9ced6"/><path d="M45 88 H61" stroke="#c9ced6" stroke-width="2.4"/>
+  ${[[57.2, 18], [57.2, 27], [57.2, 45], [57.2, 55], [48.5, 48], [48.5, 57], [49, 76], [57, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.8" fill="#d5dbe4" stroke="#6f7885" stroke-width="1"/>`).join('')}
+  <path d="M61.5 14 V60" stroke="#c9ced6" stroke-width="1.3"/>` };
+
+export const INST_ICON_IDS = ['oboe', 'fagott', 'querfloete', 'altsaxofon', 'tenorsaxofon', 'trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'bariton', 'ventilposaune', 'fluegelhorn', 'waldhorn', 'tuba', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
 
 export function instIcon(choice, size = 64) {
   // 'posaune:bass' → Posaune mit Bassschlüssel-Schild; 'euphonium:violin' ohne Schild

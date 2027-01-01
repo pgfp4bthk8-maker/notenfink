@@ -18,4 +18,11 @@
 
 ## Später
 
-- Griffe für die Klarinette, Oboe, Fagott
+- Nebengriffe (zum Beispiel Gabelgriffe bei Oboe und Klarinette)
+
+## Klarinette, Oboe und Fagott (0.103.0, 01.01.2027)
+
+- **Klarinette:** deutsches System als Grundeinstellung, Böhm umschaltbar. Lernpfad und Noten bleiben.
+- **Oboe:** Noten in C wie die Querflöte, eigener Anfang mit g', a', b'.
+- **Fagott:** Bassschlüssel klingend, Lage wie das Euphonium.
+- **Griffe:** alle Töne verglichen mit dem Woodwind Fingering Guide, je Ton der zuerst genannte Griff. Mit Lehrkräften durchgehen.

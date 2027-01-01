@@ -187,11 +187,12 @@ function fromText(song, tempo) {
 /** Ein Lied durchspielen → { notes, skipped, wrong: [Text], near } */
 function playSong(song, level, errors, tempo) {
   const box = $('notes');
-  let result = null;
+  let result = null, grid = null;
+  const conduct = window.testConduct || '';   // Nach dem Dirigenten (seit 0.103.0)
   const listener = fakeListener(M.ex.isGuitar());
-  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; } }, { transpose: M.inst().transpose, colors: window.testColors || "sofort" });
+  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; }, onGrid: (g) => { if (g) grid = g; } }, { transpose: M.inst().transpose, colors: window.testColors || "sofort" });
   try {
-    player.start(tempo, { listener, level, latencyMs: LATENCY, simErrors: errors });
+    player.start(tempo, { listener, level, latencyMs: LATENCY, simErrors: errors }, null, false, false, conduct);
     if (!window.fakeClock.run(() => result, 15 * 60000)) return { notes: 0, skipped: 0, wrong: ['kein Ergebnis'] };
     const wrong = [], near = [];   // near = Noten rundherum, zum Nachsehen
     let notes = 0, skipped = 0;
@@ -203,7 +204,14 @@ function playSong(song, level, errors, tempo) {
       if (n.ok !== want) wrong.push(`Note ${notes}: ${want ? n.reason : `Fehler nicht erkannt (${spoiled(i)})`}`);
       if (n.ok !== want) near.push(result.diag.notes.slice(Math.max(0, i - 2), i + 2).map((x, k) => ({ ...x, played: errors && x.midi != null ? spoiled(Math.max(0, i - 2) + k) : '' })));
     });
-    const text = fromText(song, tempo), heard = result.diag.notes.filter((n) => n.midi != null);
+    const text = fromText(song, tempo);
+    if (conduct && grid.beats) {   // Zeiten aus dem Notentext auf die Schläge des Dirigenten legen
+      const B = grid.beats, lead = (grid.musicAt - grid.t0) / grid.beatMs, on = (x) => { const k = Math.max(0, Math.min(B.length - 1, Math.floor(x + 1e-6))); return B[k].t + (x - k) * B[k].ms; };
+      text.forEach((n) => { n.at = on(lead + n.at / grid.beatMs) - on(lead); });
+      if (B.some((b) => !(b.ms > 0) || !Number.isFinite(b.t))) wrong.push('Dirigent: Schlag ohne Zeit');
+      const H = B.findIndex((b) => b.hold); if (H >= 0) { window.testHolds = (window.testHolds || 0) + 1; if (text.some((n) => n.at > B[H].t + grid.t0 - grid.musicAt + 5 && n.at < B[H].t + B[H].ms + grid.t0 - grid.musicAt - 5)) wrong.push('Dirigent: Note mitten in der Fermate'); }
+    }
+    const heard = result.diag.notes.filter((n) => n.midi != null);
     if (text.length !== heard.length) wrong.push(`${heard.length} Noten erwartet, im Notentext stehen ${text.length}`);
     else {
       const tone = heard.findIndex((n, i) => n.midi !== text[i].midi), time = heard.findIndex((n, i) => !(Math.abs(n.start - text[i].at) <= 3));
@@ -221,8 +229,9 @@ function playSong(song, level, errors, tempo) {
 }
 
 /** Alle Lieder eines Instruments (choice wie INST_CHOICES, z. B. 'posaune:bass') */
-async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', colors = 'sofort', onProgress } = {}) {
+async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', colors = 'sofort', conduct = '', onProgress } = {}) {
   window.testColors = colors;
+  window.testConduct = conduct;
   if (errors && level === 'locker') level = 'normal';   // locker läuft mit verspäteten Noten mit (followLag) – dort gibt es kein klares Richtig
   const c = M.choiceFields(choice);
   M.setInstrument(c.instrument, c.clef);

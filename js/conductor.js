@@ -57,7 +57,24 @@ function loop(fn) {
   return () => cancelAnimationFrame(raf);
 }
 
-// env: { profile, tab, level }
+/** Der Dirigent statt des Metronom-Balls beim Spielen eines Lieds (seit 0.103.0); grid = Taktraster des Players mit beats → stop() */
+export function startConductor(el, grid) {
+  el.innerHTML = '<div class="cd-lead"></div><div class="mt-label" aria-live="polite"></div>';
+  el.hidden = false;
+  el.classList.add('conducting');
+  const stage = createStage(el.querySelector('.cd-lead'), grid.count, { mirror: true, path: true }), label = el.querySelector('.mt-label'), task = { count: grid.count, beats: grid.beats };
+  let told = '';
+  const stop = loop(() => {
+    const t = Math.max(0, performance.now() - grid.t0), now = taskAt(task, t), beat = grid.beats[now.i];
+    stage.move(now.tip);
+    stage.light(t - beat.t < 220 ? now.b : -1);
+    const say = now.i < grid.countIn ? 'Einzählen …' : beat.hold ? 'Halten!' : '';
+    if (say !== told) { told = say; label.textContent = say; }
+  });
+  return () => { stop(); el.hidden = true; el.classList.remove('conducting'); el.innerHTML = ''; };
+}
+
+// env: { profile, tab, level, songs: [{ href, title, sub }] }
 export function viewConductor(root, env) {
   if (!env.profile) { location.hash = '#/'; return () => {}; }
   const tab = TABS.some(([k]) => k === env.tab) ? env.tab : '';
@@ -197,7 +214,9 @@ function followView(el, env) {
     stop(); offKey();
     const d = getState();
     el.innerHTML = `<section class="panel sn-intro">${finchSvg(64, 'normal')}<p>Der Fink dirigiert. Tippe auf jeden Schlag einmal, genau wenn die Hand unten ankommt. Das Tempo bestimmt allein der Dirigent.</p></section>${msg}
-      <div class="cards">${TASKS.map((t, i) => `<button type="button" class="card ex" data-task="${i + 1}"><span class="card-title">${i + 1}. ${t.title}</span><span class="card-meta">${t.text}</span>${starsHtml(songResult(d, pid, taskId(i + 1)).stars || 0)}</button>`).join('')}</div>`;
+      <div class="cards">${TASKS.map((t, i) => `<button type="button" class="card ex" data-task="${i + 1}"><span class="card-title">${i + 1}. ${t.title}</span><span class="card-meta">${t.text}</span>${starsHtml(songResult(d, pid, taskId(i + 1)).stars || 0)}</button>`).join('')}</div>
+      ${(env.songs || []).length ? `<h2>${isVoice() ? 'Mit deiner Stimme' : 'Mit deinem Instrument'}</h2><p class="muted">Jetzt spielst du ein Stück, und der Fink gibt das Tempo vor. Die App hört zu wie sonst auch.</p>
+      <div class="cards">${env.songs.map((s) => `<a class="card" href="#/lied/${encodeURIComponent(s.id)}?dirigent"><span class="card-title">🪄 ${s.title.replace(/[&<>]/g, '')}</span><span class="card-meta">${s.sub}</span></a>`).join('')}</div>` : ''}`;
     el.querySelectorAll('[data-task]').forEach((b) => b.addEventListener('click', () => run(Number(b.dataset.task))));
   }
   function run(n) {

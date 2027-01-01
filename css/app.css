@@ -723,6 +723,8 @@ body[data-look="jugendlich"] .key.white.c { background: #fff; }
 .nh-flute { width: 200px; }
 .nh-flute .nh-body { fill: var(--soft); stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
 .nh-flute .nh-valve circle { stroke-width: 2; }
+.nh-half { fill: var(--blue); }
+.acc-grips[hidden] { display: none; }
 .nh-flute .nh-gap { fill: var(--card); }
 .nh-plus { fill: var(--ink); }
 .nh-grip { font-size: 20px; margin: 4px 0 10px; }
@@ -1166,6 +1168,8 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 /* Noten-Import (seit 0.81.0) */
 .im-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; font-weight: 700; }
 .im-field select, .im-field input { flex: 1 1 260px; min-width: 0; max-width: 100%; font: inherit; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: inherit; }
+.im-kinds { margin: 0 0 12px; padding-left: 22px; }
+.im-tab { width: 100%; box-sizing: border-box; font: 16px/1.35 Consolas, Menlo, monospace; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: inherit; white-space: pre; overflow-x: auto; }
 .im-warn { background: var(--soft); border-left: 5px solid var(--orange); border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; }
 .im-warn summary { font-weight: 700; cursor: pointer; }
 .im-warn ul { margin: 8px 0 0; padding-left: 20px; }
@@ -1216,6 +1220,11 @@ select.duet-partner { font: inherit; font-size: 16px; padding: 6px 10px; border-
 .sm-cell i { display: block; font: 800 30px/1.1 var(--font); font-style: normal; color: var(--ink); }
 .sm-cell.up i { color: var(--blue-dark); }
 .sm-cell.air i { opacity: .22; }
+.sm-cell.acc i { position: relative; }
+.sm-cell.acc i::before { content: '›'; position: absolute; left: 0; right: 0; top: -15px; font-size: 24px; line-height: 1; color: var(--orange-dark, var(--orange)); }
+.sm-cell.now.acc i::before { color: inherit; }
+.sm-pat:has(.acc) .sm-cell { padding-top: 12px; }
+.cs-strokes i.acc { font-weight: 900; text-decoration: overline; }
 .sm-cell small { font-size: 14px; font-weight: 700; color: var(--muted); }
 .sm-cell.now { background: var(--orange); }
 .sm-cell.now i, .sm-cell.now small { color: var(--on-orange); }
@@ -1288,6 +1297,12 @@ body[data-look="jugendlich"] .sn-rhyme b { color: var(--blue); }
 .cs-set select { flex: 1 1 200px; min-width: 0; max-width: 100%; min-height: 50px; padding: 8px 12px; font: inherit; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: var(--ink); }
 .cs-set .stepper-val { min-width: 150px; padding: 0 6px; }
 .cs-grid { margin: 14px 0; }
+.cs-seg.pc-next { box-shadow: inset 0 0 0 3px var(--blue); }
+.cs-seg.pc-on { background: var(--orange); color: var(--on-orange); }
+.cs-seg.pc-on .cs-chord { color: inherit; opacity: 1; }
+.pk-grid .cs-chord { font-size: 32px; }
+.pk-grid .cs-bar { min-height: 84px; }
+.cs-set[hidden] { display: none; }
 .cs-head { margin: 20px 0 8px; font-size: 18px; color: var(--muted); }
 .cs-grid > .cs-head:first-child { margin-top: 0; }
 .cs-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; scroll-margin-top: 200px; }
@@ -1379,3 +1394,9 @@ body.cs-open #app { padding-bottom: 320px; }
   .cd-pad { min-height: 150px; }
   .cd-run > p:last-child { margin: 12px 0 0; }
 }
+/* Lied nach dem Dirigenten (seit 0.103.0): Fink statt Ball in der Übe-Leiste */
+.metro.conducting { display: block; padding: 4px 8px 0; }
+.cd-lead .cd-svg { height: 190px; max-height: 190px; }
+.metro.conducting .mt-label { left: auto; right: 8px; top: 8px; font-size: 20px; }
+@media (max-height: 850px) { .cd-lead .cd-svg { height: 150px; } }
+.cond-note { margin: 8px 0 0; }

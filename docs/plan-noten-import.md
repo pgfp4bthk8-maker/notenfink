@@ -11,3 +11,8 @@
 - Hinweis zum Urheberrecht steht auf der Seite.
 
 **Noch zu prüfen:** echte Dateien aus MuseScore und Sibelius, Datei-Auswahl am iPad, gepackte `.mxl` am iPad.
+
+## Ergänzt in 0.103.0
+
+- MIDI, eingefügte TABs und Guitar Pro (`js/score-import.js`). Geprüft mit selbst erzeugten Dateien, echte Dateien aus den Programmen stehen noch aus.
+- Grenze: Frei eingespieltes MIDI ergibt vereinzelt falsche Notenlängen.

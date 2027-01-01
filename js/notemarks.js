@@ -14,9 +14,11 @@ const HOLES = (grip) => [...grip].map((c, k) => (k === 4 ? '\u00a0\\n' : '') + (
 export const HOLES_FONT = 'Helvetica 8 bold';
 // Querflöte und Saxofon (seit 0.96.0): Daumen bzw. „O“ für die Oktavklappe, sechs Klappen, darunter weitere Klappen in Kurzform
 const KEYS = (grip) => {
-  const k = keyParts(grip), sax = grip[0] === 'O' || grip[0] === '|' && inst().wood === 'sax';
-  const dots = (from, list) => [0, 1, 2].map((i) => (list.includes(String(from + i)) ? '●' : '○')).join('\\n');
-  return [sax ? (k.top ? 'O' : '\u00a0') : k.top ? '●' : '○', dots(1, k.left), '\u00a0', dots(4, k.right), k.extra.replace(/tiefes |hohes /g, '').replace(/ /g, '\\n')].filter(Boolean).join('\\n');
+  const k = keyParts(grip), wood = inst().wood;
+  const dots = (from, list) => [0, 1, 2].map((i) => (from + i === 1 && list[0] === 'h' ? '◐' : list.includes(String(from + i)) ? '●' : '○')).join('\\n');
+  // Querflöte: Daumen als Punkt; Klarinette dazu „Ü“ für die Überblasklappe; sonst die Klappe als Zeichen
+  const top = wood === 'floete' ? [k.top ? '●' : '○'] : wood === 'klarinette' ? [k.top.includes('R') ? 'Ü' : '\u00a0', k.top.includes('D') ? '●' : '○'] : [k.top || '\u00a0'];
+  return [...top, dots(1, k.left), '\u00a0', dots(4, k.right), k.extra.replace(/tiefes |hohes |\b[a-z](?=[A-Z])/g, '').replace(/ /g, '\\n')].filter(Boolean).join('\\n');
 };
 export const smallMarks = (mode) => (isRecorder() || isKeyed()) && (mode === 'griff' || mode === 'beide');
 export const MARK_MODES = ['', 'griff', 'name', 'beide'];
