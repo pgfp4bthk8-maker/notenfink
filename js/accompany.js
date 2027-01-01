@@ -14,8 +14,9 @@
 // Speicher: profile.acc = { stage, unlocked } (darf fehlen → Stufe 1; seit 0.55.0). Freigeschaltet wird wie im
 // Melodie-Pfad: 3 Durchgänge „Akkordwechsel“ der höchsten Stufe mit mindestens 75 %.
 
-import { songProgram } from './songs.js';
+import { FLUGELHORN } from './songs.js';
 import { shapeById } from './guitar-chords.js';
+import { parseChord } from './chords.js';
 import { STRUM_STAGES, STRUM_MAX, patternBar, patternStrums, patternRests } from './strum.js';
 import { rngFrom, pick, isSteel } from './exercises.js';
 import { inst } from './settings.js';
@@ -122,7 +123,17 @@ export function accConfig(n) {
 
 // Akkord eines Lieds → Familie im Lernpfad (C7 und F7 gibt es nicht als Griff: C und F reichen zum Begleiten)
 const FAMILY_OF = { C7: 'C', F7: 'F', Cmaj7: 'C', Fmaj7: 'F', G9: 'G7', Am7: 'Am', Dm7: 'Dm', Em7: 'Em' };
-export const chordFamily = (name) => FAMILY_OF[name] || name;
+// Seit 0.93.0 auch Namen aus Akkordblättern: Gsus4 → G, F#m7 → F#m, Bdim → G7 (gleiche Töne), Basston zählt nicht
+const ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+export function chordFamily(name) {
+  if (FAMILY_OF[name]) return FAMILY_OF[name];
+  const c = parseChord(name);
+  if (!c) return name;
+  const s = c.suffix.replace(/[()]/g, '');
+  if (/^(dim|°|ø|m7b5|m7\/?-5|min7b5)/.test(s)) return `${ROOTS[(c.semi + 8) % 12]}7`;
+  const kind = /^(m(?!aj)|min|-)/.test(s) ? 'm' : /^(7|9|11|13)/.test(s) ? '7' : '', f = ROOTS[c.semi] + kind;
+  return FAMILY_OF[f] || f;
+}
 /** Erste Begleit-Stufe, ab der alle Akkorde (Namen) bekannt sind – null = einer fehlt im Lernpfad */
 export function accStageOf(names) {
   for (let n = 1; n <= ACC_MAX; n++) {
@@ -210,7 +221,7 @@ const restTok = (len, lden) => (len >= 1 ? `z${lenText(len, lden)}` : '');
  * first = erster Schlag im Takt (Auftakt), full = Schläge eines vollen Takts, bar = wievielter Takt.
  * → [{ at16 (ab Taktanfang), len16, up, rest? }]; rest nur am Anfang eines angeschnittenen Takts
  */
-function barStrums(beats, beat16, pattern, { first = 0, full = beats, bar = 0 } = {}) {
+export function barStrums(beats, beat16, pattern, { first = 0, full = beats, bar = 0 } = {}) {
   const pat = beat16 === 4 ? patternBar(pattern, full, bar) : null;   // 6/8 und 2/2: ein Abschlag je Schlag
   if (!pat) return Array.from({ length: beats }, (_, b) => ({ at16: b * beat16, len16: beat16, up: false }));
   const out = patternStrums(pat.slice(first * 2, (first + beats) * 2)).map((x) => ({ at16: x.at * 2, len16: x.len * 2, up: x.up }));
@@ -218,7 +229,7 @@ function barStrums(beats, beat16, pattern, { first = 0, full = beats, bar = 0 } 
   return out[0].at16 ? [{ at16: 0, len16: out[0].at16, rest: true }, ...out] : out;
 }
 /** Eine Zeile Schlag-ABC: tokens = [{ chord?, len16, up, rest }] → Text (Achtel-Paare mit Balken) */
-function strumLine(tokens, lden = 16, arrows = false) {
+export function strumLine(tokens, lden = 16, arrows = false) {
   let out = '';
   const marks = arrows || tokens.some((t) => t.up);   // Pfeile nur bei Schlagmustern
   tokens.forEach((t, i) => {
@@ -299,6 +310,12 @@ export function makeStrumExercise(n, bars = 8) {
 }
 
 // ---------- Lied begleiten ----------
+/** Verschiebung der Melodie beim Abspielen: eine Oktave tiefer, wenn sie sonst schrill hoch läge und unten Platz ist (Klänge: MIDI 52–79) */
+function melodyDrop(tune) {
+  const p = tune.setUpAudio({ chordsOff: true }).tracks.flat().filter((e) => e.cmd === 'note').map((e) => e.pitch);
+  return Math.max(...p) > 76 && Math.min(...p) - 12 >= 52 ? -12 : 0;
+}
+
 /**
  * Begleitung zu einem Lied (Gitarren-Fassung aus guitar-songs.js, Akkorde in C-Dur): Melodie oben (Stimme M, Akkorde
  * entfernt), Schlag-Zeile unten (Stimme S, Zeile für Zeile). Schläge: je Schlag der Taktart einer (6/8, 2/2: je
@@ -368,13 +385,14 @@ export function songAccompaniment(song, pattern = 1) {
   });
   const strip = (l) => l.replace(/"([^"]*)"/g, (all, t) => (/^[\^_<>@]/.test(t) ? all : ''));
   // Stimmen wie in duets.js: V:-Zeile vor jeder Musikzeile, beim ersten Mal mit Namen und Klang (%%MIDI program).
-  // Klang: Melodie wie eine Trompete (klingt wie notiert, eine Oktave über der Gitarre), Akkorde beim Vorspielen Gitarre
+  // Klang: Melodie immer Flügelhorn (Rückmeldung des Nutzers 01.01.2027: Trompete schrill, die Lieder liegen hier bis zu
+  // 9 Halbtöne höher als bei der Trompete), sehr hohe Lieder eine Oktave tiefer; Akkorde beim Vorspielen Gitarre
   const kLine = head[head.length - 1].replace(/\s*clef=\S+/, '');
   const out = [...head.slice(0, -1).filter((l) => !/^V:/.test(l)), `%%MIDI chordprog ${inst().program}`, `%%MIDI bassprog ${inst().program}`, kLine];
   body.forEach((l, i) => {
-    if (i === 0) out.push('V:M name="Melodie"', `%%MIDI program ${songProgram(56, song.id)}`); else out.push('V:M');
+    if (i === 0) out.push('V:M name="Melodie"', `%%MIDI program ${FLUGELHORN}`, `%%MIDI transpose ${melodyDrop(tune)}`); else out.push('V:M');
     out.push(strip(l));
-    if (i === 0) out.push('V:S name="Gitarre" style=rhythm', `%%MIDI program ${inst().program}`); else out.push('V:S');
+    if (i === 0) out.push('V:S name="Gitarre" style=rhythm', `%%MIDI program ${inst().program}`, '%%MIDI transpose 0'); else out.push('V:S');
     out.push(outLines[i]);
   });
   const abc = out.join('\n');

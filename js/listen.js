@@ -189,7 +189,8 @@ export async function createListener(opts = {}) {
     // Raumgeräusch (Effektivwert) → Schwelle für „da spielt jemand“
     // Untergrenze seit 0.58.1 GATE_MIN 0,0025 (vorher 0,006): Messdaten vom 19.12.2026 (Trompete, iPad mit Kopfhörern)
     // zeigten gehaltene Töne mit 0,004–0,0055 knapp unter der Schwelle – die App hörte sie nicht („zu kurz“, „nicht gehört“).
-    setNoiseFloor(level) { gate = Math.min(0.05, Math.max(GATE_MIN, level * 3)); },
+    // Gitarre (opts.soft, seit 0.92.1): gezupfte Saiten kommen viel leiser an als ein Blasinstrument
+    setNoiseFloor(level) { gate = Math.min(0.05, opts.soft ? Math.max(0.0006, level * 2) : Math.max(GATE_MIN, level * 3)); },
     get gate() { return gate; },
     // Aufnahme (seit 0.25.0): nimmt auf, was das Mikrofon hört (Simulation: den simulierten Ton).
     // → { stop(): Promise<{ blob, mime } | null> } oder null, wenn der Browser nicht aufnehmen kann
@@ -301,7 +302,7 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
             o.frequency.value = hz(m);
             const t = ctx.currentTime + k * 0.012;
             g.gain.setValueAtTime(0, t);
-            g.gain.linearRampToValueAtTime(0.05, t + 0.01);
+            g.gain.linearRampToValueAtTime(0.05 * (opts.simGain || 1), t + 0.01);
             g.gain.setTargetAtTime(0, t + 0.03, 0.6);
             o.connect(g).connect(analyser);
             o.start(t);
@@ -311,7 +312,7 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
           });
           // Plektrum auf den Saiten: kurzes helles Geräusch (seit 0.89.0)
           const len = Math.round(ctx.sampleRate * 0.04), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
-          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.01)) * (s.up ? 0.012 : 0.02);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.01)) * (s.up ? 0.012 : 0.02) * (opts.simGain || 1);
           const src = ctx.createBufferSource(); src.buffer = b; src.connect(analyser); src.start();
         }, Math.max(0, s.at - performance.now())));
       });

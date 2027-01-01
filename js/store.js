@@ -53,6 +53,7 @@ function check(raw) {
   if (raw.results !== undefined && !isObj(raw.results)) return { broken: true };
   if (raw.log !== undefined && !Array.isArray(raw.log)) return { broken: true };
   if (raw.pieces !== undefined && !Array.isArray(raw.pieces)) return { broken: true };
+  if (raw.sheets !== undefined && !Array.isArray(raw.sheets)) return { broken: true };
   return { d: migrate(clone(raw)) };
 }
 
@@ -297,6 +298,24 @@ export function deletePiece(d, id) {
   d.profiles.forEach((p) => { if (p.todoNotes && typeof p.todoNotes === 'object') delete p.todoNotes[`st-${id}`]; });
 }
 
+// ---------- Akkordblätter (seit 0.93.0) ----------
+// Vom Nutzer eingefügt, nur auf diesem Gerät. d.sheets darf fehlen. Aufbau siehe js/chord-sheet.js.
+export const sheetsOf = (d) => (Array.isArray(d.sheets) ? d.sheets.filter((x) => isObj(x) && typeof x.id === 'string') : []);
+export function addSheet(d, sheet) {
+  const now = new Date().toISOString(), s = { ...sheet, id: uid(), created: now, updated: now };
+  d.sheets = sheetsOf(d).concat(s);
+  return s;
+}
+export function updateSheet(d, id, patch) {
+  const s = sheetsOf(d).find((x) => x.id === id);
+  if (s) Object.assign(s, patch, { id, updated: new Date().toISOString() });
+  return s || null;
+}
+export function deleteSheet(d, id) {
+  d.sheets = sheetsOf(d).filter((x) => x.id !== id);
+  Object.values(d.results).forEach((r) => { delete r[`bg-ab-${id}`]; });
+}
+
 // ---------- Sterne, Übe-Verlauf, Serie ----------
 // Sterne (am 02.12.2026 mit dem Nutzer festgelegt): 1 ab 50 % richtigen Noten, 2 ab 75 %, 3 ab 90 % –
 // der dritte aber nur im Zieltempo (100 %). Je Lied zählt das beste Ergebnis.
@@ -459,7 +478,7 @@ function hash(t) {
 }
 // Eigene Stücke zählen erst mit, wenn es welche gibt – sonst wäre nach dem Update jede alte Sicherung „veraltet“
 const fingerprint = () => hash(JSON.stringify([state.profiles, state.results, state.log]
-  .concat(state.pieces && state.pieces.length ? [state.pieces] : [])));
+  .concat(state.pieces && state.pieces.length ? [state.pieces] : []).concat(sheetsOf(state).length ? [state.sheets] : [])));
 const readMeta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { return {}; } };
 const saveMeta = (m) => { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) { /* egal */ } };
 
@@ -475,7 +494,7 @@ export function markBackupDone(at) { saveMeta({ at: at || new Date().toISOString
 export function backupStatus() {
   const m = readMeta();
   const at = m.at || null;
-  if (!state.profiles.length && !state.log.length && !(state.pieces || []).length) return { level: 'empty', at, days: 0 };
+  if (!state.profiles.length && !state.log.length && !(state.pieces || []).length && !sheetsOf(state).length) return { level: 'empty', at, days: 0 };
   if (at && fingerprint() === m.mark) return { level: 'ok', at, days: 0 };
   const days = m.dirtySince ? Math.floor((Date.now() - new Date(m.dirtySince).getTime()) / 86400000) : 0;
   if (!at) return { level: state.log.length ? 'alert' : 'warn', at, days };

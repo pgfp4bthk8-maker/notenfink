@@ -39,3 +39,17 @@
 
 - Zehn Muster in `js/strum.js`. Anders als im Vorschlag noch nicht dabei: Betonung, Dämpfschlag und Muster im 6/8-Takt (diese Lieder: ein Abschlag je Schlag).
 - Nachgemessen mit dem Code der App, noch mit einem Messfenster von 20 statt jetzt 32 ms (Muster 1, 3, 4, 7, 9 bei 56, 76 und 96 Schlägen, alle drei Strengen): Abschläge alle gefunden, Aufschläge normal laut 100 %, leise 94 bis 99 %, sehr leise 72 bis 88 %, mit Hall 92 bis 94 %. Ausgelassene Schläge trotzdem „gehört“: 0 bis 10 %. Lücken fälschlich bemängelt: keine von 72 je Fall.
+
+## Leise Gitarre (0.92.1)
+
+Rückmeldung 01.01.2027: Schlagmuster mit der Western-Gitarre am iPad nicht richtig erkannt. Nachgerechnet mit den Stahlsaiten-Klängen der App und Rauschen dazu (Muster 1, 3, 7 bei 60 und 84 Schlägen, Strenge normal; Lautstärke = Effektivwert der Gitarre, Raumgeräusch 0,0003):
+
+| Fall | vorher: ab / auf | jetzt: ab / auf |
+|---|---|---|
+| Lautstärke 0,005 | 72 von 72 / 33 von 33 | nicht einzeln gemessen |
+| Lautstärke 0,0025 | 72 von 72 / 14 von 33 | 72 von 72 / 33 von 33 |
+| Lautstärke 0,0012 | 26 von 72 / 0 von 33 | 72 von 72 / 33 von 33 |
+| Lautstärke 0,0006 | 0 von 72 / 0 von 33 | 72 von 72 / 33 von 33 |
+| 0,02, beim Einzählen durchgehend mitgeschlagen | 28 von 80 / 2 von 37 | 80 von 80 / 37 von 37 |
+
+Ohne Gitarre meldet die App in gleichmäßigem Rauschen weiter keinen Schlag. Mehr Raumgeräusch (0,001) kostet bei leiser Gitarre Aufschläge (0,0012: 25 von 33). Die Messdaten vom echten iPad stehen noch aus.
