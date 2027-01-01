@@ -23,8 +23,8 @@ import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 import { ACC_STAGES, accExplain, accConfig, accState, accExerciseId, parseAccExercise, accProgress, accUnlock, strumState, strumExerciseId, parseStrumExercise,
   strumProgress, strumUnlock, makeAccExercise, makeStrumExercise, songAccompaniment, accStageOf, ACC_UNLOCK_RUNS, FULL_FROM, fullGrips } from './accompany.js';
 import { attachPatternPlay } from './pattern-play.js';
-import { getState, sheetsOf } from './store.js';
-import { cleanSheet, sheetAccompaniment, chordName, familyLabel, capoChoice, easiestCapo } from './chord-sheet.js';
+import { getState, sheetsOf, updateSheet } from './store.js';
+import { cleanSheet, sheetAccompaniment, sheetSections, kindOf, chordName, familyLabel, capoChoice, easiestCapo } from './chord-sheet.js';
 import { gridHtml, namedShape } from './sheet-view.js';
 import { STRUM_STAGES, stageKind, touchOf, patternName, patternHtml, patternArrows, createStrumTrack, judgeStroke, hitInRest, strumGate, easeGate } from './strum.js';
 import { keepRecording, keepPlainRecording, showRecordings, pauseAll } from './recordings.js';
@@ -36,7 +36,8 @@ const TEMPO_START = 85;                  // Tempo je Stück: seit 0.57.0 je Prof
 const seedOf = new Map();
 const modeOf = new Map();                // Lied: 'allein' | 'mit' | 'zusammen'
 const patternOf = new Map();             // gewähltes Schlagmuster je Stück (Sitzung)
-let patternHear = '';   // gerade im Blatt ausgesucht → nach dem Neuaufbau vorspielen
+let patternHear = null;   // gerade im Blatt ausgesucht → nach dem Neuaufbau vorspielen: { key, n }
+const partOf = new Map();                // Akkordblatt: Abschnitt, dessen Muster gerade gewählt wird ('' = ganzes Lied)
 const MODES = [{ id: 'allein', label: '🎯 Allein', sub: 'nur du, mit Sternen' }, { id: 'mit', label: '🎶 Mit der App', sub: 'die App spielt die Melodie' },
   { id: 'zusammen', label: '👫 Zu zweit', sub: 'jemand spielt oder singt dazu' }];
 export const ACC_SONG_PREFIX = 'bg-';
@@ -166,14 +167,17 @@ export function viewAccompany(root, env) {
   const key = smN ? strumExerciseId(smN) : akN ? accExerciseId(akN) : ACC_SONG_PREFIX + base.id;
   if (akN && !seedOf.has(key)) seedOf.set(key, Math.floor(Math.random() * 1e9));
   // Muster: Griffwechsel wie auf der Stufe vorgesehen; Lieder das höchste Muster, das sicher sitzt. Beides ist wählbar.
-  const pattern = test ? test.song.pattern : smN || patternOf.get(key) || (akN ? cfg.pattern : Math.max(1, sm.unlocked - 1));
+  // Beim Akkordblatt steht die Wahl im Blatt (pats), auch je Abschnitt (seit 0.106.0).
+  const pattern = test ? test.song.pattern : smN || (sheet ? (sheet.pats || {})[''] : patternOf.get(key)) || (akN ? cfg.pattern : Math.max(1, sm.unlocked - 1));
   const song = test ? test.song : smN ? makeStrumExercise(smN) : akN ? makeAccExercise(akN, seedOf.get(key), pattern)
     : sheet ? { id: key, title: sheet.title, qpm: sheet.qpm, source: 'Dein Akkordblatt, nur auf diesem Gerät' } : guitarSong(base);
   const acc = exN ? song : sheet ? sheetAccompaniment(sheet, pattern, inst().program) : songAccompaniment(song, pattern);
   if (!acc) { root.innerHTML = '<p class="info">Dieses Lied lässt sich noch nicht begleiten.</p>'; return () => {}; }
   const families = [...new Set(acc.strums.map((x) => x.family))];
   const needStage = akN || (smN ? 0 : accStageOf(acc.chords));
-  const patBeats = acc.beats && (smN || pattern > 1) ? acc.beats : 0;   // Pfeil-Zeile zeigen (Schläge im Takt)
+  const pats = sheet ? acc.patterns : [pattern], sections = sheet ? sheetSections(sheet) : [], patOfHead = (h) => (sheet.pats || {})[kindOf(h)] || pattern;
+  const part = sections.some((x) => x.kind === partOf.get(key)) ? partOf.get(key) : '', partPattern = part ? sections.find((x) => x.kind === part).pattern : pattern;
+  const patBeats = acc.beats && (smN || (sheet ? acc.patterned : pattern > 1)) ? acc.beats : 0;   // Pfeil-Zeile zeigen (Schläge im Takt)
   const mode = exN ? 'allein' : modeOf.get(key) || 'allein';
   const notation = sheet ? env.settings.notation : 'en', capo = sheet ? sheet.capo : 0, show = (f) => (sheet ? familyLabel(sheet, f, notation) : f);
   const modes = sheet ? MODES.filter((m) => m.id !== 'mit') : MODES;   // ein Akkordblatt hat keine Melodie
@@ -185,20 +189,24 @@ export function viewAccompany(root, env) {
   const level = test ? 'locker' : (env.prefs && env.prefs.level) || 'locker';
   const tol = LEVELS[level].onsetMs;
 
+  const patsName = pats.length > 1 ? `${pats.length} Schlagmuster` : patternName(pats[0], patBeats);
+  // Mehrere Muster: je Muster eine Zeile, davor die Abschnitte, für die es gilt
+  const patRows = () => pats.map((x) => `<div class="sm-part" data-pat="${x}"><b>${esc(sections.filter((s) => (s.pattern || pattern) === x).map((s) => s.name).join(', ') || 'Anfang')}</b>${patternHtml(x, patBeats)}</div>`).join('');
   root.innerHTML = `
     ${practiceHtml({
     back: test ? ['#/pfad', 'Lernpfad'] : smN ? ['#/schlagmuster', 'Schlagmuster'] : exN ? ['#/begleiten', 'Griffe'] : ['#/', 'Lieder'], title: test ? test.title : song.title,
-    how: smN ? STRUM_STAGES[smN - 1].title : exN ? (pattern > 1 ? `Muster: ${patternName(pattern, patBeats)}` : 'Jeden Strich einmal anschlagen') : `Begleiten · ${MODES.find((m) => m.id === mode).label.replace(/^\S+ /, '')}${phonesMit ? ' · 🎧 Kopfhörer' : ''}${patBeats ? ` · ${patternName(pattern, patBeats)}` : ''}`,
+    how: smN ? STRUM_STAGES[smN - 1].title : exN ? (pattern > 1 ? `Muster: ${patternName(pattern, patBeats)}` : 'Jeden Strich einmal anschlagen') : `Begleiten · ${MODES.find((m) => m.id === mode).label.replace(/^\S+ /, '')}${phonesMit ? ' · 🎧 Kopfhörer' : ''}${patBeats ? ` · ${patsName}` : ''}`,
     tools: akN ? '<button class="chip" id="newnotes" type="button">🎲 Neue Akkorde</button>' : '',
     sheet: (exN ? '' : `${sheet ? `<p><a class="chip" href="#/akkordblatt/${esc(own.id)}">✏️ Akkordblatt bearbeiten</a></p>` : ''}<h3>Wie spielst du?</h3>${choiceHtml(modes, mode, 'mode')}
       ${mode === 'mit' ? `<div class="sw-list opts-gap">${switchHtml('phones', env.settings.phones, '🎧 Kopfhörer', 'Melodie im Kopfhörer, die App hört dir zu')}</div>` : ''}`)
       + (test || smN || !gripSeg(p) ? '' : `<h3>Griffe</h3>${gripSeg(p)}`)
-      + (smN ? '' : acc.beats ? `<h3>Schlagmuster</h3>${choiceHtml(STRUM_STAGES.map((s, i) => ({ id: String(i + 1), label: esc(patternName(i + 1, acc.beats)), sub: `${patternArrows(i + 1, acc.beats)}${i + 1 > sm.unlocked ? ` · Stufe ${i + 1}` : ''}` })), String(pattern), 'pattern')}`
+      + (smN ? '' : acc.beats ? `<h3>Schlagmuster</h3>${sections.length ? `<div class="seg part-seg" role="group" aria-label="Für welchen Abschnitt?">${[{ kind: '', name: 'Ganzes Lied' }, ...sections].map((x) => `<button type="button" class="${x.kind === part ? 'on' : ''}" data-part="${esc(x.kind)}" aria-pressed="${x.kind === part}">${esc(x.name)}</button>`).join('')}</div>`
+        : sheet ? '<p class="muted small">Eigene Muster für Strophe und Refrain: Lege beim Bearbeiten des Akkordblatts Abschnitte an.</p>' : ''}${choiceHtml((part ? [{ id: '0', label: 'Wie das ganze Lied', sub: patternName(pattern, acc.beats) }] : []).concat(STRUM_STAGES.map((s, i) => ({ id: String(i + 1), label: esc(patternName(i + 1, acc.beats)), sub: `${patternArrows(i + 1, acc.beats)}${i + 1 > sm.unlocked ? ` · Stufe ${i + 1}` : ''}` }))), String(partPattern), 'pattern')}`
       : '<h3>Schlagmuster</h3><p class="muted">In dieser Taktart gibt es einen Abschlag je Schlag.</p>'),
     tempo: test ? 100 : songTempo(p.id, key, TEMPO_START),
   })}
     <div class="song-tips">${exN ? '' : sheet ? '' : `<div class="seg way-seg" role="group" aria-label="Wie spielst du das Lied?"><button type="button" class="on" aria-pressed="true">🎸 Schlagen</button><button type="button" id="way-pick" aria-pressed="false">🎵 Zupfen</button></div>`}
-      ${patBeats ? patternHtml(pattern, patBeats) : ''}<p class="ex-tip">${phonesMit ? '🎧 Die App spielt die Melodie in den Kopfhörer und hört dir zu, mit Sternen.'
+      ${patBeats ? (pats.length > 1 ? patRows() : patternHtml(pats[0], patBeats)) : ''}<p class="ex-tip">${phonesMit ? '🎧 Die App spielt die Melodie in den Kopfhörer und hört dir zu, mit Sternen.'
       : mode === 'mit' ? '🎶 Die App spielt die Melodie, du begleitest. Ohne Kopfhörer hört sie nicht zu, deshalb gibt es keine Sterne.'
       : sheet && mode === 'zusammen' ? '👫 Jemand singt oder spielt dazu. Der Ball zählt ein, die App bleibt still und bewertet nichts.'
       : mode === 'zusammen' ? '👫 Jemand spielt oder singt die Melodie (obere Zeile, in C-Dur wie Klavier, Flöte oder Gesang). Der Ball zählt ein, die App bleibt still.'
@@ -206,11 +214,11 @@ export function viewAccompany(root, env) {
       ${capo ? ` <b>Kapodaster im ${capo}. Bund.</b> Ohne klingt es tiefer, die Griffe bleiben gleich.` : ''}${sheet && shapes.some((s) => s.barre) ? ` <span class="muted">Hier kommen Barré-Griffe vor.${capoChoice(sheet, capo).cost - easiestCapo(sheet).cost > 2 ? ' Mit einem anderen Kapodaster wird es leichter: „Einstellen“ → „Akkordblatt bearbeiten“.' : ''}</span>` : ''}
       ${test || (sheet && !needStage) ? '' : needStage && needStage > st.unlocked ? ` <span class="muted">Hier kommen Akkorde ab Stufe ${needStage} vor. Probieren darfst du trotzdem.</span>` : needStage || smN ? '' : ' <span class="muted">Ein Akkord hier ist noch nicht im Lernpfad.</span>'}</p></div>
     <div class="acc-grips" id="grips">${sheet ? shapes.map((sh) => `<button class="acc-grip" type="button" data-shape="${esc(sh.id)}" title="${esc(show(sh.family))} anhören">${chordSvg(namedShape(sh, show(sh.family)), 84)}</button>`).join('') : griffRow(families, n)}</div>
-    ${sheet ? `<main class="cs-grid" id="cs-grid" aria-label="Akkorde und Text">${gridHtml(acc.view, { name: (c) => chordName(sheet, c, notation), strums: acc.strums })}</main>
+    ${sheet ? `<main class="cs-grid" id="cs-grid" aria-label="Akkorde und Text">${gridHtml(acc.view, { name: (c) => chordName(sheet, c, notation), strums: acc.strums, note: pats.length > 1 ? (h) => patternName(patOfHead(h), patBeats) : null })}</main>
       <div class="pc-hidden" aria-hidden="true"><div id="notes"></div></div>` : '<main class="sheet acc-sheet"><div id="notes"></div></main>'}
     <section class="panel recs" id="recs" hidden></section>
     <p class="info hint">Kein Ton beim Vorspielen? Am iPad die Stummschaltung ausschalten und lauter stellen. Ein Griffbild antippen spielt den Akkord vor, ein Akkord ${sheet ? 'im Text' : 'über den Strichen'} zeigt den Griff.</p>
-    <p class="info">${sheet ? '' : `${esc(song.key || 'C-Dur')} · `}Akkorde: ${families.map((f) => esc(show(f))).join(' · ')} · ${patBeats ? `Schlagmuster „${esc(patternName(pattern, patBeats))}“` : 'ein Abschlag je Schlag'}
+    <p class="info">${sheet ? '' : `${esc(song.key || 'C-Dur')} · `}Akkorde: ${families.map((f) => esc(show(f))).join(' · ')} · ${patBeats ? (pats.length > 1 ? esc(patsName) : `Schlagmuster „${esc(patsName)}“`) : 'ein Abschlag je Schlag'}
       · Zuhören: ${(mode === 'allein' || phonesMit) && env.settings.listen ? `an (${esc(LEVELS[level].name)})` : 'aus'}${env.sim ? ' · <b>Simulation</b>' : ''}<br>
       <span class="src">${esc(exN || sheet ? song.source : `${song.source || ''} · Begleitung: Notenfink`)}</span></p>
     <div class="done" id="done" hidden>
@@ -265,8 +273,9 @@ export function viewAccompany(root, env) {
     e8: () => Math.min(600, Math.max(170, 30000 / ((song.qpm || 72) * (test ? 100 : bar.tempo()) / 100))) });
   cleanup.unshift(() => patPlay.close());
   ['#play', '#demo'].forEach((q) => $(q).addEventListener('click', () => patPlay.stop(), true));   // still, schon während das Mikrofon geöffnet wird (Regel 2)
-  if (patternHear === key) Promise.resolve().then(() => patPlay.play());   // erst, wenn die Seite fertig aufgebaut ist
-  patternHear = '';
+  const hear = patternHear && patternHear.key === key ? patternHear.n : 0;
+  if (hear) Promise.resolve().then(() => patPlay.play($(`[data-pat="${hear}"] .sm-pat`) || undefined));   // erst, wenn die Seite fertig aufgebaut ist
+  patternHear = null;
   root.querySelectorAll('[data-shape]').forEach((b) => b.addEventListener('click', () => {
     if (player && (player.state === 'play' || player.state === 'loading')) return;   // still während des Spielens
     patPlay.stop();
@@ -285,12 +294,22 @@ export function viewAccompany(root, env) {
     modeOf.set(key, b.dataset.mode);
     bar.again();
   }));
-  root.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => { if (idle()) { patternOf.set(key, Number(b.dataset.pattern)); patternHear = key; bar.again(); } }));
+  root.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => { if (idle()) pickPattern(Number(b.dataset.pattern)); }));
+  root.querySelectorAll('[data-part]').forEach((b) => b.addEventListener('click', () => { if (idle()) { partOf.set(key, b.dataset.part); bar.again(); } }));
+  async function pickPattern(k) {
+    if (!sheet) patternOf.set(key, k);
+    else {
+      try { await env.mutate((d) => { const x = { ...((cleanSheet(sheetsOf(d).find((y) => y.id === own.id)) || {}).pats || {}) }; if (k) x[part] = k; else delete x[part]; updateSheet(d, own.id, { pats: x }); }); } catch (e) { return; }
+      if (gone) return;
+    }
+    patternHear = { key, n: k || pattern };
+    bar.again();
+  }
   if (!test) wireGrips(root, p.id, env.mutate, () => bar.again(), idle);
   if ($('#way-pick')) $('#way-pick').addEventListener('click', () => { location.hash = `#/lied/${encodeURIComponent(base.id)}`; });
   // Pfeil-Zeile, die beim Spielen in der Leiste mitläuft: Das Plektrum pendelt, auf der Zahl nach unten, auf „und“ nach oben
   if (patBeats) {
-    $('#metro').insertAdjacentHTML('afterend', `<div class="sm-live" id="sm-live" hidden>${patternHtml(pattern, patBeats)}<i class="sm-plek" aria-hidden="true"></i></div>`);
+    $('#metro').insertAdjacentHTML('afterend', `<div class="sm-live${pats.length > 1 ? ' multi' : ''}" id="sm-live" hidden>${pats.map((x) => patternHtml(x, patBeats)).join('')}<i class="sm-plek" aria-hidden="true"></i></div>`);
     cleanup.push(() => { cancelAnimationFrame(live); if (liveSize) liveSize.disconnect(); });
   }
   let liveSize = null;
@@ -300,19 +319,27 @@ export function viewAccompany(root, env) {
     cancelAnimationFrame(live);
     el.hidden = !g;
     if (!g) return;
-    const cells = [...el.querySelectorAll('.sm-cell')], plek = el.querySelector('.sm-plek'), e8 = (acc.cell * 4 * g.beatMs) / player.beats.len, six = patBeats === 6;
+    const strips = [...el.querySelectorAll('.sm-pat')].map((s) => ({ s, cells: [...s.querySelectorAll('.sm-cell')], at: [] })), mod = (a, b) => ((a % b) + b) % b, plek = el.querySelector('.sm-plek'), e8 = (acc.cell * 4 * g.beatMs) / player.beats.len, six = patBeats === 6;
     const first = acc.pickup || 0;   // Zellen im Auftakt: das Muster zählt ab dem ersten vollen Takt
-    let last = -1, at = [];
-    const measure = () => { at = cells.map((c) => [c.offsetLeft + c.offsetWidth / 2 - 9, c.offsetTop - cells[0].offsetTop]); };
+    const perBar = acc.barPats ? Math.round(acc.barLen / acc.cell) : 0;
+    // Welche Zeile und welche Zelle ist dran? Beim Akkordblatt wechselt das Muster mit dem Abschnitt
+    const where = (q) => {
+      if (!perBar) return [strips[0], mod(q, strips[0].cells.length)];
+      const b = acc.barPats[Math.max(0, Math.min(acc.barPats.length - 1, Math.floor(q / perBar)))], x = strips[pats.indexOf(b.pattern)];
+      return [x, (b.bar * perBar + mod(q, perBar)) % x.cells.length];
+    };
+    let last = null, lastK = -1;
+    const measure = () => strips.forEach((x) => { x.at = x.cells.map((c) => [c.offsetLeft + c.offsetWidth / 2 - 9, c.offsetTop - x.cells[0].offsetTop]); });
     if (liveSize) liveSize.disconnect();
     liveSize = new ResizeObserver(measure);
     liveSize.observe(el);
     measure();
     const tick = () => {
       if (!grid) return;
-      const e = (performance.now() - g.musicAt) / e8 - first, k = ((Math.floor(e + 0.25) % cells.length) + cells.length) % cells.length;
-      if (k !== last) { cells.forEach((c, i) => c.classList.toggle('now', i === k)); last = k; }
-      const c = cells[k];
+      const e = (performance.now() - g.musicAt) / e8 - first, [x, k] = where(Math.floor(e + 0.25));
+      if (x !== last) { strips.forEach((y) => { y.s.classList.toggle('on', y === x); y.cells.forEach((c) => c.classList.remove('now')); }); last = x; lastK = -1; }
+      if (k !== lastK) { x.cells.forEach((c, i) => c.classList.toggle('now', i === k)); lastK = k; }
+      const c = x.cells[k], at = x.at;
       plek.style.transform = `translate(${at[k][0]}px, ${(at[k][1] + (six ? Math.sin(Math.PI * (e - Math.floor(e))) * (c.classList.contains('up') ? -9 : c.classList.contains('air') ? 0 : 9) : Math.sin(Math.PI * e) * 9)).toFixed(1)}px)`;
       live = requestAnimationFrame(tick);
     };
@@ -395,7 +422,7 @@ export function viewAccompany(root, env) {
     finder = createStrumFinder(lat);
     track = createStrumTrack(lat);
     gate = 0.01; loud = [];
-    diag = { app: 'notenfink', type: 'messdaten-schlagen', song: key, pattern, mode, level, latencyMs: lat, tempo: bar.tempo(), beatMs: Math.round(g.beatMs),
+    diag = { app: 'notenfink', type: 'messdaten-schlagen', song: key, pattern, ...(pats.length > 1 ? { patterns: pats } : {}), mode, level, latencyMs: lat, tempo: bar.tempo(), beatMs: Math.round(g.beatMs),
       musicAt: g.musicAt, frames: [] };
     reveal.clear();
     slashEls.forEach((e) => e.classList.remove('acc-ok', 'acc-bad'));

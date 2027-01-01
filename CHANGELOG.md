@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.106.0 – 01.01.2027
+
+- **Eigenes Schlagmuster für Strophe und Refrain:** Bei Akkordblättern wählst du unter „Einstellen“ zuerst den Abschnitt und dann sein Muster, zum Beispiel die Strophe ruhig und den Refrain kräftig. Die Pfeile wechseln beim Spielen von selbst mit.
+- **Neuer Abschnitt:** Beim Bearbeiten eines Akkordblatts lässt sich vor jeder Zeile ein neuer Abschnitt beginnen. Tippe auf seine Überschrift, um Name und Schlagmuster zu ändern.
+- Das gewählte Schlagmuster bleibt jetzt beim Akkordblatt gespeichert.
+
 ## 0.105.0 – 01.01.2027
 
 - **Akkordblätter: Wechsel auf jedem Schlag.** Beim Bearbeiten zeigt jeder Takt seine Schläge. Tippe auf den Schlag, auf dem der Akkord wechselt, und wähle den neuen Akkord. Die anderen Takte bleiben, wo sie sind, und das Schlagmuster läuft über den Wechsel hinweg.
