@@ -14,8 +14,10 @@ const STEP = [0, 2, 4, 5, 7, 9, 11];
 const mod = (x, n) => ((x % n) + n) % n;
 const isMinor = (id) => /m$/.test(id);
 const tonic = (id) => mod(PC[id[0]] + (id[1] === 'b' ? -1 : 0), 12);
-const clefOf = (p) => (p.clef === 'bass' ? 'bass' : 'treble');
-const baseShift = (from, to) => (from === to ? 0 : to === 'bass' ? -14 : 14);
+// Waldhorn in F (clef 'horn', seit 0.88.0) steht eine Quarte höher als die B-Noten
+const clefOf = (p) => (p.clef === 'bass' || p.clef === 'horn' ? p.clef : 'treble');
+const LEVEL = { treble: 0, bass: -14, horn: 5 };
+const baseShift = (from, to) => LEVEL[to] - LEVEL[from];
 
 /** Mögliche Ziel-Tonarten: gleiche Art (Dur bleibt Dur, Moll bleibt Moll) */
 export const targetKeys = (piece) => PIECE_KEYS.filter((k) => isMinor(k.id) === isMinor(piece.key));
@@ -28,7 +30,7 @@ export function suggestedKey(piece, clef) {
 }
 
 /**
- * Stück umschreiben. opts: { key, clef: 'treble' | 'bass', octave: -1 | 0 | 1 }
+ * Stück umschreiben. opts: { key, clef: 'treble' | 'bass' | 'horn', octave: -1 | 0 | 1 }
  * → { piece (ohne Id), shift, low, high (null ohne Töne), fits (passt auf die Klaviatur des Editors) }
  */
 export function transposePiece(raw, opts = {}) {
@@ -59,6 +61,7 @@ export function transposePiece(raw, opts = {}) {
   });
   const out = { title: p.title, meter: p.meter, key, qpm: p.qpm, pickup: p.pickup, notes, instrument: p.instrument };
   if (clef === 'bass') { out.clef = 'bass'; if (p.pizz) out.pizz = true; }
+  if (clef === 'horn') out.clef = 'horn';
   const ms = notes.filter((n) => !isBar(n) && n.m !== null).map((n) => n.m);
   const low = ms.length ? Math.min(...ms) : null, high = ms.length ? Math.max(...ms) : null;
   const [lo, hi] = keyRange(out);

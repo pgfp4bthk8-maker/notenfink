@@ -29,7 +29,7 @@ import { noteName } from './pitch.js';
 import { finchSvg } from './finch.js';
 import { mutate, recordPlay } from './store.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
-import { mountTuner, slideName } from './tuner.js';
+import { mountTuner, slideDer, slideName } from './tuner.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BREATH_BEAT = 1000, BREATH_IN = 4, BREATH_OUT = 8, BREATH_ROUNDS = 3;
@@ -206,7 +206,7 @@ export function viewWarmup(root, env) {
   // ---------- 3. Stimmen ----------
   function tune() {
     say(cello ? 'Jetzt stimmen: Saite antippen, die leere Saite lang streichen – die Nadel zeigt, wie du den Feinstimmer drehst.'
-      : `${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob ${isRecorder() ? 'das' : isReed() ? 'die' : 'der'} ${slideName()} rein oder raus muss.`);
+      : `${inst().short} zusammenstecken und stimmen: Ton lang spielen, die Nadel zeigt, ob ${slideDer()} ${slideName()} rein oder raus muss.`);
     stageEl.innerHTML = '<div class="warm-tune" id="wu-tune"></div>';
     setGo(null);
     tuner = mountTuner($('#wu-tune'), {

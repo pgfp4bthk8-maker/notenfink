@@ -21,6 +21,7 @@
 //            jump  = 'D.C.alfine' | 'D.S.alfine' | 'D.C.alcoda' | 'D.S.alcoda' (js/jumps.js), withRep = nach dem
 //                    Sprung mit Wiederholungen (sonst ohne, gleich die letzte Klammer)
 //          Ein Strich ganz am Anfang (vor der ersten Note) ist erlaubt, z. B. für |:.
+//   clef   'horn' (seit 0.88.0) = Violinschlüssel, geschrieben fürs Waldhorn in F (klingt 7 Halbtöne tiefer), nur beim Waldhorn zu sehen
 //   clef   'bass' = Bassschlüssel (seit 0.67.0, docs/plan-bassschluessel-editor.md): Töne in m stehen dann KLINGEND
 //          (Cello, Euphonium, Posaune im Bassschlüssel lesen klingend). Fehlt = Violinschlüssel (notiert wie im Heft,
 //          bei der Trompete in B). Wird beim Anlegen nach dem Instrument festgelegt und danach nicht mehr geändert.
@@ -28,6 +29,7 @@
 // Alle Felder werden robust gelesen: Fehlendes bekommt einen Standardwert (Regel 4).
 
 import { rawNoteName } from './pitch.js';
+import { inst } from './settings.js';
 import { JUMPS, WITH_REPEAT } from './jumps.js';
 
 const LETTERS = 'CDEFGAB';
@@ -58,7 +60,10 @@ const DUR_NAME = { 16: 'Ganze', 12: 'punktierte Halbe', 8: 'Halbe', 6: 'punktier
 export const durName = (d, tri) => (tri ? `${{ 1: 'Sechzehntel', 2: 'Achtel', 4: 'Viertel', 8: 'Halbe' }[d] || `${d}/16`}-Triole` : DUR_NAME[d] || `${d}/16`);
 export const KEY_RANGE = [53, 84];   // Klaviatur: notiert f bis c'''
 export const BASS_RANGE = [36, 67];  // Klaviatur im Bassschlüssel (seit 0.67.0): klingend C bis g'
-export const keyRange = (piece) => (piece && piece.clef === 'bass' ? BASS_RANGE : KEY_RANGE);
+const TUBA_RANGE = [28, 60];          // Tuba (seit 0.88.0): klingend E, bis c'
+export const keyRange = (piece) => (piece && piece.clef === 'bass' ? (inst().id === 'tuba' ? TUBA_RANGE : BASS_RANGE) : KEY_RANGE);
+/** Klang − Schrift eines eigenen Stücks: Bassschlüssel klingend, 'horn' (seit 0.88.0) in F, sonst wie das Instrument */
+export const pieceTranspose = (piece) => (piece && piece.clef === 'bass' ? 0 : piece && piece.clef === 'horn' ? -7 : inst().transpose);
 
 export const keyById = (id) => PIECE_KEYS.find((k) => k.id === id) || PIECE_KEYS[0];
 export const barLength = (meter) => { const [n, d] = String(meter).split('/').map(Number); return n && d ? (n * 16) / d : 16; };
@@ -83,7 +88,7 @@ export function normalizePiece(p) {
   if (!PIECE_KEYS.some((k) => k.id === out.key)) out.key = n.key;
   out.qpm = Number.isFinite(out.qpm) ? Math.min(200, Math.max(30, Math.round(out.qpm))) : n.qpm;
   out.pickup = pickupChoices(out.meter).some((c) => c.d === out.pickup) ? out.pickup : 0;
-  if (out.clef !== 'bass') delete out.clef;
+  if (out.clef !== 'bass' && out.clef !== 'horn') delete out.clef;
   out.pizz = out.clef === 'bass' && out.pizz === true;
   if (!out.pizz) delete out.pizz;
   out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => isBar(x) || (x && Number.isFinite(x.d) && x.d > 0))
@@ -219,7 +224,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
   const key = keyById(p.key);
   const bar = barLength(p.meter);
   const beam = (p.meter === '6/8' ? 6 : 4) * 3;
-  const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}${p.clef === 'bass' ? ' clef=bass' : ''}\n`;
+  const header = `X:1\nM:${p.meter}\nL:1/16\nK:${key.abc}${p.clef === 'bass' ? ' clef=bass' : p.clef === 'horn' ? ' clef=treble' : ''}\n`;
   const groups = tripletGroups(p.notes);
   const manual = p.notes.some(isBar);
   const segs = manual ? barSegments(p, bar * 3) : [];
@@ -384,6 +389,6 @@ export function pieceSong(piece, opts = {}) {
     range: midis.length ? `${rawNoteName(Math.min(...midis))} – ${rawNoteName(Math.max(...midis))}` : '–',
     source: 'Eigenes Stück – nur auf diesem Gerät gespeichert',
     check: false, abc: pizz ? abc.replace(/^(K:[^\n]*\n[\s|:]*)/m, '$1"^pizz."') : abc, own: p.id, empty: !midis.length,
-    ...(pizz ? { pizz: true } : {}), ...(p.clef === 'bass' ? { clef: 'bass' } : {}),
+    ...(pizz ? { pizz: true } : {}), ...(p.clef ? { clef: p.clef } : {}),
   };
 }

@@ -10,7 +10,7 @@
 // Tonhöhen intern als Stufen-Index i: 0 = c', 1 = d', … 7 = c'', -1 = h, -3 = g. Die Tonart entscheidet,
 // ob daraus z. B. b oder fis wird (Vorzeichen in K:). Längen in Sechzehnteln (L:1/16): 4 = Viertel, 16 = Ganze.
 
-import { rawNoteName } from './pitch.js';
+import { rawNoteName, noteName } from './pitch.js';
 import { inst, instShift, germanFingers } from './settings.js';
 
 const LETTERS = 'CDEFGAB';
@@ -54,6 +54,17 @@ export const GRIFF = {
   64: '1-2', 65: '1', 66: '2', 67: '0', 68: '2-3', 69: '1-2', 70: '1', 71: '2', 72: '0', 73: '1-2', 74: '1',
   75: '2', 76: '0',
 };
+// Griffe oberhalb der Tabelle (die Übungen brauchen sie nicht), bis c''' wie die Klaviatur im Editor
+const HIGH = { 77: '1', 78: '2', 79: '0', 80: '2-3', 81: '1-2', 82: '1', 83: '2', 84: '0' };
+// Waldhorn in F mit drei Ventilen (seit 0.88.0), Standardgriffe nach der NOTIERTEN Tonhöhe des Horns (c' = 60). Das Horn spielt
+// eine Oktave höher in seiner Naturtonreihe als die Trompete, deshalb liegen dort mehr Töne offen und die Griffe sind andere.
+const HORN_NOTIERT = {
+  53: '1', 54: '2', 55: '0', 56: '2-3', 57: '1-2', 58: '1', 59: '2', 60: '0', 61: '1-2', 62: '1', 63: '2', 64: '0', 65: '1', 66: '2',
+  67: '0', 68: '2-3', 69: '1-2', 70: '1', 71: '2', 72: '0', 73: '1-2', 74: '1', 75: '2', 76: '0', 77: '1', 78: '2', 79: '0', 80: '2-3',
+  81: '1-2', 82: '1', 83: '2', 84: '0',
+};
+/** Ventilgriff eines Tons in B-Notation (wie alles intern); beim Waldhorn aus der eigenen Tabelle, eine Quarte höher gelesen */
+export const valveGrip = (m) => (inst().horn ? HORN_NOTIERT[m + instShift()] : GRIFF[m] || HIGH[m]) || '';
 // Posaune in B (seit 0.38.0): gleiche Naturtonreihe wie die B-Trompete, deshalb ergibt sich die Zugposition
 // direkt aus dem Trompetengriff (notiert gleich): Ventile 0 / 2 / 1 / 1-2 / 2-3 / 1-3 / 1-2-3 = Zug 1 … 7.
 // Nur die übliche Position, keine Wechselpositionen (Nutzer-Entscheidung 09.12.2026).
@@ -121,7 +132,7 @@ export function guitarGrip(m) {
 /** Leere Saiten des Instruments (Cello oder Gitarre), von hoch nach tief: [[Name, MIDI notiert], …] */
 export const openStrings = () => (isGuitar() ? GUITAR_STRINGS : CELLO_STRINGS);
 /** Griff eines notierten Tons fürs Instrument des Profils (Trompete/Posaune: Ventile, Cello: Saite-Finger, Gitarre: Saite-Bund) oder '' */
-export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : isGuitar() ? guitarGrip(m) || '' : isRecorder() ? recorderGrip(m) || '' : GRIFF[m] || '');
+export const gripOf = (m) => (!hasGrips() ? '' : isCello() ? celloGrip(m) || '' : isGuitar() ? guitarGrip(m) || '' : isRecorder() ? recorderGrip(m) || '' : valveGrip(m));
 /** ABC mit Bassschlüssel, wenn das Instrument ihn braucht (Cello): an jede K:-Zeile ohne eigenen Schlüssel.
  *  Euphonium/Posaune im Bassschlüssel (seit 0.46.0): nichts – deren ABC bleibt in B-Notation, bis showAbc (concert.js) umschreibt. */
 export function withClef(abc) {
@@ -142,6 +153,10 @@ const HARMONICS = {
   '0': [60, 67, 72, 76], '2': [59, 66, 71, 75], '1': [58, 65, 70, 74], '1-2': [57, 64, 69, 73],
   '2-3': [56, 63, 68], '1-3': [55, 62, 67, 71], '1-2-3': [54, 61, 66, 70],
 };
+
+// Waldhorn (seit 0.88.0): Naturtöne 3, 4, 5, 6, 8 (notiert g c' e' g' c'') je Griff, in B-Notation (-5)
+const HORN_HARMONICS = Object.fromEntries([['0', 0], ['2', 1], ['1', 2], ['1-2', 3], ['2-3', 4]].map(([g, down]) => [g, [55, 60, 64, 67, 72, 76, 79].map((m) => m - down - 5)]));
+const harmonics = () => (inst().horn ? HORN_HARMONICS : HARMONICS);
 
 // Rhythmus-Bausteine. d = Längen (negativ = Pause), b = Schläge, st = ab welcher Stufe, k = 's' (4/4, 3/4) oder 'c' (6/8)
 // jst = Stufe im Jagdhorn-Pfad, cst = Stufe im Cello-Pfad (99 = dort noch nicht)
@@ -477,8 +492,8 @@ export function celloPitchStage(m) {
 // Euphonium in C und Posaune im Bassschlüssel (seit 0.46.0): derselbe Lernpfad wie die Trompete, angezeigt eine None
 // tiefer (aus C-Dur wird B-Dur, siehe js/concert.js). Titel und Erklärungen hier mit klingenden Namen und den Linien
 // im Bassschlüssel (Linien von unten: G B d f a, Zwischenräume: A c e g). Griff bzw. Zug aus der B-Notation (m = MIDI).
-const gw = (m) => (usesSlide() ? `Zug ${ZUG[GRIFF[m]]}` : GRIFF[m] === '0' ? 'Griff 0 (offen)' : `Griff ${GRIFF[m]}`);
-const gl = (list) => `${usesSlide() ? 'Zug' : 'Griffe'}: ${list.map(([n, m]) => `${n} ${usesSlide() ? ZUG[GRIFF[m]] : GRIFF[m]}`).join(' · ')}.`;
+const gw = (m) => (usesSlide() ? `Zug ${ZUG[GRIFF[m]]}` : valveGrip(m) === '0' ? 'Griff 0 (offen)' : `Griff ${valveGrip(m)}`);
+const gl = (list) => `${usesSlide() ? 'Zug' : 'Griffe'}: ${list.map(([n, m]) => `${n} ${usesSlide() ? ZUG[GRIFF[m]] : valveGrip(m)}`).join(' · ')}.`;
 function bassTexts() {
   return {
     0: { title: 'Ganze, Halbe und Viertel', explain: [
@@ -599,7 +614,73 @@ function recorderStages() {
       example: { m: '4/4', k: 'C', abc: 'e4 g4 a8 | a4 g4 e4 c4 | c16 |]' } },
   ];
 }
-const bassStages = () => { const t = bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
+// Tuba in B (seit 0.88.0): wie oben, aber eine Oktave tiefer – viele Töne stehen auf oder zwischen Hilfslinien unter dem System
+function tubaTexts() {
+  const t = bassTexts();
+  return {
+    0: { title: t[0].title, explain: [...t[0].explain.slice(0, 2),
+      `Die Töne: tiefes B, dann C, D, Es und F. ${gl([['B', 60], ['C', 62], ['D', 64], ['Es', 65], ['F', 67]])} Ganz tiefe Töne schreibt die App mit einem Komma am Ende, das tiefe B also als „B,“.`,
+      'Die Noten stehen im Bassschlüssel. Das F hängt direkt unter dem Notensystem, das tiefe B unter der zweiten Hilfslinie.',
+      'Die zwei ♭ am Anfang jeder Zeile gelten immer: Jedes h wird zum b, jedes e zum es. Diese Tonart heißt B-Dur.'] },
+    2: { title: 'Tiefe Töne: A, G und F', explain: [
+      'Unter dem tiefen B geht es weiter nach unten: A (auf der dritten Hilfslinie), G (darunter) und F (auf der vierten Hilfslinie).',
+      gl([['A', 59], ['G', 57], ['F', 55]]),
+      'Für tiefe Töne: Lippen ganz locker, Mund weit öffnen und viel warme, langsame Luft. Lieber öfter atmen!'] },
+    5: { title: 'Höhere Töne: G und A', explain: [
+      `Über dem F kommen G (${gw(69)}, auf der untersten Linie) und A (${gw(71)}, im ersten Zwischenraum).`, t[5].explain[1]] },
+    6: { title: t[6].title, explain: [t[6].explain[0], `Das As spielt man mit ${gw(70)}, das tiefe As auch. Diese Tonart heißt Es-Dur.`, t[6].explain[2]] },
+    8: { title: t[8].title, explain: ['Jetzt steht nur ein ♭ am Anfang (das b). Das es fällt weg – jedes e bleibt ein normales e.',
+      `Das E (auf der ersten Hilfslinie unter dem System) spielt man mit ${gw(66)}. Diese Tonart heißt F-Dur.`] },
+    9: { title: 'Das B eine Oktave höher', explain: ['Dieses B liegt auf der zweiten Linie von unten, eine Oktave über dem tiefen B.',
+      `${gw(72)} – wie das tiefe B und das F. Nur Luft und Lippen entscheiden, welcher Ton kommt.`] },
+    11: { title: 'Das c', explain: [`Das c liegt im zweiten Zwischenraum. ${gw(74)}.`, t[11].explain[1]] },
+    13: { title: t[13].title, explain: [t[13].explain[0], `Das Des spielt man mit ${gw(63)}. Diese Tonart heißt As-Dur.`] },
+    14: { title: t[14].title, explain: [t[14].explain[0], gl([['tiefes H', 61], ['H', 73]])] },
+    15: { title: 'Das d', explain: [`Das d liegt auf der mittleren Linie. ${gw(76)}.`, t[15].explain[1]] },
+  };
+}
+// Waldhorn in F (seit 0.88.0): dieselben klingenden Töne wie die Trompete, notiert eine Quarte höher (aus C-Dur wird F-Dur)
+function hornTexts() {
+  return {
+    0: { title: 'Ganze, Halbe und Viertel', explain: [
+      'Eine Viertelnote dauert einen Schlag – so lange, wie der Ball von einer Zahl zur nächsten springt.',
+      'Eine Halbe (hohler Kopf mit Hals) dauert zwei Schläge, eine Ganze (hohler Kopf ohne Hals) vier.',
+      `Die Töne: f' g' a' b' c''. ${gl([["f'", 60], ["g'", 62], ["a'", 64], ["b'", 65], ["c''", 67]])} Die Ventile drückst du mit der linken Hand.`,
+      'Die rechte Hand liegt leicht gewölbt im Schallbecher. Immer gleich halten, sonst ändert sich die Tonhöhe.',
+      'Das ♭ am Anfang jeder Zeile gilt immer: Jedes h wird zum b. Diese Tonart heißt F-Dur.'] },
+    2: { title: "Tiefere Töne: e', d' und c'", explain: [
+      "Unter dem f' geht es weiter nach unten: e' (auf der untersten Linie), d' (darunter) und c' (mit einer kleinen Hilfslinie).",
+      gl([["e'", 59], ["d'", 57], ["c'", 55]]),
+      'Für tiefe Töne: Lippen locker lassen, Mund etwas weiter öffnen und warme Luft blasen.'] },
+    5: { title: "Hohe Töne: d'' und e''", explain: [
+      `Über dem c'' kommen d'' (${gw(69)}, auf der vierten Linie) und e'' (${gw(71)}, im obersten Zwischenraum).`,
+      'Für hohe Töne: Luft schneller blasen und die Mundwinkel fest halten – nicht stärker aufs Mundstück drücken!',
+      'Beim Horn liegen die Naturtöne dicht beieinander. Hör den Ton vorher im Kopf, dann triffst du ihn besser.'] },
+    6: { title: 'Das es: B-Dur', explain: [
+      'Jetzt stehen zwei ♭ am Anfang jeder Zeile: Zum b kommt das es – jedes e wird einen Halbton tiefer.',
+      `Das es'' spielt man mit ${gw(70)}, das es' auch. Diese Tonart heißt B-Dur.`,
+      'Die Vorzeichen gelten für das ganze Stück, auch wenn sie nicht bei jeder Note stehen.'] },
+    8: { title: 'Ohne Vorzeichen: C-Dur', explain: [
+      'Gar kein Vorzeichen am Anfang: Jetzt ist jedes h ein echtes h. Diese Tonart heißt C-Dur.',
+      `Das h' (auf der mittleren Linie) spielt man mit ${gw(66)}.`] },
+    9: { title: "Das hohe f''", explain: [
+      "Das f'' liegt auf der obersten Linie, eine Oktave über dem f'.",
+      `${gw(72)} – wie das f'. Nur Luft und Lippen entscheiden, welcher Ton kommt.`] },
+    11: { title: "Das g''", explain: [
+      `Das g'' sitzt direkt über der obersten Linie. ${gw(74)}.`,
+      'Je höher, desto wichtiger: viel Luft, schnelle Luft, Mundwinkel fest.'] },
+    13: { title: 'Drei ♭: Es-Dur', explain: [
+      'Drei ♭ am Anfang: Zu b und es kommt das as – jedes a wird einen Halbton tiefer.',
+      `Das as' spielt man mit ${gw(63)}. Diese Tonart heißt Es-Dur.`] },
+    14: { title: 'Das Kreuz: G-Dur', explain: [
+      'Steht am Anfang ein ♯ auf der obersten Linie, wird jedes f zum fis – einen Halbton höher. Diese Tonart heißt G-Dur.',
+      gl([["fis'", 61], ["fis''", 73]])] },
+    15: { title: "Das a''", explain: [
+      `Das a'' sitzt auf der ersten Hilfslinie über dem Notensystem. ${gw(76)}.`,
+      'Hohe Töne brauchen Ausdauer: Zwischendurch Pausen machen und die Lippen ausschütteln.'] },
+  };
+}
+const bassStages = () => { const t = inst().horn ? hornTexts() : inst().id === 'tuba' ? tubaTexts() : bassTexts(); return BRASS_STAGES.map((st, i) => (t[i] ? Object.assign({}, st, t[i]) : st)); };
 
 // Gesang (seit 0.81.0, Plan docs/plan-singen.md): vom Kuckucksruf (g' – e') über fünf Töne bis zur Oktave, bequeme Kinderlage
 // c' bis f''. Wer eine tiefere Stimme hat, singt dieselben Noten eine Oktave tiefer – das zählt genauso.
@@ -1093,7 +1174,7 @@ function genTon(rng, cfg) {
     const acc = KEYS[cfg.focus.key].acc;
     for (let i = cfg.range[0]; i <= cfg.range[1]; i++) if (acc[mod7(i)]) focus.add(midiOf(i, cfg.focus.key));
   }
-  const std = [...known].filter((m) => GRIFF[m]);
+  const std = [...known].filter((m) => valveGrip(m));
   // Lange Töne: c', dann die neuen Töne, dann zufällige bekannte – 4 verschiedene
   const tones = [60];
   [...focus].forEach((m) => { if (tones.length < 4 && known.has(m) && !tones.includes(m)) tones.push(m); });
@@ -1102,13 +1183,13 @@ function genTon(rng, cfg) {
     if (!tones.includes(m)) tones.push(m);
   }
   const ev = [];
-  tones.forEach((m) => { ev.push({ len: 12, abc: abcMidi(m), midi: m, ann: GRIFF[m] }, { len: 4, rest: true }); });
+  tones.forEach((m) => { ev.push({ len: 12, abc: abcMidi(m), midi: m, ann: valveGrip(m) }, { len: 4, rest: true }); });
   // Lippenbindungen: zwei Nachbar-Naturtöne mit demselben Griff, beide bekannt
   const pairs = [];
-  Object.entries(HARMONICS).forEach(([g, list]) => {
+  Object.entries(harmonics()).forEach(([g, list]) => {
     for (let k = 0; k + 1 < list.length; k++) {
       const a = list[k], b = list[k + 1];
-      if (known.has(a) && known.has(b) && GRIFF[a] === g && GRIFF[b] === g) pairs.push([a, b, g]);
+      if (known.has(a) && known.has(b) && valveGrip(a) === g && valveGrip(b) === g) pairs.push([a, b, g]);
     }
   });
   pairs.sort((p, q) => (focus.has(q[0]) || focus.has(q[1]) ? 1 : 0) - (focus.has(p[0]) || focus.has(p[1]) ? 1 : 0) || rng() - 0.5);
@@ -1253,7 +1334,7 @@ export function makeExercise(id, seed) {
       : 'Übung von Notenfink',
     check: false, abc, pizz: cfg.pizz,
     exercise: { stage: p.stage, type: p.type.id, tip: instShift() && p.type.id === 'rhythmus'
-      ? `Alles auf dem f (${usesSlide() ? 'Zug 1' : 'Griff 0'}). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.`
+      ? `Alles auf dem ${noteName(67)} (${usesSlide() ? 'Zug 1' : 'Griff 0'}). Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.`
       : byGrip(p.type.tip, TYPE_TIP_ZUG[p.type.id], TYPE_TIP_KL[p.type.id], p.type.tip) },
   };
 }

@@ -167,6 +167,18 @@ export const INSTRUMENTS = {
   // Tenorhorn in B (seit 0.74.0, Nutzer-Wunsch 29.12.2026): Violinschlüssel in B, gleiches Notenbild und gleiche Griffe
   // wie die Trompete, klingt eine None tiefer (wie die Posaune in B). Klang: die Posaunen-MP3 (General MIDI hat keins).
   tenorhorn: { id: 'tenorhorn', name: 'Tenorhorn in B', short: 'Tenorhorn', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', neuter: true, whistle: 24, minHz: 65, test: true },
+  // Blechbläser der Musikkapelle (seit 0.88.0, Plan docs/plan-blechblaeser.md), intern alle in B-Notation wie die Trompete.
+  // tune = eigener Text, wo gestimmt wird (tuner.js). Ventilposaune („Tastenposaune“): wie die Posaune, aber Ventilgriffe.
+  bariton: { id: 'bariton', name: 'Bariton in B', short: 'Bariton', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', neuter: true, whistle: 24, minHz: 65, test: true },
+  ventilposaune: { id: 'ventilposaune', name: 'Ventilposaune in B (Violinschlüssel)', short: 'Ventilposaune', transpose: -14, program: 57, sounds: 'trombone-mp3', soundRange: [40, 67], grip: 'ventile', whistle: 24, minHz: 65, test: true },
+  // Flügelhorn: alles wie die Trompete, Klang sounds/flugelhorn-mp3 (Programm 59, siehe songs.js)
+  fluegelhorn: { id: 'fluegelhorn', name: 'Flügelhorn in B', short: 'Flügelhorn', transpose: -2, program: 59, sounds: 'flugelhorn-mp3', soundRange: [52, 79], grip: 'ventile', neuter: true, whistle: 12, minHz: 100, test: true },
+  // Waldhorn in F (drei Ventile): klingt genauso hoch wie die Trompete, steht aber eine Quarte höher in den Noten (shift 5):
+  // notiert → klingend also -7. Dadurch passen Duette, Orchester und Klavier. Eigene Griffe (horn: HORN_NOTIERT in exercises.js).
+  waldhorn: { id: 'waldhorn', name: 'Waldhorn in F', short: 'Waldhorn', transpose: -2, shift: 5, program: 60, sounds: 'french_horn-mp3', soundRange: [41, 77], grip: 'ventile', horn: true, neuter: true, whistle: 12, minHz: 80, test: true },
+  // Tuba in B: klingend im Bassschlüssel, eine Oktave tiefer als das Euphonium. Griffe wie die Trompete.
+  // Tiefster Ton klingend E, (41 Hz) → minHz 39; dafür nimmt listen.js ein längeres Fenster.
+  tuba: { id: 'tuba', name: 'Tuba in B (Bassschlüssel)', short: 'Tuba', transpose: -26, shift: -26, clef: 'bass', program: 58, sounds: 'tuba-mp3', soundRange: [28, 55], grip: 'ventile', whistle: 36, minHz: 39, test: true },
   // Gitarre (seit 0.53.0, Konzertgitarre mit Nylonsaiten; Plan in docs/plan-gitarre.md): Violinschlüssel, klingt eine
   // Oktave tiefer als notiert (transpose -12), grip 'gitarre' = Saite + Bund in der 1. Lage (guitarGrip in exercises.js),
   // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
@@ -190,20 +202,43 @@ export const INSTRUMENTS = {
   schlagzeug: { id: 'schlagzeug', name: 'Schlagzeug', short: 'Schlagzeug', transpose: 0, program: 128, sounds: 'percussion-mp3', soundRange: [36, 81], grip: 'keine', drums: true, neuter: true, whistle: 12, minHz: 100, test: true },
 };
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS);
-// Posaune im Bassschlüssel (seit 0.46.0): dieselbe Posaune, aber klingend notiert wie das Euphonium.
-// Im Profil: instrument 'posaune' + clef 'bass' (darf fehlen → Violinschlüssel in B wie bisher).
-const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüssel)', clef: 'bass', shift: -14 };
-// Auswahl im Profil: alle Instrumente, nach der Posaune zusätzlich „Posaune im Bassschlüssel“ (Wert 'posaune:bass')
-export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
+// Andere Notenschrift für dasselbe Instrument (Posaune seit 0.46.0, die übrigen seit 0.88.0). Im Profil: instrument + clef
+// ('bass' oder 'violin', darf fehlen = Grundform aus INSTRUMENTS). Auswahl-Wert dazu: 'posaune:bass', 'euphonium:violin' …
+const BASS = (id, name) => ({ ...INSTRUMENTS[id], name, clef: 'bass', shift: INSTRUMENTS[id].transpose });
+const VIOLIN = (id, name) => ({ ...INSTRUMENTS[id], name, clef: undefined, shift: 0 });
+const VARIANTS = {
+  'posaune:bass': BASS('posaune', 'Posaune in C (Bassschlüssel)'),
+  'euphonium:violin': VIOLIN('euphonium', 'Euphonium in B (Violinschlüssel)'),
+  'tenorhorn:bass': BASS('tenorhorn', 'Tenorhorn in C (Bassschlüssel)'),
+  'bariton:bass': BASS('bariton', 'Bariton in C (Bassschlüssel)'),
+  'ventilposaune:bass': BASS('ventilposaune', 'Ventilposaune in C (Bassschlüssel)'),
+  'tuba:violin': VIOLIN('tuba', 'Tuba in B (Violinschlüssel)'),
+};
+/** Grund-Instrument einer Auswahl: 'posaune:bass' → 'posaune' */
+export const baseOf = (c) => String(c || '').split(':')[0];
+/** Notenschriften eines Instruments zum Auswählen: [[Auswahl, Name], …], die übliche zuerst – leer, wenn es nur eine gibt */
+export function notationsOf(c) {
+  const id = baseOf(c), other = Object.keys(VARIANTS).find((k) => baseOf(k) === id);
+  return !other ? [] : [id, other].map((k) => [k, choiceInst(k).clef === 'bass' ? 'Bassschlüssel' : 'Violinschlüssel in B']);
+}
+// Alle Auswahl-Werte, jede Variante hinter ihrem Instrument
+export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k, Object.keys(VARIANTS).filter((v) => baseOf(v) === k)), []);
+// So steht die Auswahl auf dem Bildschirm (seit 0.88.0): erst das Instrument, dann die Notenschrift
+export const INST_GROUPS = [
+  ['Blechbläser', ['trompete', 'fluegelhorn', 'waldhorn', 'tenorhorn', 'bariton', 'euphonium', 'posaune', 'ventilposaune', 'tuba', 'jagdhorn']],
+  ['Holzbläser', ['klarinette', 'blockfloete']],
+  ['Saiten', ['gitarre', 'western', 'cello']],
+  ['Stimme und Schlagzeug', ['gesang', 'schlagzeug']],
+];
 // Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0);
 // auch nicht die Blockflöte (seit 0.71.0): spielt nur mit einer zweiten Blockflöte, in eigener Tonart
 export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'western' && c !== 'blockfloete' && c !== 'gesang' && c !== 'schlagzeug');
 // Melodie-Instrument beim Klavier (seit 0.86.0): alle mit Liedern, zu denen es Akkorde gibt
 export const PIANO_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'schlagzeug');
-export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);
-export const choiceOf = (p) => (p && p.instrument === 'posaune' && p.clef === 'bass' ? 'posaune:bass' : p && INSTRUMENTS[p.instrument] ? p.instrument : 'trompete');
+export const choiceInst = (c) => VARIANTS[c] || INSTRUMENTS[c] || null;
+export const choiceOf = (p) => (!p || !INSTRUMENTS[p.instrument] ? 'trompete' : p.clef && VARIANTS[`${p.instrument}:${p.clef}`] ? `${p.instrument}:${p.clef}` : p.instrument);
 /** Profil-Felder zu einer Auswahl: { instrument, clef } */
-export const choiceFields = (c) => (c === 'posaune:bass' ? { instrument: 'posaune', clef: 'bass' } : { instrument: INSTRUMENTS[c] ? c : 'trompete', clef: '' });
+export const choiceFields = (c) => (VARIANTS[c] ? { instrument: baseOf(c), clef: c.split(':')[1] } : { instrument: INSTRUMENTS[c] ? c : 'trompete', clef: '' });
 // Unbekannte oder fehlende Kennung (ältere Sicherungen, neuere Versionen) → Trompete
 export const instrumentById = (id) => INSTRUMENTS[id] || INSTRUMENTS.trompete;
 // Instrument des aktuellen Profils – app.js setzt es bei jedem Ansichtswechsel (wie das Aussehen).
@@ -214,15 +249,17 @@ let currentFingers = '';
 export const germanFingers = () => currentFingers === 'deutsch';
 export function setInstrument(id, clef, fingers) {
   currentFingers = fingers || '';
-  currentInst = id === 'posaune' && clef === 'bass' ? POSAUNE_BASS : instrumentById(id);
+  currentInst = VARIANTS[`${id}:${clef}`] || instrumentById(id);
   setNameShift(currentInst.shift);
   return currentInst;
 }
 export const inst = () => currentInst;
-/** Um wie viele Halbtöne die Noten beim Anzeigen verschoben werden (Euphonium, Posaune im Bassschlüssel: -14) */
+/** Liest klingend im Bassschlüssel (Cello, Euphonium, Tuba, Posaune im Bassschlüssel …) */
+export const readsBass = () => currentInst.clef === 'bass';
+/** Um wie viele Halbtöne die Noten beim Anzeigen verschoben werden (Euphonium, Posaune im Bassschlüssel: -14, Tuba -26, Waldhorn +5) */
 export const instShift = () => currentInst.shift || 0;
 export const instLabel = (i) => i.name + (i.test ? ' (Test)' : '');
-// Artikel für Sätze: Trompete, Posaune, Klarinette, Gitarre und Blockflöte sind weiblich, Jagdhorn, Cello, Euphonium und Tenorhorn sächlich
+// Artikel für Sätze: Trompete, Posaune, Klarinette, Gitarre und Blockflöte sind weiblich, Jagdhorn, Cello, Euphonium, Tenorhorn, Bariton, Flügelhorn und Waldhorn sächlich
 export const instDie = () => (currentInst.neuter ? 'das' : 'die');       // Nominativ/Akkusativ: „die Trompete“, „das Jagdhorn“
 export const instDer = () => (currentInst.neuter ? 'dem' : 'der');       // Dativ: „auf der Trompete“, „auf dem Jagdhorn“
 export const instDeine = () => (currentInst.neuter ? 'Dein' : 'Deine');  // „Deine Trompete“, „Dein Jagdhorn“

@@ -12,7 +12,7 @@
 // check: B-Stimme noch nicht von einem Menschen gegengehört.
 
 import { songById, minorName, songProgram, FLUGELHORN } from './songs.js';
-import { instShift, inst } from './settings.js';
+import { instShift, inst, readsBass } from './settings.js';
 import { transposeAbc } from './concert.js';
 import { isRecorder, isVoice } from './exercises.js';
 import { recorderDuet, hasRecorderDuet } from './recorder-songs.js';
@@ -1287,9 +1287,10 @@ export const TRIO = ['A', 'B', 'C'];
 const bassCache = new Map();
 // Seit 0.66.0 heißt Stimme C „Bass“ (docs/plan-bass-stimme.md). Spielen können sie Cello, Euphonium und Posaune im
 // Bassschlüssel (alle lesen klingend im Bassschlüssel); die anderen sehen und hören sie nur.
-export const playsBass = () => inst().id === 'cello' || !!instShift();
+export const playsBass = () => readsBass();
 // Lage: 'brass' = Euphonium/Posaune im Bassschlüssel (ab dem tiefen E), sonst die Cello-Lage (ab dem tiefen C)
-export const bassKind = () => (instShift() ? 'brass' : 'cello');
+// 'tuba' (seit 0.88.0) = eine Oktave unter 'brass'
+export const bassKind = () => (!readsBass() || !instShift() ? 'cello' : inst().id === 'tuba' ? 'tuba' : 'brass');
 /** Bass eines Duetts (einmal erzeugt je Lage) – null bei Jagdsignalen oder ohne Akkorde */
 export function duetBass(duet, kind = bassKind()) {
   if (duet.natural) return null;
@@ -1360,7 +1361,7 @@ export function pairAbc(abc, insts, opts = {}) {
     const k = lines.findIndex((l) => /^K:/.test(l));
     const key = lines[k].replace(/^K:\s*/, '').replace(/\s*clef=\S+/, '').trim();
     per[v] = { key, clef, lines: lines.slice(k + 1).filter((l) => l.trim()),
-      program: songProgram(opts.programs ? opts.programs[v] : i.program, opts.id), tr: s ? 0 : i.transpose };
+      program: songProgram(opts.programs ? opts.programs[v] : i.program, opts.id), tr: i.transpose - s };
   });
   const voices = opts.bass ? TRIO : VOICES;
   if (opts.bass) per.C = { key: opts.bass.key, clef: 'bass', lines: opts.bass.lines.slice(), program: 42, tr: 0 };
@@ -1417,15 +1418,15 @@ export function duetSong(id) {
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): beide Stimmen werden eine None tiefer angezeigt und gespielt –
   // dort reichen die Trompeten- und Klarinettenklänge nicht hinunter, deshalb klingen beide wie eine Posaune.
   // Wer den Bass spielt (Stimme C), hört A und B wie im Stück (Trompete und Klarinette) – auch Euphonium/Posaune (seit 0.66.0)
-  const low = !!instShift() && voice !== 'C';
+  const low = readsBass() && !!instShift() && voice !== 'C';
   // Partner „wie ich“ (seit 0.57.1, Rückmeldung des Nutzers: „Trompete (wie ich)“ klang trotzdem nach Klarinette):
   // beide Stimmen im Klang des eigenen Instruments. Nicht bei Jagdsignalen (eigene Klänge) und beim Cello
   // (spielt Stimme C, A und B klingen wie im Stück: Trompete und Klarinette).
   const me = inst();
   const own = !low && !duet.natural && me.id !== 'cello' && voice !== 'C' && me.program != null;
-  const pick = low ? { A: 57, B: 57 } : own ? { A: me.program, B: me.program } : duet.programs || VOICE_PROGRAM;
+  const pick = low ? { A: inst().program, B: inst().program } : own ? { A: me.program, B: me.program } : duet.programs || VOICE_PROGRAM;
   const programs = { A: songProgram(pick.A, duet.id), B: songProgram(pick.B, duet.id) };
-  const sounds = low ? { A: 'Posaune', B: 'Posaune' } : own ? { A: me.short, B: me.short } : { ...(duet.sounds || VOICE_SOUND) };
+  const sounds = low ? (inst().program === 57 ? { A: 'Posaune', B: 'Posaune' } : { A: inst().short, B: inst().short }) : own ? { A: me.short, B: me.short } : { ...(duet.sounds || VOICE_SOUND) };
   VOICES.forEach((v) => { if (programs[v] === FLUGELHORN) sounds[v] = 'Flügelhorn'; });
   // Stimme C (Cello, seit 0.49.0): klingend im Bassschlüssel, Tonart der Bläser (einen Ganzton unter den B-Noten)
   const cello = voice === 'C';

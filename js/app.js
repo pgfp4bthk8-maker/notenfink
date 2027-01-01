@@ -18,7 +18,7 @@ import { cheerBefore, cheerAfter, showCheer, primeCheer, quietCheer } from './ch
 import { viewAlbum, earnItems, finchState, finchLook, newFeathers, unseenItems, nextGoal, featherColors, FEATHERS, ITEMS as ALBUM_ITEMS } from './album.js';
 import { createListener, listMics } from './listen.js';
 import { loadSettings, saveSettings, INSTRUMENTS, INSTRUMENT_IDS, setInstrument, inst, instLabel, instDie, instDer,
-  instShift, INST_CHOICES, PIANO_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES,
+  instShift, readsBass, INST_GROUPS, notationsOf, baseOf, PIANO_CHOICES, choiceInst, choiceOf, choiceFields, PARTNER_CHOICES,
   TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, songTempo, saveSongTempo } from './settings.js';
 import { shownInfo } from './concert.js';
 import { CELLO_SHIFT, hasCelloVersion, celloSong, celloStage, celloKey, stageOfPitches } from './cello-songs.js';
@@ -83,7 +83,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.87.0';
+export const APP_VERSION = '0.88.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -95,7 +95,8 @@ let instrument = inst();   // Instrument des aktuellen Profils, gesetzt in apply
 function pianoTransposeText(i = instrument) {
   // Euphonium/Posaune im Bassschlüssel (seit 0.46.0): Noten und Akkorde stehen klingend → kein Transponieren
   // i = anderes Instrument (Duett mit zwei Instrumenten: Akkorde stehen über Stimme A in deren Schreibweise)
-  const t = (i.transpose - (i === instrument ? instShift() : i.shift || 0)) % 12;
+  let t = (i.transpose - (i === instrument ? instShift() : i.shift || 0)) % 12;
+  if (t < -6) t += 12;   // Waldhorn in F: +5 statt −7 (seit 0.88.0)
   if (!t) return 'Das Klavier spielt ohne Transponieren mit.';
   const how = { '-2': 'einen Ganzton tiefer', '2': 'einen Ganzton höher', '-1': 'einen Halbton tiefer', '1': 'einen Halbton höher' }[t]
     || `${Math.abs(t)} Halbtöne ${t < 0 ? 'tiefer' : 'höher'}`;
@@ -740,11 +741,13 @@ function builtInSongs() {
   return GROUPS.filter((g) => !!g.natural === isNatural()).reduce((all, g) => all.concat(groupSongs(g.id).map((x) => row(x.id, x.title, x.key, x.abc, { st: x.stage, neu: x.neu }, g.id,
     x.duet ? { voices: VOICES.concat(playsBass() && duetBass(x.duet) ? ['C'] : []).map((v) => ({ v, id: voiceId(x.duet, v) })) } : {}))), []).sort(byStage);
 }
+// Klang − Schrift, wie das Lied gespeichert ist: eigene Stücke im Bassschlüssel klingend, fürs Waldhorn in F (seit 0.88.0)
+const songTranspose = (song) => (song.clef === 'bass' ? 0 : song.clef === 'horn' ? -7 : instrument.transpose);
 // Klavier begleiten (seit 0.86.0): jedes Stück mit Akkorden einmal, nach dem Titel sortiert, mit klingender Tonart
 function pianoSongs(items) {
   return items.filter((x) => !x.empty && !['acc', 'duo', 'trio', 'drum'].includes(x.group)).map((x) => ({ ...x, song: songFor(x.id) }))
     .filter((x) => x.song && hasChordSyms(x.song.abc))
-    .map((x) => ({ id: x.id, title: x.title, meter: x.meter, key: keyName(x.song, x.song.clef === 'bass' ? 0 : instrument.transpose) }))
+    .map((x) => ({ id: x.id, title: x.title, meter: x.meter, key: keyName(x.song, songTranspose(x.song)) }))
     .sort((a, b) => a.title.localeCompare(b.title, 'de'));
 }
 /** Lied-Id in der Fassung, die es für das gerade gesetzte Instrument gibt (Trompete zw-x-a, Gitarre x), oder null */
@@ -861,8 +864,9 @@ function earHome(p, d) {
 // Bassschlüssel im Editor (seit 0.67.0, docs/plan-bassschluessel-editor.md): Cello, Euphonium und Posaune im
 // Bassschlüssel lesen klingend im Bassschlüssel und legen Stücke im Bassschlüssel an. Sichtbar: Bassschlüssel-Stücke
 // nur für sie; Violinschlüssel-Stücke für alle außer dem Cello (Euphonium/Posaune sehen sie umgeschrieben wie die Lieder).
-const readsBass = () => isCello() || !!instShift();
-const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : !isCello());
+// Seit 0.88.0 dazu Stücke in F: nur beim Waldhorn, das auch die B-Stücke umgeschrieben sieht.
+const isHorn = () => !!instrument.horn;
+const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : x.clef === 'horn' ? isHorn() : !isCello());
 
 // Eigene Stücke: Wege zum Anlegen (Bereich „Lieder“, Filter „Meine“)
 const pieceTools = () => `<div class="cards">
@@ -880,6 +884,7 @@ async function createPiece() {
   const p = currentProfile();
   const fresh = newPiece();
   if (readsBass()) fresh.clef = 'bass';
+  if (isHorn()) fresh.clef = 'horn';
   if (isCello() && p && stageConfig(currentStage(p)).pizz) fresh.pizz = true;
   try { await mutate((d) => { created = addPiece(d, fresh); }); } catch (e) { location.replace('#/'); return; }
   location.replace(`#/stueck/${created.id}`);
@@ -966,30 +971,61 @@ async function viewStage(n) {
   });
 }
 
-// Instrument wählen (seit 0.38.0), je Profil. Seit 0.46.0 eine Auswahl (INST_CHOICES): dazu „Posaune im Bassschlüssel“
-// = instrument 'posaune' + clef 'bass'
-// Seit 0.52.0 Kacheln mit Icon (inst-icons.js) statt Aufklappliste; der gewählte Wert steht in einem versteckten Feld
-// mit der alten id, damit pickedInst() und die Formulare unverändert bleiben. wireInstPickers() nach jedem Aufbau.
-const INST_SUB = { trompete: 'in B', posaune: 'Violinschlüssel', 'posaune:bass': 'Bassschlüssel', klarinette: 'in B',
-  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', tenorhorn: 'Violinschlüssel', gitarre: 'Konzertgitarre', western: 'Stahlsaiten', blockfloete: 'Sopran', gesang: 'mit Liedtext', schlagzeug: 'Trommel und Set' };
-const instTile = (k, sel, size, name, sub) => `<button type="button" class="inst-tile${k === sel ? ' on' : ''}" role="radio" aria-checked="${k === sel}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
-    ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name)}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
-const instSelect = (id, sel) => `<div class="inst-pick" role="radiogroup" aria-label="Instrument" data-for="${id}">${INST_CHOICES.map((k) => {
-  const i = choiceInst(k);
-  return instTile(k, sel, 56, i.short, [INST_SUB[k], i.test ? 'Test' : ''].filter(Boolean).join(' · '));
-}).join('')}</div><input type="hidden" id="${id}" value="${esc(sel)}">`;
-/** Kacheln anklickbar machen; onPick(wert) optional (sonst nur das versteckte Feld setzen) */
+// Instrument wählen (seit 0.38.0), je Profil. Seit 0.52.0 Kacheln mit Icon (inst-icons.js), seit 0.88.0 nach Gruppen und in zwei
+// Schritten: erst das Instrument, darunter die Notenschrift, wenn es zwei gibt (notationsOf). Der gewählte Wert ('posaune:bass' …)
+// steht in einem versteckten Feld mit der alten id, damit pickedInst() und die Formulare unverändert bleiben.
+// wireInstPickers() nach jedem Aufbau.
+const INST_SUB = { trompete: 'in B', fluegelhorn: 'in B', waldhorn: 'in F', tuba: 'in B', ventilposaune: 'Tastenposaune', klarinette: 'in B', jagdhorn: 'Fürst-Pless',
+  gitarre: 'Konzertgitarre', western: 'Stahlsaiten', blockfloete: 'Sopran', gesang: 'mit Liedtext', schlagzeug: 'Trommel und Set' };
+// Ein bis zwei Sätze zum gewählten Instrument
+const INST_INFO = {
+  fluegelhorn: 'Gleiche Noten, Griffe und Lernpfad wie die Trompete, mit weicherem Klang.',
+  waldhorn: 'Für das Horn in F mit drei Ventilen, mit eigenen Griffen. Es passt zu Trompete, Orchester und Klavier, die Noten stehen dafür in F.',
+  tenorhorn: 'Gleiche Griffe und gleicher Lernpfad wie bei Trompete, Bariton und Euphonium.',
+  bariton: 'Gleiche Griffe und gleicher Lernpfad wie bei Trompete, Tenorhorn und Euphonium.',
+  euphonium: 'Gleiche Griffe und gleicher Lernpfad wie bei Trompete, Tenorhorn und Bariton, mit drei Ventilen.',
+  posaune: 'Unter den Noten stehen die Zugpositionen 1 bis 7.',
+  ventilposaune: 'Posaune mit Ventilen statt Zug: Griffe wie bei der Trompete.',
+  tuba: 'Für die Tuba in B mit drei Ventilen: Griffe wie bei der Trompete, zwei Oktaven tiefer.',
+  jagdhorn: 'Ohne Ventile: eigener Lernpfad mit den Naturtönen und eigene Stücke statt der Lieder.',
+  klarinette: 'Gleiche Noten wie die Trompete. Griffe zeigt die App hier noch nicht, nur Notennamen.',
+  blockfloete: 'Eigener Lernpfad ab h\', a\' und g\'. Barocke oder deutsche Griffe lassen sich nach dem Anlegen unter „Wer übt?“ wählen.',
+  gitarre: 'Eigener Lernpfad, Melodien mit Griffbild und Akkorde zum Begleiten.',
+  western: 'Wie die Konzertgitarre, aber mit Stahlsaiten, Plektrum und dem Begleiten vorneweg.',
+  cello: 'Eigener Lernpfad im Bassschlüssel: zuerst gezupft, dann mit Bogen.',
+  gesang: 'Liedtext unter den Noten, jede Oktave zählt.',
+  schlagzeug: 'Eigener Lernpfad von der kleinen Trommel bis zum Rock-Beat.',
+};
+const instTile = (k, on, size, name, sub) => `<button type="button" class="inst-tile${on ? ' on' : ''}" role="radio" aria-checked="${on}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
+    ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name).replace('Ventilp', 'Ventil&shy;p')}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
+/** Knöpfe für die Notenschrift zum gewählten Instrument (leer, wenn es nur eine gibt) */
+const notesSeg = (sel) => { const list = notationsOf(sel); return !list.length ? '' : `<span class="inst-notes-lbl">Noten im</span><div class="seg" role="group" aria-label="Notenschrift">${list.map(([k, t]) =>
+  `<button type="button" data-notes="${esc(k)}" class="${k === sel ? 'on' : ''}" aria-pressed="${k === sel}">${esc(t)}</button>`).join('')}</div>`; };
+const instInfo = (sel) => { const i = choiceInst(sel); return [INST_INFO[baseOf(sel)], i.test ? 'Noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.' : ''].filter(Boolean).join(' '); };
+const instSelect = (id, sel) => `<div class="inst-pick" data-for="${id}" data-sel="${esc(sel)}">
+    <div role="radiogroup" aria-label="Instrument">${INST_GROUPS.map(([title, ids]) => `<h4 class="inst-group">${title}</h4><div class="inst-row">${ids.map((k) => instTile(k, k === baseOf(sel), 56, choiceInst(k).short, INST_SUB[k])).join('')}</div>${ids.includes(baseOf(sel)) ? `<div class="inst-more"><div class="inst-notes">${notesSeg(sel)}</div><p class="inst-info muted">${esc(instInfo(sel))}</p></div>` : ''}`).join('')}</div></div><input type="hidden" id="${id}" value="${esc(sel)}">`;
+/** Kleine Auswahl (Duett-Partner, Klavier): first = Kachel davor ([Wert, Name]), skip = dieses Instrument weglassen */
+const instSelectSmall = (attrs, sel, choices, first = null, skip = '') => `<div class="inst-pick small" ${attrs} data-sel="${esc(sel)}"><div class="inst-row">${first ? instTile(first[0], sel === first[0], 30, first[1]) : ''}${
+  INST_GROUPS.reduce((a, [, ids]) => a.concat(ids), []).filter((k) => choices.includes(k) && k !== skip).map((k) => instTile(k, !!sel && k === baseOf(sel), 30, choiceInst(k).short)).join('')}</div><div class="inst-notes">${sel ? notesSeg(sel) : ''}</div></div>`;
+/** Auswahl bedienbar machen; onPick(wert) optional (sonst nur das versteckte Feld setzen) */
 function wireInstPickers(root, onPick) {
   root.querySelectorAll('.inst-pick').forEach((g) => g.addEventListener('click', (e) => {
-    const b = e.target.closest('.inst-tile');
-    if (!b) return;
-    const v = b.dataset.choice;
+    const b = e.target.closest('.inst-tile'), n = e.target.closest('[data-notes]');
+    if (!b && !n) return;
+    // dasselbe Instrument noch einmal angetippt: gewählte Notenschrift behalten
+    const v = n ? n.dataset.notes : b.dataset.choice && b.dataset.choice === baseOf(g.dataset.sel) ? g.dataset.sel : b.dataset.choice;
     if (onPick && onPick(v, g) === false) return;
-    g.querySelectorAll('.inst-tile').forEach((t) => { const on = t === b; t.classList.toggle('on', on); t.setAttribute('aria-checked', String(on)); });
+    g.dataset.sel = v;
+    g.querySelectorAll('.inst-tile').forEach((t) => { const on = t.dataset.choice === baseOf(v); t.classList.toggle('on', on); t.setAttribute('aria-checked', String(on)); });
+    g.querySelector('.inst-notes').innerHTML = v ? notesSeg(v) : '';
+    const more = g.querySelector('.inst-more');   // Notenschrift und Text direkt unter die Gruppe des gewählten Instruments
+    if (more) { more.querySelector('.inst-info').textContent = instInfo(v); if (b) b.closest('.inst-row').after(more); }
     const input = root.querySelector(`#${g.dataset.for}`);
     if (input) input.value = v;
   }));
 }
+// Kurzer Name mit Notenschrift, wenn es nicht die übliche ist: „Posaune (Bassschlüssel)“
+const choiceShort = (c) => `${choiceInst(c).short}${c.includes(':') ? ` (${choiceInst(c).clef === 'bass' ? 'Bassschlüssel' : 'Violinschlüssel'})` : ''}`;
 const pickedInst = (el) => (el && choiceInst(el.value) ? el.value : 'trompete');
 // Neue Profile mit Instrumenten im Test beginnen auf „locker“
 const newProfileLevel = (choice, level) => (choiceInst(choice).test ? 'locker' : level);
@@ -1045,7 +1081,7 @@ function viewProfiles() {
     const st = streak(d, p.id);
     return `<button class="card profile${cur && p.id === cur.id ? ' current' : ''}" data-pick="${esc(p.id)}" type="button">
       <span class="card-title">${instIcon(choiceOf(p), 36)} ${esc(p.name)}</span>
-      <span class="card-meta">${choiceOf(p) !== 'trompete' ? `${esc(choiceInst(choiceOf(p)).short)}${p.clef === 'bass' ? ' (Bassschlüssel)' : ''} · ` : ''}⭐ ${starNum(totalStars(d, p.id))} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
+      <span class="card-meta">${choiceOf(p) !== 'trompete' ? `${esc(choiceShort(choiceOf(p)))} · ` : ''}⭐ ${starNum(totalStars(d, p.id))} · 🗓 ${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} in Folge</span>
     </button>`;
   }).join('');
   const w = cur ? weekSummary(d, cur.id) : null;
@@ -1104,19 +1140,7 @@ function viewProfiles() {
           <button class="btn" type="submit">Umbenennen</button>
         </form>
         <h3>Instrument</h3>
-        <p class="muted">Euphonium in C und Posaune im Bassschlüssel lesen klingende Noten im Bassschlüssel – dieselben
-          Lieder und derselbe Lernpfad wie die Trompete, nur eine None tiefer umgeschrieben (aus C-Dur wird B-Dur), Griffe wie bei
-          der Trompete bzw. Zugpositionen. Das Cello hat einen eigenen Lernpfad im Bassschlüssel. Sonst gilt:
-          Die Noten stehen im Violinschlüssel in B. Die Posaune klingt eine None tiefer
-          (eine Oktave und einen Ganzton) – die App hört entsprechend tiefer zu und zeigt Zugpositionen statt Ventilen.
-          Das Tenorhorn in B klingt genauso tief wie die Posaune und hat dieselben Noten und Griffe wie die Trompete.
-          Die Klarinette liest dieselben Noten wie die Trompete; Griffe zeigt die App bei ihr nicht, nur Notennamen.
-          Das Jagdhorn in B (Fürst-Pless-Horn) hat keine Ventile: Es bekommt einen eigenen Lernpfad nur mit den Naturtönen
-          c' g' c'' e'' g'' und eigene Stücke statt der Lieder.
-          Die Sopranblockflöte hat einen eigenen Lernpfad ab h' a' g'; die Lieder stehen für sie in passenden Tonarten.
-          Beim Gesang zeigt die App den Liedtext unter den Noten (nur alte Lieder ohne Urheberrecht); jede Oktave zählt, auch tiefe Stimmen können mitsingen.
-          Das Schlagzeug hat einen eigenen Lernpfad von der kleinen Trommel bis zum Rock-Beat, ohne die Lieder.
-          Sterne und Verlauf bleiben beim Wechseln erhalten. Instrumente mit „Test“ auf der Kachel sind noch im Test: Rückmeldungen helfen, die Tonerkennung einzustellen.</p>
+        <p class="muted">Sterne und Verlauf bleiben beim Wechseln erhalten.</p>
         <form id="inst-form" class="new-profile">
           ${instSelect('inst-sel', choiceOf(cur))}
           <button class="btn" type="submit">Übernehmen</button>
@@ -1305,7 +1329,7 @@ function viewSong(id) {
   const fresh = ex || song.own || id.startsWith('pt-') || (duet && duet.voice === 'C' && !isCello()) ? [] : newTones(songFor(id));
   const freshTip = fresh.length && fresh.length <= 4 ? `<p class="ex-tip">✨ <b>Neu in diesem Stück:</b> ${fresh.map((t) => `${esc(t.name)}${t.grip ? ` (${esc(t.grip)})` : ''}`).join(', ')}. Übe ${fresh.length === 1 ? 'diesen Ton' : 'diese Töne'} zuerst einzeln.</p>` : '';
   // Eigene Stücke im Bassschlüssel (seit 0.67.0) stehen klingend: Klavier-Begleitung ohne Verschiebung
-  const songTr = song.clef === 'bass' ? 0 : instrument.transpose;   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
+  const songTr = songTranspose(song);   // Tonart/Vorzeichen/Tonumfang so, wie die Noten angezeigt werden (Euphonium: klingend)
   const celloVoice = bassPlay;   // spielt den Bass, A und B kommen von der App (Cello seit 0.49.0, Euphonium/Posaune seit 0.66.0)
   const other = duet ? (bassVoice ? 'A' : otherVoice(duet.voice)) : null;
   // Zwei Instrumente im Duett (seit 0.47.0, Wunsch des Nutzers 18.12.2026: Trompete + Euphonium auf einem iPad):
@@ -1337,10 +1361,10 @@ function viewSong(id) {
     : dmode === 'mit'
     ? `🎶 <b>Mit der App:</b> Die App spielt ${others} über den Lautsprecher, du spielst Stimme ${duet.voice} dazu. Die App nimmt auf, bewertet aber nicht.`
     : dmode === 'zusammen'
-      ? (trio ? `👫 <b>Zu dritt:</b> Für drei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)}, der Bass unten (${celloVoice ? esc(instrument.short) : 'Cello, Euphonium oder Posaune'}), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.`
+      ? (trio ? `👫 <b>Zu dritt:</b> Für drei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)}, der Bass unten (${celloVoice ? esc(instrument.short) : 'Cello, Euphonium, Tuba oder Posaune'}), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.`
         : mixed ? `👫 <b>Zu zweit:</b> Für zwei Spieler – Stimme A für ${esc(pairInst.A.short)} (oben), Stimme B für ${esc(pairInst.B.short)} (darunter), jede so notiert, wie ihr Instrument liest. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.`
         : '👫 <b>Zu zweit:</b> Für zwei Spieler – Stimme A oben, Stimme B darunter. Der Ball zählt ein und gibt den Takt vor, die App bleibt still und nimmt euch auf.')
-      : bassView ? `🎻 <b>Bass:</b> Die dritte Stimme – der Grundton jedes Akkords, lange Töne. Sie steht klingend im Bassschlüssel und ist für Cello, Euphonium oder Posaune (Bassschlüssel) gedacht. Hier kannst du sie dir ansehen und anhören; bei „Mit der App“ und „Zu zweit“ schaltest du sie mit „+ Bass“ dazu.`
+      : bassView ? `🎻 <b>Bass:</b> Die dritte Stimme – der Grundton jedes Akkords, lange Töne. Sie steht klingend im Bassschlüssel und ist für Instrumente im Bassschlüssel gedacht: Cello, Euphonium, Tuba, Posaune. Hier kannst du sie dir ansehen und anhören; bei „Mit der App“ und „Zu zweit“ schaltest du sie mit „+ Bass“ dazu.`
       : `🎯 <b>Allein:</b> Nur ${bassVoice ? 'der Bass' : `Stimme ${duet.voice}`} (${esc(bassVoice ? 'lange Töne, der Grundton jedes Akkords' : duet.voiceText)}) – mit Zuhören und Sternen wie bei jedem Lied.`;
   const hasChords = !ex && hasChordSyms(both ? duet.abc : song.abc);
   const settings = loadSettings();
@@ -1410,10 +1434,7 @@ function viewSong(id) {
       <div class="duet-bar">
       ${canPair && withOthers && duet.bass ? `<button class="chip${trio ? ' on' : ''}" id="trio" type="button" aria-pressed="${trio}" title="Dritte Stimme dazu: den Bass (lange Töne, klingt wie ein Cello)">🎻 + Bass</button>` : ''}
       ${canPair && withOthers ? `<span class="duet-label" id="partner-lbl">Stimme ${other} für</span>
-      <div class="inst-pick small duet-partner" id="partner" role="radiogroup" aria-labelledby="partner-lbl">
-        ${instTile('', partner, 30, `${instrument.short} (wie ich)`)}
-        ${PARTNER_CHOICES.filter((c) => c !== myChoice).map((c) => instTile(c, partner, 30, choiceInst(c).short, c === 'posaune:bass' ? 'Bass' : '')).join('')}
-      </div>` : ''}
+      ${instSelectSmall('id="partner" role="group" aria-labelledby="partner-lbl"', partner, PARTNER_CHOICES, ['', `${instrument.short} (wie ich)`], notationsOf(myChoice).length ? '' : myChoice)}` : ''}
       </div>` : ''}
       <h3>Tempo</h3>
       <div class="opts-tempo"><input id="tempo" type="range" min="${TEMPO_MIN}" max="${TEMPO_MAX}" step="${TEMPO_STEP}" value="${startTempo}" aria-label="Tempo"><span id="tempo-long"></span></div>
@@ -1454,6 +1475,7 @@ function viewSong(id) {
       ${orch ? `<p class="ex-tip">${duetTip}</p>` : ''}
       ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
       ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
+      ${isHorn() && duet && duet.voice === 'A' && !loop && !withOthers ? `<p class="ex-tip">📯 Liegt dir das zu hoch? Die zweite Stimme ist tiefer: <a href="#/lied/${esc(duet.id)}-b${simQ ? `?${simQ.slice(1)}` : ''}">Stimme B spielen</a></p>` : ''}
       ${freshTip}
     </div>
     <main class="sheet${both ? ` duet duet-own-${duet.index}${dmode === 'mit' ? ' duet-mit' : ''}` : ''}"><div id="notes"></div></main>
@@ -1751,7 +1773,7 @@ function viewSong(id) {
     abc: mixed ? pairAbc(chordsForDisplay(duet.raw, { show: settings.chords, steps: pairInst.A.shift || 0, notation: settings.notation }), pairInst,
       { id: duet.id, programs: pairPrograms, bass: trio ? duet.bass : null })
       : bassView ? song.abc.replace(/^(K:.*)$/m, '$1\n%%MIDI program 42')   // nur ansehen/anhören: klingend, Cello-Klang
-      : sungAbc(chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: song.clef === 'bass' ? 0 : instShift(), notation: settings.notation }), both ? '' : id),
+      : sungAbc(chordsForDisplay(both ? duet.abc : song.abc, { show: settings.chords, steps: song.clef ? 0 : instShift(), notation: settings.notation }), both ? '' : id),
     mixed: mixed || bassView,
   });
   if (!player) return;
@@ -2645,7 +2667,7 @@ async function route() {
   else if (parts[0] === 'import') {   // MusicXML (seit 0.81.0)
     keepAwake(false);
     const bass = readsBass();
-    cleanup.push(viewImport(app, { mutate, clef: bass ? 'bass' : 'treble', transpose: bass ? 0 : instrument.transpose,
+    cleanup.push(viewImport(app, { mutate, clef: bass ? 'bass' : isHorn() ? 'horn' : 'treble', transpose: bass ? 0 : isHorn() ? -7 : instrument.transpose,
       dative: `${instrument.neuter ? 'deinem' : 'deiner'} ${instrument.short}` }));
   }
   else if (parts[0] === 'noten' && parts[1]) {   // Notenblatt drucken (seit 0.73.0)
@@ -2670,7 +2692,7 @@ async function route() {
     cleanup.push(viewPiano(app, {
       id, song, abc: sungAbc(song.abc, id), title: song.title.replace(/ · Stimme [AB]$/, ''), inst: instrument, own: choice === mine,
       profile: p, settings: s, marks: s.noteMarks && !hasGrips() ? 'name' : s.noteMarks,
-      pickerHtml: `<div class="inst-pick small" id="piano-inst" role="radiogroup" aria-label="Melodie-Instrument">${PIANO_CHOICES.map((c) => instTile(c, choice, 30, choiceInst(c).short, c === 'posaune:bass' ? 'Bass' : '')).join('')}</div>`,
+      pickerHtml: instSelectSmall('id="piano-inst" role="group" aria-label="Melodie-Instrument"', choice, PIANO_CHOICES),
       wirePicker: (root, pick) => wireInstPickers(root, (v) => pick(v === mine ? '' : v)),
       onPlayer: (x) => { player = x; }, mutate, recordPlay, reroute: route,
     }));

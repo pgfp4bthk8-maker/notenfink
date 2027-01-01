@@ -4,7 +4,7 @@
 // Nur wenn gerade nichts läuft – während des Spielens und Vorspielens bleibt die App still (CLAUDE.md, Regel 2).
 // Die Note unter dem Finger findet player.noteAt().
 
-import { GRIFF, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS, isRecorder, recorderGrip } from './exercises.js';
+import { valveGrip, ZUG, usesSlide, gripShort, hasGrips, isCello, celloGrip, CELLO_STRINGS, isGuitar, guitarGrip, GUITAR_STRINGS, isRecorder, recorderGrip } from './exercises.js';
 import { inst } from './settings.js';
 
 const DE = ['c', 'd', 'e', 'f', 'g', 'a', 'h'];
@@ -13,12 +13,10 @@ const FILE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 
 const TONE_GAIN = 2;                      // etwa so laut wie beim Vorspielen (abcjs: × 3 bei Lautstärke ≈ 0,7)
 const TONE_SECONDS = 1.4;
 
-// Griffe oberhalb der Tabelle in exercises.js (dort nur, was die Übungen brauchen), bis c''' wie die Klaviatur im Editor
-const HIGH = { 77: '1', 78: '2', 79: '0', 80: '2-3', 81: '1-2', 82: '1', 83: '2', 84: '0' };
 // Klarinette (seit 0.39.0): keine Griffe → null, dann zeigen alle Stellen nur den Notennamen
 // Cello (seit 0.45.0): 'D-1' = D-Saite, 1. Finger (celloGrip in exercises.js)
 // Gitarre (seit 0.53.0): 'H-1' = H-Saite, 1. Bund (guitarGrip in exercises.js)
-export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : isGuitar() ? guitarGrip(midi) : isRecorder() ? recorderGrip(midi) : GRIFF[midi] || HIGH[midi] || null);
+export const fingering = (midi) => (!hasGrips() ? null : isCello() ? celloGrip(midi) : isGuitar() ? guitarGrip(midi) : isRecorder() ? recorderGrip(midi) : valveGrip(midi) || null);
 // Cello und Gitarre: Griff zerlegen → { string: 'D', finger: '1', extra: 'zurück' | 'weit' | '' }
 // (Gitarre: finger = Bund, in der 1. Lage greift derselbe Finger; die hohe e-Saite klein)
 export function celloParts(grip) {

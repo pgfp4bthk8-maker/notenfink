@@ -7,7 +7,7 @@
 // findStart() sucht den ersten Ton in der Aufnahme mit derselben Erkennung und rechnet daraus den Musikbeginn.
 // Nicht während des Spielens (Regel 2): pauseMixers() hält alles an.
 
-import { yin, rms } from './pitch.js';
+import { yin, rms, windowFor } from './pitch.js';
 import { SYNTH_OPTIONS } from './player.js';
 import { meterBeats } from './songs.js';
 import { concertHall } from './orchestra.js';
@@ -78,11 +78,12 @@ function wavBlob(buf) {
 export function findStart(buf, sync, minHz, maxHz) {
   if (!sync || sync.first == null || !sync.gate) return sync ? sync.clock : 0;
   const sr = buf.sampleRate, data = mono(buf);
+  const size = Math.max(WIN, windowFor(sr, minHz || 100));   // Tuba: längeres Fenster (seit 0.88.0)
   const expect = sync.clock + sync.first;
-  const from = Math.max(WIN, Math.round((expect - SEARCH_BEFORE) * sr / 1000));
+  const from = Math.max(size, Math.round((expect - SEARCH_BEFORE) * sr / 1000));
   const to = Math.min(data.length, Math.round((expect + SEARCH_AFTER) * sr / 1000));
   for (let end = from; end <= to; end += HOP) {
-    const win = data.subarray(end - WIN, end);
+    const win = data.subarray(end - size, end);
     if (rms(win) < sync.gate) continue;
     const r = yin(win, sr, { minHz: minHz || 100, maxHz: maxHz || 1400 });
     if (r && r.clarity > 0.7) {

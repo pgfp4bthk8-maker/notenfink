@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.88.0 – 01.01.2027
+- **Fünf neue Blechblas-Instrumente (Test):** Waldhorn in F, Tuba in B, Flügelhorn, Bariton und Ventilposaune (Tastenposaune).
+- **Waldhorn:** Noten in F, eigene Griffe für drei Ventile und eigene Erklärungen, zum Beispiel zur Hand im Schallbecher. Manche Melodien liegen hoch, dann ist die zweite Stimme meist bequemer.
+- **Tuba:** Noten im Bassschlüssel, auf Wunsch auch im Violinschlüssel. In den zweistimmigen Liedern kann sie den Bass spielen.
+- **Instrument leichter finden:** Die Auswahl ist jetzt nach Blechbläsern, Holzbläsern und Saiten sortiert. Zuerst tippst du das Instrument an, danach die Notenschrift.
+- **Mehr Auswahl bei den Noten:** Tenorhorn, Bariton, Euphonium, Ventilposaune und Tuba gibt es im Violinschlüssel und im Bassschlüssel.
+- **Zusammen spielen:** Die neuen Instrumente kannst du auch als Partner auswählen. Jeder sieht die Noten so, wie er sie liest.
+- Eure Profile, Sterne und Sicherungen bleiben, wie sie sind.
+
 ## 0.87.0 – 01.01.2027
 - **Neues Instrument: Western-Gitarre** mit Stahlsaiten (Test). Du findest sie unter „Wer übt?“ neben der Konzertgitarre.
 - **Zuerst Akkorde:** Im Plan für heute, im Lernpfad und unter „Lieder“ steht bei der Western-Gitarre das Begleiten vorne. Melodien nach Noten gibt es genauso wie bei der Konzertgitarre.

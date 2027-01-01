@@ -18,7 +18,14 @@ import { isReed, isNatural, isCello, isGuitar, isRecorder, CELLO_STRINGS, GUITAR
 // Cello (seit 0.45.0): jede Saite einzeln, mit dem Feinstimmer (kleine Schraube unten am Saitenhalter).
 // Gitarre (seit 0.53.0): jede der sechs Saiten einzeln, mit dem Stimmwirbel (Mechanik am Kopf der Gitarre).
 // Blockflöte (seit 0.71.0): gestimmt wird am Kopfstück, Richtung wie beim Stimmzug; dazu macht stärkeres Pusten höher.
-export const slideName = () => (isRecorder() ? 'Kopfstück' : isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : 'Hauptstimmzug');
+export const slideName = () => (isRecorder() ? 'Kopfstück' : isGuitar() ? 'Stimmwirbel' : isCello() ? 'Feinstimmer' : isReed() ? 'Birne' : usesSlide() || isNatural() ? 'Stimmzug' : inst().id === 'fluegelhorn' ? 'Mundrohr' : 'Hauptstimmzug');
+// Seit 0.88.0: wo bei den übrigen Blechbläsern gestimmt wird
+const TUNE_WHERE = {
+  fluegelhorn: 'Beim Flügelhorn verschiebst du das <b>Mundrohr</b>: das gerade Rohr, in dem das Mundstück steckt. Oft hält es eine kleine Schraube fest – erst lösen, nach dem Stimmen wieder anziehen.',
+  waldhorn: 'Der <b>Hauptstimmzug</b> ist der große Bogen gleich hinter dem Mundrohr, nicht die kleinen Bögen an den Ventilen. Die rechte Hand liegt beim Stimmen so im Schallbecher wie beim Spielen.',
+};
+/** Artikel dazu: „der Stimmzug“, „das Mundrohr“ */
+export const slideDer = () => (isRecorder() || inst().id === 'fluegelhorn' ? 'das' : isReed() ? 'die' : 'der');
 const slideWhere = () => (isRecorder()
   ? 'Das <b>Kopfstück</b> ist das obere Teil mit dem Schnabel. Beim Schieben leicht drehen, nie knicken.'
   : isReed()
@@ -27,7 +34,8 @@ const slideWhere = () => (isRecorder()
   ? 'Der <b>Stimmzug</b> ist das kurze Rohr am Horn, das sich herausziehen lässt. Hat dein Jagdhorn keinen, das Mundstück höchstens ein kleines Stück herausziehen (macht tiefer) – oder einfach so spielen.'
   : usesSlide()
   ? 'Der <b>Stimmzug</b> ist der Bogen hinten am Schallstück (bei manchen Posaunen sitzt er im Zug). Den Zug beim Stimmen ganz drin lassen (Zug 1).'
-  : inst().neuter   // Euphonium, Tenorhorn (seit 0.74.0; vorher stand hier auch bei ihnen „vorne an der Trompete“)
+  : TUNE_WHERE[inst().id] ? TUNE_WHERE[inst().id]
+  : inst().id !== 'trompete'   // Euphonium, Tenorhorn (seit 0.74.0; vorher stand hier auch bei ihnen „vorne an der Trompete“)
   ? 'Der <b>Hauptstimmzug</b> ist der größte Bogen, den man herausziehen kann – nicht die kleinen Bögen an den Ventilen.'
   : 'Der <b>Hauptstimmzug</b> ist der große Bogen vorne an der Trompete.');
 import { finchSvg } from './finch.js';
@@ -212,7 +220,7 @@ export function mountTuner(el, env) {
           : Math.abs(c) > 45 ? `Zu ${c < 0 ? 'tief' : 'hoch'} – so weit, dass besser jemand Erwachsenes oder deine Lehrkraft am Wirbel stimmt. Bis dahin: Feinstimmer nach ${c < 0 ? 'rechts' : 'links'} drehen.`
           : `Zu ${c < 0 ? 'tief' : 'hoch'}: Feinstimmer ${how} nach <b>${c < 0 ? 'rechts' : 'links'}</b> drehen, dann neu spielen.`)
         : ok
-        ? `✓ ${isRecorder() ? 'Das' : isReed() ? 'Die' : 'Der'} ${slideName()} passt. Ton ruhig weiter halten …`
+        ? `✓ ${slideDer().replace('d', 'D')} ${slideName()} passt. Ton ruhig weiter halten …`
         : `Zu ${c < 0 ? 'tief' : 'hoch'}: Absetzen, ${slideName()} ${how} <b>${dir === 'rein' ? 'reinschieben' : 'rausziehen'}</b>, dann neu anblasen.${isRecorder() ? (dir === 'rein' ? ' Ist es schon ganz drin, die Flöte in den Händen wärmen und etwas kräftiger pusten.' : ' Oder etwas sanfter pusten.') : ''}`}</p>`;
     }
   }

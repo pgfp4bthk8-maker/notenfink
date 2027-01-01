@@ -51,7 +51,7 @@ export function viewPiano(root, env) {
   const view = settings.pianoView, who = settings.pianoWho;
   const chordsOnly = view === 'akkorde';
   const bassPiece = song.clef === 'bass';            // eigenes Stück im Bassschlüssel: steht schon klingend
-  const tr = bassPiece ? 0 : inst.transpose;         // Klang − Schrift der Melodie
+  const tr = bassPiece ? 0 : song.clef === 'horn' ? -7 : inst.transpose;         // Klang − Schrift der Melodie
   const pitches = melodyPitches(song.abc, tr);
   const [down, up] = keyRange(pitches, inst.soundRange);
   const k = chordsOnly ? Math.max(down, Math.min(up, shiftOf.get(env.id) || 0)) : 0;
