@@ -5,7 +5,7 @@
 // und Länge in Achteln). Daraus baut play() Begleit-Muster (liegende Akkorde, Nachschläge, Marsch …); Bass-Linien und
 // Gegenstimmen sind ausgeschrieben. Die Akkorde passen zu denen über den Noten in duets.js. Alles von Claude Code.
 
-export const PERC = 128;   // Schlagzeug (General MIDI Kanal 10): Tonhöhe = Instrument (36, 38, 49, 57, 81)
+export const PERC = 128;   // Schlagzeug (General MIDI Kanal 10): Tonhöhe = Instrument (36, 38, 49, 57, 81, 83)
 
 // Lautstärke-Zeichen vor die erste Note eines Abschnitts setzen (nicht vor eine Pause)
 export const dyn = (mark, music) => music.replace(/\[|[_^=]*[A-Ga-g]/, (x) => `!${mark}!${x}`);
@@ -40,12 +40,14 @@ const end = (music, bar) => `${music.split('|').slice(0, -2).join('|')}| ${bar} 
 const x4 = (bar) => `${bar} | `.repeat(4).trim();
 
 // Plätze im Orchester: Programm, links/rechts, Oktave, Verstärkung (Schlagwerk ist in der Sammlung sehr leise)
-const SEATS = {
+export const SEATS = {
   'Flöte': { program: 73, pan: -0.2 }, 'Oboe': { program: 68, pan: 0.2 }, 'Klarinette': { program: 71, pan: -0.1 },
   'Fagott': { program: 70, pan: 0.15 }, 'Horn': { program: 60, pan: -0.4 }, 'Trompeten': { program: 56, pan: 0.35 },
   'Posaunen': { program: 57, pan: 0.45 }, 'Tuba': { program: 58, pan: 0.3, octave: -1 }, 'Pauken': { program: 47, pan: 0.1, gain: 4 },
   'Große Trommel': { program: PERC, pan: 0, gain: 4 }, 'Kleine Trommel': { program: PERC, pan: -0.15, gain: 2 },
   'Triangel': { program: PERC, pan: -0.4, gain: 2 }, 'Becken': { program: PERC, pan: 0.2, gain: 4 },
+  'Schlittenglocken': { program: PERC, pan: -0.3, gain: 2 },   // Ton 83, selbst gerechnet (tools/make-bells.py, seit 0.107.0)
+  'Glöckchen': { program: 9, pan: -0.25 },
   'Harfe': { program: 46, pan: -0.5 }, 'Geigen': { program: 48, pan: -0.35 }, 'Bratschen': { program: 48, pan: 0.05 },
   'Celli': { program: 42, pan: 0.25 }, 'Kontrabass': { program: 43, pan: 0.3, octave: -1 },
 };

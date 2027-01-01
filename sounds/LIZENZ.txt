@@ -109,6 +109,15 @@ Quelle:    Für Notenfink selbst gerechnet mit tools/make-steel-guitar.py (Saite
 Umfang:    40 Töne, klingend E2 bis G5 (MIDI 40–79), notiert e bis g'''.
 
 
+Glöckchen und Schlittenglocken (sounds/glockenspiel-mp3/*.mp3, sounds/percussion-mp3/B5.mp3)
+==========================================================================================
+
+Quelle:    Für Notenfink selbst gerechnet mit tools/make-bells.py (Obertöne schwingender Metallstäbe und Glöckchen).
+           Keine fremden Aufnahmen und kein SoundFont enthalten.
+
+Umfang:    Glöckchen 37 Töne, klingend C5 bis C8 (MIDI 72–108); Schlittenglocken 1 Klang.
+
+
 Klavierklang (sounds/acoustic_grand_piano-mp3/*.mp3)
 =====================================================
 
@@ -197,4 +206,5 @@ Umfang:    312 Orchestertöne und 5 Schlagzeugklänge, unverändert übernommen 
            tuba-mp3                Tuba         28–55
            contrabass-mp3          Kontrabass   28–55
            orchestral_harp-mp3     Harfe        36–88
-           percussion-mp3          Schlagzeug   36, 38 (Trommeln), 49, 57 (Becken), 81 (Triangel)
+           percussion-mp3          Schlagzeug   36, 38 (Trommeln), 49, 57 (Becken), 81 (Triangel);
+                                                   83 (Schlittenglocken) ist selbst gerechnet, siehe unten
