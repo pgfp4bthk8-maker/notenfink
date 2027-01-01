@@ -1,5 +1,35 @@
 # Änderungen
 
+## 0.102.0 – 01.01.2027
+
+- **Der Dirigent:** Im Lernpfad gibt es jetzt den Fink mit Taktstock. Du lernst, wie man 2/4, 3/4, 4/4 und 6/8 dirigiert, und kannst die Bewegung mit dem Finger nachfahren.
+- **Zeichen der Hände:** Auftakt, laut, leise, lauter werden, Fermate und Abwinken zum Ansehen.
+- **Folgen:** Tippe auf jeden Schlag des Dirigenten. Er wird schneller und langsamer und hält auch mal an. Sechs Aufgaben mit Sternen.
+
+## 0.101.0 – 01.01.2027
+
+- **Leichterer Anfang am Tenorsaxofon:** Der Lernpfad beginnt jetzt mit h', a' und g'. Dafür brauchst du nur die linke Hand. Die Oktavklappe kommt erst in Stufe 3 dazu. Deine Sterne und deine Stufe bleiben, auf jeder Stufe stehen aber andere Töne als vorher. Du kannst jede Stufe antippen und neu wählen.
+
+## 0.100.0 – 01.01.2027
+
+- **Laut und leise in den Übungen:** In höheren Stufen stehen jetzt auch Piano, Forte und die Gabeln für lauter und leiser unter den Noten, auch beim Schlagzeug. Über den Noten steht, was sie heißen. Die Lautstärke wird nicht bewertet.
+
+## 0.99.0 – 01.01.2027
+
+- **Mein Instrument:** Tippe auf die Teile deines Instruments und erfahre, wie sie heißen und wofür sie da sind. Im Suchspiel findest du sie selbst.
+- **Zusammenbauen:** Bring die Schritte in die richtige Reihenfolge.
+- **Pflege:** Was ist nach dem Üben dran, was jede Woche, was nur mit Erwachsenen? Die App merkt sich, wann du es zuletzt gemacht hast.
+- Beim Singen heißt der Bereich „Meine Stimme“.
+
+## 0.98.0 – 01.01.2027
+
+- **Der Lernpfad ist jetzt eine Landschaft:** Dein Weg führt durch Dorf, Wald, See, Berge und Schnee bis zur Bühne. Der Fink sitzt auf deiner Stufe und hüpft weiter, wenn du eine neue wählst.
+- Tippe eine Stufe an, um zu sehen, was dort drankommt. Alle Stufen gibt es darunter auch als Liste.
+
+## 0.97.0 – 01.01.2027
+
+- **Saxofone klingen jetzt wie Saxofone:** Alt- und Tenorsaxofon haben beim Vorspielen und Mitspielen und beim Antippen einer Note eigene Klänge. Bisher sprangen Klarinette und Waldhorn ein.
+
 ## 0.96.0 – 01.01.2027
 
 - **Neue Instrumente:** Querflöte in C, Altsaxofon in Es und Tenorsaxofon in B, mit Lernpfad, Liedern, Duetten und Orchester. Du findest sie unter „Wer übt?“ bei den Holzbläsern.

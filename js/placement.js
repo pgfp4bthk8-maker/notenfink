@@ -36,7 +36,7 @@ const TEST_TEMPO = 85;   // wie das Starttempo der Lieder
 const climb = (max) => (max > 12 ? [2, 4, 7, 10, 13, max] : [2, 4, 6, 8, 10].filter((n) => n <= max)).map((n) => ({ n, to: Math.min(max, n + 1) }));
 const melodyTest = () => ({ id: 'noten', name: isVoice() ? 'Singen' : 'Noten spielen', stages: STAGES, now: (p) => ({ stage: currentStage(p) }), blatt: true,
   intro: `Acht Takte, die du noch nicht kennst. Der Ball gibt das Tempo vor, ${isVoice() ? 'sing einfach mit „la“' : 'spiel einfach mit'}. Ein paar Fehler sind erlaubt.`,
-  rounds: climb(MAX_STAGE).map((r) => ({ ...r, title: STAGES[r.n - 1].title, song: () => makeExercise(exerciseId(r.n, 'blatt'), 4) })) });
+  rounds: climb(MAX_STAGE).map((r) => ({ ...r, title: STAGES[r.n - 1].title, song: () => makeExercise(exerciseId(r.n, 'blatt'), 4, { loud: false }) })) });
 const drumTest = () => ({ id: 'trommeln', name: 'Trommeln', stages: DRUM_STAGES, now: drumState, drum: true,
   intro: 'Acht Takte, die du noch nicht kennst. Schlag genau dann, wenn der Ball landet. Ein paar Fehler sind erlaubt.',
   rounds: climb(DRUM_MAX).map((r) => ({ ...r, title: DRUM_STAGES[r.n - 1].title })) });

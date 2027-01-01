@@ -13,6 +13,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Gehör mit dem Fink:** Der Fink pfeift vor – Töne nachspielen, Hör-Quiz (höher/tiefer, Dur/Moll, Intervalle) und Rhythmus-Echo, jeweils mit eigenen Stufen
 - **Einstiegstest** für alle Instrumente: kurze Runden, danach schlägt die App eine Startstufe vor
 - **Querflöte, Alt- und Tenorsaxofon** mit Griffen (im Test)
+- **Mein Instrument, Musikzeichen und der Dirigent:** Teile, Pflege, Lautstärke, Notenschlüssel, Schlagfiguren
 - **Schlagzeug** und **Singen** mit eigenem Lernpfad, beim Singen mit Liedtext
 - **Noten importieren** aus Notenprogrammen (MusicXML) und **zwei Geräte abgleichen**
 - **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät

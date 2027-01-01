@@ -143,6 +143,38 @@ Umfang:    27 Töne, klingend C5 bis D7 (MIDI 72–98). Unverändert übernommen
            Die Sopranblockflöte klingt eine Oktave höher als notiert: das entspricht notiert c' bis d'''.
 
 
+Altsaxofonklang (sounds/alto_sax-mp3/*.mp3)
+===========================================
+
+Quelle:    Fluid R3 GM SoundFont, Instrument "Alto Sax" (General MIDI Nr. 66),
+           als einzelne MP3-Töne aus dem Projekt "midi-js-soundfonts" von Benjamin Gleitzman,
+           https://github.com/gleitz/midi-js-soundfonts
+           geladen am 01.01.2027 von der Kopie, die abcjs verwendet:
+           https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/alto_sax-mp3/
+
+Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
+           https://creativecommons.org/licenses/by/3.0/
+           Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
+
+Umfang:    34 Töne, klingend Db3 bis Bb5 (MIDI 49–82). Unverändert übernommen.
+
+
+Tenorsaxofonklang (sounds/tenor_sax-mp3/*.mp3)
+==============================================
+
+Quelle:    Fluid R3 GM SoundFont, Instrument "Tenor Sax" (General MIDI Nr. 67),
+           als einzelne MP3-Töne aus dem Projekt "midi-js-soundfonts" von Benjamin Gleitzman,
+           https://github.com/gleitz/midi-js-soundfonts
+           geladen am 01.01.2027 von der Kopie, die abcjs verwendet:
+           https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/tenor_sax-mp3/
+
+Lizenz:    Creative Commons Namensnennung 3.0 (CC BY 3.0)
+           https://creativecommons.org/licenses/by/3.0/
+           Fluid R3 GM SoundFont: Frank Wen und Mitwirkende.
+
+Umfang:    37 Töne, klingend F2 bis F5 (MIDI 41–77). Unverändert übernommen.
+
+
 Orchesterklänge (seit 0.75.0)
 =============================
 

@@ -2,11 +2,11 @@
 // Bei jeder neuen Version CACHE hochzählen – dann lädt das iPad die neuen Dateien
 // still im Hintergrund, ohne Pop-up. Beim nächsten Start ist die neue Version aktiv.
 // Neue Dateien immer in FILES eintragen, sonst fehlen sie offline.
-const CACHE = 'notenfink-v0.96.0';
+const CACHE = 'notenfink-v0.102.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './CHANGELOG.md',
   './js/app.js', './js/chord-sheet.js', './js/sheet-view.js', './js/songs.js', './js/player.js', './js/finch.js',
-  './js/pitch.js', './js/listen.js', './js/judge.js', './js/reveal.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/orchestra.js', './js/orchestra-scores.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/today.js', './js/practice-bar.js', './js/fx-audio.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/silvester.js', './js/reise.js', './js/reise-orte.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/piano-sheet.js', './js/piano-view.js', './js/guitar-songs.js', './js/recorder-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/strum.js', './js/pattern-play.js', './js/signs.js', './js/chord-tap.js', './js/placement.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js', './js/share.js', './js/musicxml.js', './js/import-view.js', './js/drums.js', './js/lyrics.js', './js/song-path.js', './js/merge.js', './js/sync-view.js', './js/drum-view.js', './js/transpose.js', './js/print-view.js',
+  './js/pitch.js', './js/listen.js', './js/judge.js', './js/reveal.js', './js/path-map.js', './js/instrument-view.js', './js/conduct.js', './js/conductor.js', './js/instrument-data.js', './js/settings.js', './js/metronome.js', './js/store.js', './js/chords.js', './js/exercises.js', './js/pieces.js', './js/editor.js', './js/ear.js', './js/ear-view.js', './js/click.js', './js/orchestra.js', './js/orchestra-scores.js', './js/beatmarks.js', './js/intervals.js', './js/notehelp.js', './js/blitz.js', './js/blitz-view.js', './js/notemarks.js', './js/loop.js', './js/problems.js', './js/recordings.js', './js/warmup.js', './js/tap.js', './js/today.js', './js/practice-bar.js', './js/fx-audio.js', './js/album.js', './js/report.js', './js/stars.js', './js/xmas.js', './js/silvester.js', './js/reise.js', './js/reise-orte.js', './js/tuner.js', './js/duets.js', './js/concert.js', './js/cello-songs.js', './js/cello-bass.js', './js/news.js', './js/inst-icons.js', './js/piano-accomp.js', './js/piano-sheet.js', './js/piano-view.js', './js/guitar-songs.js', './js/recorder-songs.js', './js/guitar-chords.js', './js/chord-view.js', './js/accompany.js', './js/acc-view.js', './js/strum.js', './js/pattern-play.js', './js/signs.js', './js/chord-tap.js', './js/placement.js', './js/mixdown.js', './js/jumps.js', './js/cheer.js', './js/share.js', './js/musicxml.js', './js/import-view.js', './js/drums.js', './js/lyrics.js', './js/song-path.js', './js/merge.js', './js/sync-view.js', './js/drum-view.js', './js/transpose.js', './js/print-view.js',
   './lib/abcjs-basic-min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/qr-notenfink.svg',
 ];
@@ -30,13 +30,14 @@ for (let m = 40; m <= 79; m++) FILES.push(`./sounds/acoustic_guitar_steel-mp3/${
 for (let m = 72; m <= 98; m++) FILES.push(`./sounds/recorder-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 for (let m = 36; m <= 72; m++) FILES.push(`./sounds/acoustic_grand_piano-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 
-// Orchester (seit 0.75.0): zusammen etwa 8 MB. Diese Klänge ändern sich nie und liegen deshalb in einem eigenen
+// Orchester (seit 0.75.0) und Saxofone (seit 0.97.0): zusammen etwa 10 MB. Diese Klänge ändern sich nie und liegen deshalb in einem eigenen
 // Zwischenspeicher, der bei einer neuen Version bleibt. Kommen Töne dazu: hier eintragen, geladen wird nur, was fehlt.
 // Geht dabei etwas schief, kommt die neue Version trotzdem – fehlende Töne holt die App beim Abspielen.
 const SOUND_CACHE = 'notenfink-orchester';
 const SOUNDS = [];
 [['string_ensemble_1', 43, 88], ['french_horn', 41, 77], ['flute', 60, 91], ['timpani', 36, 60], ['oboe', 58, 86], ['bassoon', 34, 67],
-  ['tuba', 28, 55], ['contrabass', 28, 55], ['orchestral_harp', 36, 88], ['percussion', 36, 36], ['percussion', 38, 38], ['percussion', 49, 49], ['percussion', 57, 57], ['percussion', 81, 81]].forEach(([dir, lo, hi]) => {
+  ['tuba', 28, 55], ['contrabass', 28, 55], ['orchestral_harp', 36, 88], ['percussion', 36, 36], ['percussion', 38, 38], ['percussion', 49, 49], ['percussion', 57, 57], ['percussion', 81, 81],
+  ['alto_sax', 49, 82], ['tenor_sax', 41, 77]].forEach(([dir, lo, hi]) => {
   for (let m = lo; m <= hi; m++) SOUNDS.push(`./sounds/${dir}-mp3/${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
 });
 const soundUrls = new Set(SOUNDS.map((f) => new URL(f, location.href).pathname));
