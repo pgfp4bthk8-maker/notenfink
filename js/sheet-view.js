@@ -3,7 +3,7 @@
 // Lesen und Rechnen stehen in js/chord-sheet.js. Alles bleibt auf diesem Gerät (CLAUDE.md, Regel 1).
 
 import { addSheet, updateSheet, deleteSheet, sheetsOf } from './store.js';
-import { parseSheet, readChord, cleanSheet, sheetBars, chordName, familyLabel, capoChoices, capoChoice, easiestCapo, SHEET_METERS, QPM_MIN, QPM_MAX } from './chord-sheet.js';
+import { parseSheet, readChord, cleanSheet, sheetBars, chordName, familyLabel, allChords, partAt, setChord, clearChord, canJoin, joinBars, addBar, dropBar, sameRows, capoChoices, capoChoice, easiestCapo, SHEET_METERS, QPM_MIN, QPM_MAX } from './chord-sheet.js';
 import { familyShape, chordSvg } from './guitar-chords.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,16 +13,19 @@ let hints = null;   // Hinweise vom Einlesen, einmal auf der Bearbeiten-Seite ze
 
 /**
  * Raster: je Takt ein Feld, darin Akkorde, Schlagpfeile (wenn cells da sind) und Text. view aus sheetBars() oder sheetAccompaniment().
- * opts: { name(c) → Text, strums (Auf- oder Abschlag je Nummer), tap: Akkorde als Knöpfe, sel: 'Zeile-Teil' }
+ * opts: { name(c) → Text, strums (Auf- oder Abschlag je Nummer), tap: { label(Schlag ab Zeilenanfang) } = Schläge als Knöpfe (Editor), sel: 'Zeile-Schlag' oder 'hZeile' }
  */
-export function gridHtml(view, { name, strums = null, tap = false, sel = '' }) {
+export function gridHtml(view, { name, strums = null, tap = null, sel = '' }) {
   return view.map((r) => {
-    if (r.h != null) return `<h2 class="cs-head"${tap ? ` data-head="${r.row}"` : ''}>${esc(r.h)}</h2>`;
-    return `<div class="cs-row" data-row="${r.row}">${r.bars.map((bar) => `<div class="cs-bar"${bar.no == null ? '' : ` data-bar="${bar.no}"`}>${bar.segs.map((s) => {
+    if (r.h != null) return tap ? `<h2 class="cs-head"><button type="button" class="linkish${sel === `h${r.row}` ? ' sel' : ''}" data-head="${r.row}">${esc(r.h)} ✏️</button></h2>` : `<h2 class="cs-head">${esc(r.h)}</h2>`;
+    let at = 0;
+    return `<div class="cs-row" data-row="${r.row}">${r.bars.map((bar) => `<div class="cs-bar${bar.segs.length > 2 ? ' tight' : ''}${bar.segs.length > 2 && bar.segs.some((s) => s.b === 1 && name(s.c).length > 3) ? ' wide' : ''}"${bar.no == null ? '' : ` data-bar="${bar.no}"`}>${bar.segs.map((s) => {
+      const from = at;
+      at += s.b;
       const chord = `<span class="cs-chord${s.held ? ' held' : ''}">${esc(name(s.c))}</span>`;
-      const inner = `${chord}${s.cells ? `<span class="cs-strokes" aria-hidden="true">${s.cells.map((i) => (i == null ? '<i class="air">·</i>' : `<i data-s="${i}"${strums[i].accent ? ' class="acc"' : ''}>${strums[i].mute ? '✕' : strums[i].up ? '↑' : '↓'}</i>`)).join('')}</span>` : ''}<span class="cs-text">${esc(s.t) || '&nbsp;'}</span>`;
-      const id = `${s.row}-${s.part}`;
-      return tap ? `<button type="button" class="cs-seg${sel === id ? ' sel' : ''}" style="flex-grow:${s.b}" data-part="${id}">${inner}</button>` : `<div class="cs-seg" style="flex-grow:${s.b}">${inner}</div>`;
+      const beats = tap ? `<span class="cs-beats">${Array.from({ length: s.b }, (_, i) => `<button type="button" class="cs-beat${!i && !s.held ? ' new' : ''}${sel === `${r.row}-${from + i}` ? ' sel' : ''}" data-at="${r.row}-${from + i}" aria-label="Schlag ${tap.label(from + i)}: ${esc(name(s.c))}${!i && !s.held ? ' beginnt' : ''}">${tap.label(from + i)}</button>`).join('')}</span>` : '';
+      const inner = `${chord}${beats}${s.cells ? `<span class="cs-strokes" aria-hidden="true">${s.cells.map((i) => (i == null ? '<i class="air">·</i>' : `<i data-s="${i}"${strums[i].accent ? ' class="acc"' : ''}>${strums[i].mute ? '✕' : strums[i].up ? '↑' : '↓'}</i>`)).join('')}</span>` : ''}<span class="cs-text">${esc(s.t) || '&nbsp;'}</span>`;
+      return `<div class="cs-seg${tap ? ' tap' : ''}" style="flex-grow:${s.b}"${tap ? ` data-at="${r.row}-${from}"` : ''}>${inner}</div>`;
     }).join('')}</div>`).join('')}</div>`;
   }).join('');
 }
@@ -122,7 +125,14 @@ function editSheet(root, env) {
     s = cleanSheet(s);
     touch(); draw();
   }
-  const part = () => { const [r, k] = sel.split('-').map(Number); return sel && s.rows[r] && s.rows[r].p && s.rows[r].p[k] ? { r, k, row: s.rows[r], x: s.rows[r].p[k] } : null; };
+  /** Gewählter Schlag: { r, at (ab Zeilenanfang), row, k, off, x } */
+  const part = () => {
+    const [r, at] = sel.split('-').map(Number), row = s.rows[r];
+    if (sel[0] === 'h' || !sel || !row || !row.p) return null;
+    return { r, at, row, ...partAt(row.p, at), get x() { return row.p[this.k]; } };
+  };
+  const label = (at) => { const i = at % beats(); return s.meter === '6/8' ? i * 3 + 1 : i + 1; };
+  let also = true, typing = false, typed = false;   // gleiche Zeilen mitändern; Akkord-Feld offen; Text gerade in Arbeit (ein Schritt für „Zurück“)
   const lenText = (b) => { const n = beats(); return b % n === 0 ? `${b / n} ${b === n ? 'Takt' : 'Takte'}` : b === n / 2 ? '½ Takt' : `${b} ${b === 1 ? 'Schlag' : 'Schläge'}`; };
 
   root.innerHTML = `
@@ -141,7 +151,7 @@ function editSheet(root, env) {
         <div class="acc-grips" id="cs-grips"${env.guitar ? '' : ' hidden'}></div>
       </section>
       <section class="panel"><h2>Wie lange klingt jeder Akkord?</h2>
-        <p class="muted">Auf dem Blatt steht das meistens nicht. Stell es für alle ein, dann einzelne Akkorde antippen und ändern.</p>
+        <p class="muted">Auf dem Blatt steht das meistens nicht. Stell zuerst ein, was fast überall stimmt. Dann tippst du unten auf den Schlag, auf dem ein Akkord wechselt.</p>
         <div class="btn-row" id="cs-all"></div></section>
       <div class="cs-grid" id="cs-grid"></div>
       <div class="btn-row cs-end"><button class="btn" id="cs-undo" type="button">↶ Zurück</button><button class="btn" id="cs-del" type="button">Akkordblatt löschen</button></div>
@@ -149,9 +159,9 @@ function editSheet(root, env) {
     <div class="nh-card cs-panel" id="cs-panel" hidden></div>`;
   const $ = (q) => root.querySelector(q);
 
+  const drawGrid = () => { $('#cs-grid').innerHTML = gridHtml(sheetBars(s), { name: (c) => chordName(seen(), c, env.notation), tap: { label }, sel }); };
   function draw() {
-    const name = (c) => chordName(seen(), c, env.notation);
-    $('#cs-grid').innerHTML = gridHtml(sheetBars(s), { name, tap: true, sel });
+    drawGrid();
     $('#cs-qpm').innerHTML = `<b>${s.qpm}</b><small>${s.meter === '6/8' ? 'Viertel' : 'Schläge'} pro Minute</small>`;
     root.querySelectorAll('[data-m]').forEach((b) => { const on = b.dataset.m === s.meter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     const all = capoChoices(s), now = capoChoice(s, s.capo), list = (c) => c.families.map((f) => familyLabel({ ...s, capo: c.capo }, f, env.notation)).join(' ');
@@ -167,61 +177,109 @@ function editSheet(root, env) {
     $('#cs-undo').disabled = !undo.length;
     drawPanel();
   }
+  const chip = (act, text, extra = '') => `<button class="chip" type="button" data-do="${act}"${extra}>${text}</button>`;
+  const firstRow = () => s.rows.findIndex((r) => r.p);
   function drawPanel() {
-    const box = $('#cs-panel'), q = part();
-    box.hidden = !q;
-    document.body.classList.toggle('cs-open', !!q);
-    if (!q) { sel = ''; return; }
-    const n = beats(), lens = [...new Set([...Array.from({ length: n }, (_, i) => i + 1), n * 2, n * 4, q.x.b])].sort((a, b) => a - b);
-    box.innerHTML = `<button class="nh-close" type="button" aria-label="Schließen">×</button>
-      <div class="nh-name">${q.x.c ? esc(chordName(seen(), q.x.c, env.notation)) : 'Akkord klingt weiter'}</div>
-      <div class="cs-lens" role="group" aria-label="Dauer">${lens.map((b) => `<button class="chip${b === q.x.b ? ' on' : ''}" type="button" data-len="${b}">${lenText(b)}</button>`).join('')}</div>
-      <div class="cs-lens"><button class="chip" type="button" data-do="chord">Akkord ändern</button><button class="chip" type="button" data-do="text">Text ändern</button>
-        <button class="chip" type="button" data-do="after">＋ Akkord dahinter</button>${q.row.p.length > 1 ? '<button class="chip" type="button" data-do="drop">Akkord weg</button>' : ''}
-        <button class="chip" type="button" data-do="copy">Zeile doppelt</button><button class="chip" type="button" data-do="kill">Zeile löschen</button></div>`;
-  }
-  /** Eingabe steht in der gezeigten Lage und Schreibweise → zurück in die Lage des Blatts; null = abgebrochen oder kein Akkord */
-  function askChord(def) {
-    const raw = prompt('Akkord, zum Beispiel G, Em oder D7:', def);
-    if (raw == null || !raw.trim()) return null;
-    const c = readChord(raw, env.notation === 'de');
-    if (!c) { alert(`„${raw.trim().slice(0, 20)}“ kenne ich nicht als Akkord.`); return null; }
-    return chordName({ rows: [{ p: [{ c }] }], capo0: seen().capo, capo: s.capo0 }, c, 'en');
-  }
-  const ACT = {
-    chord(q) { const c = askChord(q.x.c ? chordName(seen(), q.x.c, env.notation) : ''); if (c) change(() => { part().x.c = c; }); },
-    text(q) { const t = prompt('Text unter diesem Akkord:', q.x.t); if (t != null) change(() => { part().x.t = t.replace(/\s+/g, ' ').trim(); }); },
-    after(q) { const c = askChord(''); if (c) change(() => { q = part(); q.row.p.splice(q.k + 1, 0, { c, b: beats(), t: '' }); sel = `${q.r}-${q.k + 1}`; }); },
-    // Text und Dauer wandern zum Nachbarn, damit nichts verschwindet
-    drop() { change(() => { const q = part(), to = q.row.p[q.k ? q.k - 1 : 1]; to.t = (q.k ? [to.t, q.x.t] : [q.x.t, to.t]).filter(Boolean).join(' '); to.b = Math.min(32, to.b + q.x.b); q.row.p.splice(q.k, 1); sel = `${q.r}-${Math.max(0, q.k - 1)}`; }); },
-    copy() { change(() => { const q = part(); s.rows.splice(q.r + 1, 0, JSON.parse(JSON.stringify(q.row))); }); },
-    kill() { if (s.rows.filter((r) => r.p).length < 2) return; change(() => { s.rows.splice(part().r, 1); sel = ''; }); },
-  };
-  $('#cs-panel').addEventListener('click', (e) => {
-    const b = e.target.closest('button'), q = part();
-    if (!b || !q) return;
-    if (b.classList.contains('nh-close')) { sel = ''; draw(); return; }
-    if (b.dataset.len) change(() => { part().x.b = Number(b.dataset.len); });
-    else ACT[b.dataset.do](q);
-  });
-  $('#cs-grid').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-part]'), h = e.target.closest('[data-head]');
+    const box = $('#cs-panel'), q = part(), h = sel[0] === 'h' ? s.rows[Number(sel.slice(1))] : null;
+    typed = false;
+    if (!(h && h.h != null) && (!q || q.at >= Math.ceil(q.row.p.reduce((a, x) => a + x.b, 0) / beats()) * beats())) sel = '';
+    box.hidden = !sel;
+    document.body.classList.toggle('cs-open', !!sel);
+    if (!sel) return;
+    const close = '<button class="nh-close" type="button" aria-label="Schließen">×</button>', undoChip = chip('undo', '↶ Zurück', undo.length ? '' : ' disabled');
     if (h) {
-      const r = s.rows[Number(h.dataset.head)], t = prompt('Überschrift (leer = löschen):', r.h);
-      if (t != null) change(() => { if (t.trim()) r.h = t.trim(); else s.rows.splice(s.rows.indexOf(r), 1); sel = ''; });
+      box.innerHTML = `${close}<label class="cs-line">Überschrift <input id="cs-h" type="text" maxlength="40" autocomplete="off" value="${esc(h.h)}"></label>
+        <div class="cs-lens">${chip('nohead', 'Überschrift weg')}${undoChip}</div>`;
       return;
     }
-    if (!b) return;
-    sel = sel === b.dataset.part ? '' : b.dataset.part;
-    draw();
-    // Das Feld unten soll den Akkord nicht verdecken
-    const el = sel && $(`[data-part="${sel}"]`), pan = $('#cs-panel').getBoundingClientRect();
-    if (el && el.getBoundingClientRect().bottom > pan.top - 10) window.scrollBy({ top: el.getBoundingClientRect().bottom - pan.top + 30, behavior: 'smooth' });
+    const n = beats(), c = soundingAt(q), starts = !q.off && !!q.x.c, same = sameRows(s, q.r).length - 1, count = Math.ceil(q.row.p.reduce((a, x) => a + x.b, 0) / n);
+    const bar = s.rows.slice(0, q.r).reduce((a, r) => a + (r.p ? Math.ceil(r.p.reduce((b, x) => b + x.b, 0) / n) : 0), 0) + Math.floor(q.at / n) + 1;
+    const list = allChords(s), nm = (x) => esc(chordName(seen(), x, env.notation));
+    box.innerHTML = `${close}<div class="cs-where"><b>Takt ${bar}, Schlag ${label(q.at)}</b> · ${starts ? `hier beginnt ${nm(c)}` : `${nm(c)} klingt weiter`}</div>
+      <div class="cs-lens" role="group" aria-label="Welcher Akkord beginnt hier?">${list.map((x) => `<button class="chip cs-pick${x === c ? ' on' : ''}" type="button" data-c="${esc(x)}" aria-pressed="${x === c}">${nm(x)}</button>`).join('')}${chip('other', 'Anderer …', ` aria-expanded="${typing}"`)}</div>
+      ${typing ? `<form class="ed-other cs-other" id="cs-other" novalidate><input id="cs-other-in" type="text" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="z. B. D7" aria-label="Akkord eintippen" aria-describedby="cs-other-msg">
+        <button class="chip" type="submit">OK</button><span class="small" id="cs-other-msg" role="status">Zum Beispiel G, Em oder D7</span></form>` : ''}
+      <div class="cs-lens">${starts && (q.at || q.r !== firstRow()) ? chip('clear', 'Kein Wechsel hier') : ''}${canJoin(q.row.p, q.at, n) ? chip('join', 'Mit dem nächsten in einen Takt') : ''}${same ? `<button class="chip${also ? ' on' : ''}" type="button" role="switch" aria-checked="${also}" data-do="also">${also ? '✓ ' : ''}Auch in ${same === 1 ? 'der gleichen Zeile' : `${same} gleichen Zeilen`} ändern</button>` : ''}</div>
+      <label class="cs-line">Text <input id="cs-t" type="text" maxlength="300" autocomplete="off" value="${esc(q.x.t)}"></label>
+      <div class="cs-lens cs-small">${chip('add', '＋ Takt dahinter')}${count > 1 ? chip('drop', 'Takt löschen') : ''}
+        ${chip('copy', 'Zeile doppelt')}${s.rows.filter((r) => r.p).length > 1 ? chip('kill', 'Zeile löschen') : ''}${undoChip}</div>`;
+  }
+  /** Akkord, der dort zu hören ist (c leer = der davor klingt weiter) */
+  function soundingAt(q) {
+    for (let r = q.r, k = q.k; r >= 0; r--, k = 1e9) { const p = s.rows[r].p; if (p) for (let i = Math.min(k, p.length - 1); i >= 0; i--) if (p[i].c) return p[i].c; }
+    return allChords(s)[0] || 'C';
+  }
+  /** Eingabe steht in der gezeigten Lage und Schreibweise → zurück in die Lage des Blatts; null = kein Akkord */
+  function typedChord(raw) {
+    const c = readChord(raw, env.notation === 'de');
+    return c ? chordName({ rows: [{ p: [{ c }] }], capo0: seen().capo, capo: s.capo0 }, c, 'en') : null;
+  }
+  /** Änderung an dieser und (Schalter) allen gleichen Zeilen */
+  function rows(fn) {
+    const q = part(), list = also ? sameRows(s, q.r) : [q.r];
+    change(() => list.forEach((i) => fn(s.rows[i].p, q.at, beats())));
+  }
+  const pick = (c) => { typing = false; if (c === soundingAt(part()) && part().x.c) { drawPanel(); return; } rows((p, at, n) => setChord(p, at, c, n)); };
+  const ACT = {
+    other() { typing = !typing; drawPanel(); if (typing) $('#cs-other-in').focus({ preventScroll: true }); },
+    also() { also = !also; drawPanel(); },
+    // Am Zeilenanfang hängt „klingt weiter“ von der Zeile davor ab: nur diese Zeile
+    clear() { const q = part(); if (q.at) rows(clearChord); else change(() => clearChord(s.rows[q.r].p, 0, beats())); },
+    join() { rows(joinBars); },
+    add() { rows(addBar); },
+    drop() { const q = part(), n = beats(); rows(dropBar); sel = `${q.r}-${Math.max(0, q.at - (q.at % n) - (q.at - (q.at % n) >= s.rows[q.r].p.reduce((a, x) => a + x.b, 0) ? n : 0))}`; draw(); },
+    copy() { const q = part(); change(() => s.rows.splice(q.r + 1, 0, JSON.parse(JSON.stringify(q.row)))); },
+    kill() { const q = part(); sel = ''; change(() => s.rows.splice(q.r, 1)); },
+    nohead() { const r = Number(sel.slice(1)); sel = ''; change(() => s.rows.splice(r, 1)); },
+    undo() { back(); },
+  };
+  function back() {
+    if (!undo.length) return;
+    const title = s.title;
+    s = { ...JSON.parse(undo.pop()), title };
+    touch(); draw();
+  }
+  $('#cs-panel').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.type === 'submit') return;
+    if (b.classList.contains('nh-close')) { sel = ''; typing = false; draw(); return; }
+    if (b.dataset.c) pick(b.dataset.c); else ACT[b.dataset.do]();
   });
-  $('#cs-all').addEventListener('click', (e) => { const b = e.target.closest('[data-all]'); if (b) change(() => s.rows.forEach((r) => (r.p || []).forEach((x) => { x.b = Number(b.dataset.all); }))); });
+  $('#cs-panel').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#cs-other-in'), raw = input.value.trim();
+    if (!raw) { typing = false; drawPanel(); return; }
+    const c = typedChord(raw);
+    if (c) { pick(c); return; }
+    input.setAttribute('aria-invalid', 'true');
+    $('#cs-other-msg').textContent = `„${raw}“ kenne ich nicht als Akkord.`;
+    $('#cs-other-msg').classList.add('ed-err');
+    input.focus();
+  });
+  // Text und Überschrift: sofort übernehmen, das Feld bleibt stehen (nur das Raster neu zeichnen)
+  $('#cs-panel').addEventListener('input', (e) => {
+    if (e.target.id !== 'cs-t' && e.target.id !== 'cs-h') return;
+    if (!typed) { undo.push(JSON.stringify(s)); typed = true; root.querySelectorAll('[data-do="undo"], #cs-undo').forEach((b) => { b.disabled = false; }); }
+    const v = e.target.value.replace(/\s+/g, ' ').trim();
+    if (e.target.id === 'cs-t') part().x.t = v; else s.rows[Number(sel.slice(1))].h = v || 'Teil';
+    touch(); drawGrid();
+  });
+  $('#cs-panel').addEventListener('keydown', (e) => { if (e.key === 'Enter' && /^cs-[th]$/.test(e.target.id)) e.target.blur(); });
+  $('#cs-grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-at]'), h = e.target.closest('[data-head]'), id = h ? `h${h.dataset.head}` : b ? b.dataset.at : '';
+    if (!id) return;
+    sel = sel === id ? '' : id;
+    typing = false;
+    draw();
+    // Das Feld unten soll den Takt nicht verdecken
+    const el = sel && $(h ? `[data-head="${sel.slice(1)}"]` : `.cs-beat[data-at="${sel}"]`), pan = $('#cs-panel').getBoundingClientRect();
+    if (el && el.getBoundingClientRect().bottom > pan.top - 80) window.scrollBy({ top: el.getBoundingClientRect().bottom - pan.top + 110, behavior: 'smooth' });
+  });
+  $('#cs-all').addEventListener('click', (e) => { const b = e.target.closest('[data-all]'); if (b) { sel = ''; change(() => s.rows.forEach((r) => (r.p || []).forEach((x) => { x.b = Number(b.dataset.all); }))); } });
   $('#cs-meter').addEventListener('click', (e) => {
     const b = e.target.closest('[data-m]');
     if (!b || b.dataset.m === s.meter) return;
+    sel = '';
     change(() => { const old = beats(), nu = SHEET_METERS[b.dataset.m].beats; s.meter = b.dataset.m; s.rows.forEach((r) => (r.p || []).forEach((x) => { x.b = x.b % old === 0 ? (x.b / old) * nu : Math.max(1, Math.round((x.b * nu) / old)); })); });
   });
   const tempo = (k) => change(() => { s.qpm = Math.max(QPM_MIN, Math.min(QPM_MAX, s.qpm + k)); });
@@ -230,7 +288,7 @@ function editSheet(root, env) {
   $('#cs-capo').addEventListener('change', (e) => { const c = Number(e.target.value); change(() => { s.capo = c; }); });
   $('#cs-easy').addEventListener('click', (e) => { if (e.target.id === 'cs-best') { const c = Number(e.target.dataset.c); change(() => { s.capo = c; }); } });
   $('#cs-title').addEventListener('input', (e) => { s.title = e.target.value; touch(); });
-  $('#cs-undo').addEventListener('click', () => { if (!undo.length) return; const title = s.title; s = { ...JSON.parse(undo.pop()), title }; sel = ''; touch(); draw(); });
+  $('#cs-undo').addEventListener('click', back);
   $('#cs-del').addEventListener('click', async () => {
     if (!confirm(`Akkordblatt „${s.title}“ wirklich löschen?\n\nDer Text, die Akkorde und die Sterne dazu werden auf diesem Gerät gelöscht. Zurückholen geht nur aus einer Sicherung.`)) return;
     clearTimeout(timer); dirty = false;
