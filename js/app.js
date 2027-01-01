@@ -90,13 +90,13 @@ import { viewPrint } from './print-view.js';
 import { viewSync } from './sync-view.js';
 import { placeSong, newTones } from './song-path.js';
 import { switchHtml } from './practice-bar.js';
-import { pickSong, suggestSongs, doneToday, evenDay, weekDots, isSongId, pieceKey } from './today.js';
+import { pickSong, suggestSongs, surpriseSong, doneToday, evenDay, weekDots, isSongId, pieceKey } from './today.js';
 import { viewStars, starHintHtml, starsHtml, starNum, starWord } from './stars.js';
 import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.103.0';
+export const APP_VERSION = '0.104.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -635,9 +635,12 @@ function planHtml(p, d) {
     ${next < 0 ? '<a class="btn" href="#/lieder">Etwas aussuchen</a>' : `<a class="play td-go" href="${steps[next].href}">▶ ${steps.some((s) => s.done) ? 'Weiter' : 'Los geht’s'}</a>`}
   </section>`;
 }
+// „Überrasch mich“ (seit 0.104.0): steht beim Zeichnen schon fest; beim nächsten Mal kommt ein anderes Lied
+let lastSurprise = '';
 function quickHtml(p, d) {
   const tile = (href, icon, name, sub) => `<a class="card td-quick" href="${href}"><span class="card-title">${icon} ${name}</span><span class="card-meta">${sub}</span></a>`;
-  const list = [];
+  const list = [], luck = surpriseSong(d, p.id, fitItems(p, d), fitStage(p), { canon: canonId, skip: lastSurprise });
+  if (luck) { lastSurprise = luck.id; list.push(tile(luck.href, '🎉', 'Überrasch mich', `Der Fink sucht dir ein ${isDrums() ? 'Stück' : 'Lied'} aus`)); }
   if (!isDrums() && !isVoice()) list.push(tile('#/stimmen', '🎚️', 'Stimmen', `Klingt ${instDie()} ${esc(instrument.short)} richtig?`));
   if (isGuitar()) list.push(tile('#/akkord-test', '🧪', 'Akkord-Test', 'Welchen Akkord hört die App?'));
   if (!isDrums() && !isVoice()) list.push(tile('#/blitz', '⚡', 'Noten-Blitz', '20 Noten, die Uhr läuft'));
@@ -832,10 +835,10 @@ const FIT_KIND = { safe: ['😊', 'Klappt bestimmt'], fit: ['🎯', 'Genau richt
 // Weihnachtslieder nur von November bis 6. Januar vorschlagen
 const xmasSongs = (t = new Date()) => t.getMonth() >= 10 || (t.getMonth() === 0 && t.getDate() <= 6);
 const isXmas = (x) => /tochter-zion/.test(x.id) || (songById(x.id.replace(/^(bg-|zw-)/, '').replace(/-[abc]$/, '')) || {}).group === 'weihnachten';
-function fitSongs(p, d) {
-  const acc = strumming(p), items = songItems(d).filter((x) => (acc ? x.group === 'acc' : !['acc', 'duo', 'trio', 'meine'].includes(x.group)) && (xmasSongs() || !isXmas(x)));
-  return suggestSongs(d, p.id, items, isDrums() ? drumState(p).unlocked : acc ? accState(p).unlocked : unlockedStage(p), { canon: canonId });
-}
+/** Lieder, die zum Vorschlagen in Frage kommen, und die freie Stufe dazu (Gitarre „Schlagen“: Begleiten) */
+const fitItems = (p, d) => { const acc = strumming(p); return songItems(d).filter((x) => (acc ? x.group === 'acc' : !['acc', 'duo', 'trio', 'meine'].includes(x.group)) && (xmasSongs() || !isXmas(x))); };
+const fitStage = (p) => (isDrums() ? drumState(p).unlocked : strumming(p) ? accState(p).unlocked : unlockedStage(p));
+const fitSongs = (p, d) => suggestSongs(d, p.id, fitItems(p, d), fitStage(p), { canon: canonId });
 function fitWhy(x, p) {
   const s = x.item.stage, names = isDrums() ? DRUM_STAGES : strumming(p) ? ACC_STAGES : STAGES;
   if (x.kind === 'goal') return x.item.neu ? `Hier lernst du: ${esc(x.item.neu.replace(/^neu: /, ''))}` : s > x.level ? `Stufe ${s}: ${esc(names[s - 1].title)}` : x.stars ? 'Hol dir den 3. Stern' : 'Das fehlt dir noch';

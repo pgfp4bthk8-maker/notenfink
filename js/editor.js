@@ -83,6 +83,7 @@ export function viewEditor(root, id) {
   const piece = normalizePiece(stored);
   const notation = loadSettings().notation;
   let sel = null;          // ausgewählte Note (Index) oder null = am Ende anfügen
+  let otherOpen = false;   // Feld zum Eintippen eines anderen Akkords (seit 0.104.0)
   let chordsOpen = false;  // Akkord-Knöpfe über der Klaviatur (seit 0.70.0)
   let dynOpen = false;     // Lautstärke-Knöpfe über der Klaviatur (seit 0.92.0)
   let insert = false;      // Einfügen vor der ausgewählten Note statt überschreiben
@@ -275,6 +276,7 @@ export function viewEditor(root, id) {
     ['#ed-hear', '#ed-copy'].forEach((s) => { $(s).disabled = empty; });
     if (!$('#ed-copybox').hidden) { if (empty) closeCopy(); else drawCopy(); }
   }
+  const CHORD_EX = () => (notation === 'de' ? 'C, G7, Am, B (= B-Dur), F/A' : 'C, G7, Am, Bb, F/A');
   // Akkord-Knöpfe (seit 0.70.0): übliche Akkorde der Tonart, dazu andere, die im Stück schon vorkommen
   function renderChords() {
     const open = chordsOpen && !selBar();
@@ -283,8 +285,9 @@ export function viewEditor(root, id) {
     b.setAttribute('aria-expanded', String(open));
     b.disabled = selBar();
     box.hidden = !open;
-    if (!open) { box.innerHTML = ''; return; }
+    if (!open) { box.innerHTML = ''; otherOpen = false; return; }
     const t = target();
+    if (t === null) otherOpen = false;
     const x = t === null ? null : piece.notes[t];
     const list = keyChords(piece.key);
     piece.notes.forEach((n) => { if (n.ch && list.length < 15 && !list.some((c) => sameChord(c, n.ch))) list.push(n.ch); });
@@ -292,7 +295,12 @@ export function viewEditor(root, id) {
     box.innerHTML = `<span class="ed-lbl">${x ? `Akkord über Note ${noteNo(t)} (${x.m === null ? 'Pause' : esc(noteName(x.m))})` : 'Erst eine Note eingeben, dann den Akkord.'}</span>
       ${list.map((c) => btn(`data-ch="${esc(c)}"`, showChord(c), !!x && sameChord(c, x.ch))).join('')}
       ${btn('data-ch=""', 'Kein Akkord', !!x && !x.ch)}
-      <button class="tool" type="button" id="ed-chord-other"${x ? '' : ' disabled'}>Anderer …</button>
+      <button class="tool" type="button" id="ed-chord-other" aria-expanded="${otherOpen}"${x ? '' : ' disabled'}>Anderer …</button>
+      ${otherOpen ? `<form class="ed-other" id="ed-other" novalidate>
+        <input id="ed-other-in" type="text" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"
+          value="${esc(x.ch ? showChord(x.ch) : '')}" placeholder="z. B. F/A" aria-label="Akkord eintippen" aria-describedby="ed-other-msg">
+        <button class="tool" type="submit">OK</button>
+        <span class="small" id="ed-other-msg" role="status">Wie im Heft, zum Beispiel ${CHORD_EX()}</span></form>` : ''}
       <span class="muted small ed-dynhint">Beim Üben siehst du die Akkorde, wenn unter „Einstellen“ der Schalter „Akkorde“ an ist.</span>`;
   }
   // Lautstärke-Zeichen (seit 0.92.0): stehen an der ausgewählten, sonst an der letzten Note; Pausen haben keine
@@ -604,17 +612,32 @@ export function viewEditor(root, id) {
   $('#ed-chords').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     const t = target();
-    if (!b || t === null) return;
-    if (b.id !== 'ed-chord-other') { setChord(t, b.dataset.ch); return; }
+    if (!b || t === null || b.type === 'submit') return;
+    if (b.id !== 'ed-chord-other') { const same = (piece.notes[t].ch || '') === b.dataset.ch; otherOpen = false; setChord(t, b.dataset.ch); if (same) renderChords(); return; }
     // Seltene Akkorde (z. B. F/A) weiter über die Tastatur
-    const x = piece.notes[t];
-    const shown = x.ch ? showChord(x.ch) : '';
-    const ex = notation === 'de' ? 'C, G7, Am, B (= B-Dur), F/A' : 'C, G7, Am, Bb, F/A';
-    const raw = prompt(`Akkord über Note ${noteNo(t)}, wie im Heft (z. B. ${ex}).\nLeer lassen = kein Akkord.`, shown);
-    if (raw === null) return;
-    const ch = chordFromInput(raw, notation);
-    if (ch === null) { alert(`„${raw}“ ist kein Akkord, den Notenfink lesen kann.`); return; }
+    otherOpen = !otherOpen;
+    renderChords();
+    const input = $('#ed-other-in');
+    if (input) { input.focus({ preventScroll: true }); input.select(); $('#ed-other').scrollIntoView({ block: 'nearest' }); }
+  });
+  // Eingetippter Akkord (seit 0.104.0, vorher Browser-Fenster): leer = kein Akkord, Fehler steht neben dem Feld
+  $('#ed-chords').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#ed-other-in'), t = target();
+    if (!input || t === null) return;
+    const ch = chordFromInput(input.value, notation);
+    if (ch === null) {
+      const msg = $('#ed-other-msg');
+      msg.textContent = `„${input.value.trim()}“ kenne ich nicht als Akkord. Der erste Buchstabe ist groß, zum Beispiel ${CHORD_EX()}`;
+      msg.classList.add('ed-err');
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+    input.blur();   // Bildschirmtastatur schließen
+    otherOpen = false;
     setChord(t, ch);
+    renderChords();
   });
   $('#ed-bar').addEventListener('click', () => {
     if (!canBar()) return;
