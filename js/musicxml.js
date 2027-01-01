@@ -6,7 +6,7 @@
 // (Vorschläge, Taktwechsel, 32tel …), fällt weg oder wird vereinfacht – und steht dann in warnings, nie still.
 // Rechnen in 48teln einer Ganzen: Viertel = 12, Sechzehntel = 3 (Triolen gehen damit auf).
 
-import { PIECE_KEYS, METERS, barLength, pickupChoices, keyById, spell } from './pieces.js';
+import { PIECE_KEYS, METERS, barLength, pickupChoices, keyById, spell, cleanDyn } from './pieces.js';
 import { parseChord } from './chords.js';
 import { transposePiece } from './transpose.js';
 
@@ -204,7 +204,7 @@ export function readVoice(doc, choice) {
     const nr = mi + 1;
     const bar = { items: [], len: 0, start: {}, end: {}, nr };
     let pos = 0, lastNote = null;
-    const chords = [];
+    const chords = [], loud = [];
     const units = (el) => (num(el, 'duration') * 12) / div;
     Array.from(me.children).forEach((el) => {
       switch (el.localName) {
@@ -237,6 +237,15 @@ export function readVoice(doc, choice) {
           const types = kids(el, 'direction-type');
           const words = types.map((d) => kids(d, 'words').map((w) => w.textContent).join(' ')).join(' ');
           const has = (n) => types.some((d) => kid(d, n));
+          // Lautstärke-Zeichen (seit 0.92.0)
+          const here = pos + (num(el, 'offset') * 12) / div, staffNo = Number(text(el, 'staff') || 0);
+          if (!staffNo || staffNo === choice.staff) types.forEach((d) => {
+            const dy = kid(d, 'dynamics'), w = kid(d, 'wedge');
+            const level = dy && dy.firstElementChild && dy.firstElementChild.localName;
+            if (level) loud.push({ at: here, dyn: { ppp: 'pp', fff: 'ff' }[level] || level });
+            const type = w && w.getAttribute('type');
+            if (type) loud.push({ at: here, ...(type === 'stop' ? { hpEnd: true } : { hp: type === 'crescendo' ? '<' : '>' }) });
+          });
           const attr = (n) => !!(s && s.hasAttribute(n));
           const dc = /\bD\.?\s*C\b|da\s*capo/i.test(words) || attr('dacapo');
           const ds = /\bD\.?\s*S\b|dal\s*segno/i.test(words) || attr('dalsegno');
@@ -310,6 +319,13 @@ export function readVoice(doc, choice) {
       const x = full.find((y) => Math.abs(y.at - c.at) < 0.02);
       if (x) x.ch = c.name; else note('Akkorde, die mitten in einem Ton wechseln, fehlen.', nr);
     });
+    const sound = full.filter((y) => y.m != null);
+    loud.forEach(({ at: t, ...mark }) => {
+      // Anfang: erster Ton ab der Stelle; Ende der Gabel: letzter Ton davor (notfalls im Takt vorher)
+      const prev = bars.length ? bars[bars.length - 1].items.filter((y) => y.m != null).pop() : null;
+      const x = mark.hpEnd ? sound.filter((y) => y.at < t - 0.02).pop() || prev : sound.find((y) => y.at >= t - 0.02) || sound[sound.length - 1];
+      if (x) Object.assign(x, mark);
+    });
     bars.push(bar);
   });
   if (!events) throw new Error('In dieser Stimme stehen keine Noten.');
@@ -349,6 +365,7 @@ export function readVoice(doc, choice) {
       }
     }
     if (x.ch) base.ch = x.ch;
+    Object.assign(base, cleanDyn(x));
     const tri = x.len / 2, plain = x.len / 3;
     const whole = (v) => Math.abs(v - Math.round(v)) < 0.01;
     if (x.tri && whole(tri) && [1, 2, 4, 8].includes(Math.round(tri))) notes.push({ ...base, d: Math.round(tri), tri: true, ...(x.tie ? { tie: true } : {}) });
@@ -357,7 +374,7 @@ export function readVoice(doc, choice) {
       while (left > 0) {   // sehr lange Töne (mehrtaktige Taktarten) in Teilen von höchstens 24
         const d = Math.min(24, left);
         const n = { ...base, d };
-        if (!first) delete n.ch;
+        if (!first) ['ch', 'dyn', 'hp', 'hpEnd'].forEach((k) => delete n[k]);
         if (n.m !== null && (left > d || x.tie)) n.tie = true;
         notes.push(n); left -= d; first = false;
       }

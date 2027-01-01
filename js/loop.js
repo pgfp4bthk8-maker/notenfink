@@ -60,6 +60,12 @@ export function excerptAbc(abc, a, b) {
   if (/^\|:/.test(open)) body = `|: ${body}`;
   if (a > 0) body = body.replace(/!D\.C\.al(fine|coda)!/g, '');
   if (!/!segno!/.test(body)) body = body.replace(/!D\.S\.al(fine|coda)!/g, '');
+  // Lautstärke (seit 0.92.0): Das Zeichen von davor gilt in der Stelle weiter; ein Gabel-Ende ohne Anfang fällt weg
+  const before = (abc.slice(map.header.length, A.from).match(/!(?:pp|p|mp|mf|f|ff)!/g) || []).pop();
+  if (before && !/^[^A-Ga-g]*!(?:pp|p|mp|mf|f|ff)!/.test(body.replace(/"[^"]*"/g, ''))) body = body.replace(/^(\|:\s*)?((?:"[^"]*"\s*)*)/, (all, r, c) => `${r || ''}${c || ''}${before}`);
+  const shut = body.search(/!(?:crescendo|diminuendo)\)!/), openAt = body.search(/!(?:crescendo|diminuendo)\(!/);
+  if (shut >= 0 && (openAt < 0 || openAt > shut)) body = body.replace(/!(?:crescendo|diminuendo)\)!/, '');
+  if (body.lastIndexOf('o(!') > body.lastIndexOf('o)!')) body = body.replace(/!(?:crescendo|diminuendo)\(!(?![\s\S]*!(?:crescendo|diminuendo)\(!)/, '');
   // Ende: Wiederholungs-Ende behalten, sonst Schlussstrich; eine Klammer dahinter gehört zum nächsten Takt
   body = body.replace(/\[[\d.,-]*\s*$/, '').replace(/\s+$/, '');
   if (/(:\|:?|::)$/.test(body)) body = body.replace(/(:\|:?|::)$/, ':|');

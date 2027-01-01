@@ -92,8 +92,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
     let miss = beatSpaceMissing(el.querySelector('svg'));
     if (miss > 0) visual = draw(miss);
     // Hohe Beschriftung (Blockflöte, seit 0.71.0): abcjs rückt die Zeilen schon selbst auseinander, der Zuschlag wirkt
-    // erst, wenn er größer ist als das – deshalb schrittweise mehr, bis es passt
-    for (let extra = miss, k = 0; smallMarks(opts.marks) && miss > 0 && k < 12; k++) {
+    // erst, wenn er größer ist als das – deshalb schrittweise mehr, bis es passt (seit 0.92.0 für alle: Liedtext, Namen + Griffe)
+    for (let extra = miss, k = 0; voiceCount(abc) < 2 && miss > 0 && k < 12; k++) {
       miss = beatSpaceMissing(el.querySelector('svg'));
       if (miss > 0) visual = draw(extra += Math.max(miss, 12));
     }
