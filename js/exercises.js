@@ -65,6 +65,7 @@ export const isReed = () => inst().grip === 'keine';      // Klarinette: Texte o
 export const isNatural = () => !!inst().natural;          // Jagdhorn: nur Naturtöne, eigener Lernpfad
 export const isCello = () => inst().grip === 'saite';      // Cello (seit 0.45.0): Saite + Finger, Bassschlüssel, eigener Lernpfad
 export const isGuitar = () => inst().grip === 'gitarre';   // Gitarre (seit 0.53.0): Saite + Bund, eigener Lernpfad, gezupft
+export const isSteel = () => !!inst().steel;   // Western-Gitarre (seit 0.87.0): Stahlsaiten und Plektrum, sonst wie die Gitarre
 
 export const isRecorder = () => inst().grip === 'floete';  // Blockflöte (seit 0.71.0): Löcher, eigener Lernpfad
 
@@ -412,6 +413,24 @@ const GUITAR_STAGES = [
     example: { m: '4/4', k: 'Am', abc: 'A4 B4 c4 d4 | e8 c8 | B4 G4 E4 G4 | A16 |]' } },
 ];
 
+// Western-Gitarre (seit 0.87.0): gleiche Stufen, aber Plektrum statt Finger. Viertel und längere Töne mit Abschlag,
+// Wechselschlag erst bei den Achteln. Nach Stufen-Nummer, was fehlt, bleibt wie bei der Gitarre.
+const STEEL_TEXT = {
+  1: { explain: [GUITAR_STAGES[0].explain[0], GUITAR_STAGES[0].explain[1],
+    'Angeschlagen wird mit dem Plektrum, einem kleinen Plättchen. Halte es locker zwischen Daumen und Zeigefinger, nur die Spitze schaut heraus. Jeder Ton ist erst einmal ein Abschlag ⊓: die Saite nach unten anschlagen und klingen lassen.'] },
+  2: { explain: [GUITAR_STAGES[1].explain[0],
+    'Beim Saitenwechsel wandert das Plektrum nur ein kleines Stück weiter. Der Unterarm liegt locker auf der Gitarre, die Bewegung kommt aus dem Handgelenk.'] },
+  3: { explain: [GUITAR_STAGES[2].explain[0],
+    'Eine Stahlsaite klingt sehr lange nach. In der Pause die Handkante der rechten Hand sanft auf die Saiten legen – dann ist es wirklich still.'] },
+  4: { explain: GUITAR_STAGES[3].explain.concat('Stahlsaiten drücken am Anfang an den Fingerkuppen. Das ist normal und wird mit der Zeit besser: lieber oft und kurz üben, und wenn es wehtut, eine Pause machen.') },
+  7: { title: "D-Saite: d', e' und f'", explain: ['Jetzt kommen die dicken Basssaiten. Auch sie schlägst du mit dem Plektrum nach unten an, ruhig etwas kräftiger. Die D-Saite ist die vierte Saite, ihre Note hängt unter dem Notensystem.',
+    GUITAR_STAGES[6].explain[1]] },
+  8: { explain: [GUITAR_STAGES[7].explain[0], "Auch hier mit dem Plektrum nach unten anschlagen. Von c' aus geht die C-Dur-Tonleiter jetzt eine ganze Oktave hinauf bis c''."] },
+  10: { explain: [GUITAR_STAGES[9].explain[0],
+    'Zählen: „1 und 2 und 3 und 4 und“. Jetzt kommt der Wechselschlag: auf die Zahl nach unten ⊓, auf das „und“ nach oben V. Die Hand pendelt dabei gleichmäßig weiter.'] },
+};
+const STEEL_STAGES = GUITAR_STAGES.map((st, i) => Object.assign({}, st, STEEL_TEXT[i + 1] || {}));
+
 /** Erste Gitarren-Stufe, in der der Ton m (MIDI, notiert) greifbar ist und zu einer bekannten Tonart passt – sonst null */
 export function guitarPitchStage(m) {
   let range = null, only = null, fingers = null;
@@ -731,6 +750,12 @@ const GUITAR_TYPE = {
     tip: 'Jede Saite schön klingen lassen. Hohe Saiten mit Wechselschlag (i – m), die Basssaiten D, A und E mit dem Daumen. Beim Saitenwechsel bleibt die Hand ruhig.' },
 };
 const GUITAR_TYPES = BRASS_TYPES.map((t) => Object.assign({}, t, GUITAR_TYPE[t.id] || {}));
+// Western-Gitarre (seit 0.87.0): Plektrum
+const STEEL_TYPE = {
+  rhythmus: { tip: 'Alles auf der leeren h-Saite. Viertel nach unten anschlagen, Achtel im Wechsel ab und auf. Achte genau auf die Längen und Pausen – der Ball hilft beim Zählen.' },
+  ton: { tip: 'Jede Saite mit dem Plektrum nach unten anschlagen und schön klingen lassen. Beim Saitenwechsel bleibt die Hand ruhig.' },
+};
+const STEEL_TYPES = GUITAR_TYPES.map((t) => Object.assign({}, t, STEEL_TYPE[t.id] || {}));
 // Rhythmus-Bausteine im Gitarren-Pfad: ab welcher Stufe (fehlt = dort noch nicht)
 const GUITAR_CELL = { q: 1, h: 1, w: 1, qr: 3, hr: 3, ee: 10, dh: 12, dqe: 13 };
 // Blockflöte (seit 0.71.0)
@@ -759,8 +784,8 @@ export const typeById = (id) => TYPES.find((t) => t.id === id);
 export function syncStages() {
   const nat = isNatural(), cello = isCello(), guitar = isGuitar(), recorder = isRecorder();
   if (isVoice()) { STAGES = VOICE_STAGES; TYPES = VOICE_TYPES; MAX_STAGE = STAGES.length; return MAX_STAGE; }
-  STAGES = recorder ? recorderStages() : guitar ? GUITAR_STAGES : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
-  TYPES = recorder ? RECORDER_TYPES : guitar ? GUITAR_TYPES : cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
+  STAGES = recorder ? recorderStages() : guitar ? (isSteel() ? STEEL_STAGES : GUITAR_STAGES) : cello ? CELLO_STAGES : nat ? JAGD_STAGES : instShift() ? bassStages() : BRASS_STAGES;
+  TYPES = recorder ? RECORDER_TYPES : guitar ? (isSteel() ? STEEL_TYPES : GUITAR_TYPES) : cello ? CELLO_TYPES : nat ? JAGD_TYPES : BRASS_TYPES;
   MAX_STAGE = STAGES.length;
   return MAX_STAGE;
 }

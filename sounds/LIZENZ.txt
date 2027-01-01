@@ -100,6 +100,15 @@ Umfang:    40 Töne, klingend E2 bis G5 (MIDI 40–79). Unverändert übernommen
            Die Gitarre klingt eine Oktave tiefer als notiert: das entspricht notiert e bis g'''.
 
 
+Western-Gitarrenklang (sounds/acoustic_guitar_steel-mp3/*.mp3)
+==============================================================
+
+Quelle:    Für Notenfink selbst gerechnet mit tools/make-steel-guitar.py (Saiten-Modell nach Karplus und Strong).
+           Keine fremden Aufnahmen und kein SoundFont enthalten.
+
+Umfang:    40 Töne, klingend E2 bis G5 (MIDI 40–79), notiert e bis g'''.
+
+
 Klavierklang (sounds/acoustic_grand_piano-mp3/*.mp3)
 =====================================================
 

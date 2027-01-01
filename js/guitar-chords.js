@@ -9,6 +9,7 @@
 // klingt). Verglichen wird mit dem Kosinus (1 = gleich). Erkennt Akkorde, nicht ob eine einzelne Saite schnarrt oder fehlt.
 
 import { GUITAR_STRINGS } from './exercises.js';
+import { inst } from './settings.js';
 
 const OPEN = GUITAR_STRINGS.map(([, m]) => m).reverse();   // notiert: E 52, A 57, D 62, G 67, H 71, e 76
 export const STRING_NAMES = ['E', 'A', 'D', 'G', 'H', 'e'];
@@ -159,7 +160,7 @@ export function createStrummer() {
   const stop = () => { nodes.forEach((n) => { try { n.stop(); } catch (e) { /* schon aus */ } }); nodes = []; };
   async function load(sounding) {
     if (buffers.has(sounding)) return buffers.get(sounding);
-    const url = `./sounds/acoustic_guitar_nylon-mp3/${FILE_NAMES[sounding % 12]}${Math.floor(sounding / 12) - 1}.mp3`;
+    const url = `./sounds/${inst().sounds}/${FILE_NAMES[sounding % 12]}${Math.floor(sounding / 12) - 1}.mp3`;
     const data = await (await fetch(url)).arrayBuffer();
     const buf = await new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail));
     buffers.set(sounding, buf);

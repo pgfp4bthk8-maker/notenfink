@@ -12,13 +12,18 @@
 
 import { songProgram } from './songs.js';
 import { shapeById } from './guitar-chords.js';
-import { rngFrom, pick } from './exercises.js';
+import { rngFrom, pick, isSteel } from './exercises.js';
+import { inst } from './settings.js';
 
 export const ACC_STAGES = [
   { title: 'Mini-C', chords: ['mini-c'], pattern: 'q',
     explain: ['Ein Akkord sind mehrere Töne zusammen. Den Mini-C greift ein einziger Finger: der 1. Finger im 1. Bund der H-Saite.',
       'Mit dem Daumen über die drei dünnen Saiten (g, h, e) nach unten streichen – das ist ein Abschlag ⊓. Auf jeden Schlag einmal, genau wenn der Ball landet.',
-      'Die Schräg-Striche in der unteren Zeile zeigen, wann du anschlägst. Darüber steht der Akkord.'] },
+      'Die Schräg-Striche in der unteren Zeile zeigen, wann du anschlägst. Darüber steht der Akkord.'],
+    steel: ['Ein Akkord sind mehrere Töne zusammen. Den Mini-C greift ein einziger Finger: der 1. Finger im 1. Bund der H-Saite.',
+      'Das Plektrum locker zwischen Daumen und Zeigefinger halten und leicht über die drei dünnen Saiten (g, h, e) nach unten streichen – das ist ein Abschlag ⊓. Auf jeden Schlag einmal, genau wenn der Ball landet.',
+      'Die Schräg-Striche in der unteren Zeile zeigen, wann du anschlägst. Darüber steht der Akkord.',
+      'Stahlsaiten drücken am Anfang an den Fingerkuppen. Das ist normal: lieber oft und kurz üben, und wenn es wehtut, eine Pause machen.'] },
   { title: 'Mini-G7 – der erste Wechsel', chords: ['mini-g7'],
     explain: ['Mini-G7: der 1. Finger im 1. Bund der e-Saite. Wieder nur die drei dünnen Saiten anschlagen.',
       'Von C nach G7 rutscht der Finger nur eine Saite weiter. Schon kurz vor dem neuen Takt umgreifen!',
@@ -28,7 +33,9 @@ export const ACC_STAGES = [
       'C, G und G7 sind die wichtigsten Akkorde in C-Dur – damit geht zum Beispiel Bruder Jakob.'] },
   { title: 'e-Moll', chords: ['em'],
     explain: ['e-Moll (Em) klingt ernster als Dur. Zwei Finger: 2. Finger im 2. Bund der A-Saite, 3. Finger im 2. Bund der D-Saite.',
-      'Dafür darfst du alle sechs Saiten anschlagen – mit dem Daumen von der dicken E-Saite bis zur dünnen e-Saite.'] },
+      'Dafür darfst du alle sechs Saiten anschlagen – mit dem Daumen von der dicken E-Saite bis zur dünnen e-Saite.'],
+    steel: ['e-Moll (Em) klingt ernster als Dur. Zwei Finger: 2. Finger im 2. Bund der A-Saite, 3. Finger im 2. Bund der D-Saite.',
+      'Dafür darfst du alle sechs Saiten anschlagen – mit dem Plektrum in einem Zug von der dicken E-Saite bis zur dünnen e-Saite.'] },
   { title: 'Das volle C', chords: ['c'], full: ['C'],
     explain: ['Jetzt der große C-Akkord mit drei Fingern: 3. Finger im 3. Bund der A-Saite, 2. Finger im 2. Bund der D-Saite, 1. Finger im 1. Bund der H-Saite.',
       'Angeschlagen wird ab der A-Saite (die tiefe E-Saite bleibt still, × im Griffbild). Die Finger rund aufsetzen, damit die leeren Saiten klingen.'] },
@@ -59,6 +66,8 @@ export const ACC_STAGES = [
       'A7 und E7 entstehen, wenn du einen Finger weglässt – schau ins Griffbild.'] },
 ];
 export const ACC_MAX = ACC_STAGES.length;
+/** Erklärung einer Stufe; Western-Gitarre (seit 0.87.0): mit Plektrum statt Daumen */
+export const accExplain = (st) => (isSteel() && st.steel) || st.explain;
 
 /** Was in Stufe n bekannt ist: Griffe (je Akkord-Familie der passende Griff), Schlagmuster, Taktarten */
 export function accConfig(n) {
@@ -272,11 +281,11 @@ export function songAccompaniment(song, pattern = 'q') {
   // Stimmen wie in duets.js: V:-Zeile vor jeder Musikzeile, beim ersten Mal mit Namen und Klang (%%MIDI program).
   // Klang: Melodie wie eine Trompete (klingt wie notiert, eine Oktave über der Gitarre), Akkorde beim Vorspielen Gitarre
   const kLine = head[head.length - 1].replace(/\s*clef=\S+/, '');
-  const out = [...head.slice(0, -1).filter((l) => !/^V:/.test(l)), '%%MIDI chordprog 24', '%%MIDI bassprog 24', kLine];
+  const out = [...head.slice(0, -1).filter((l) => !/^V:/.test(l)), `%%MIDI chordprog ${inst().program}`, `%%MIDI bassprog ${inst().program}`, kLine];
   body.forEach((l, i) => {
     if (i === 0) out.push('V:M name="Melodie"', `%%MIDI program ${songProgram(56, song.id)}`); else out.push('V:M');
     out.push(strip(l));
-    if (i === 0) out.push('V:S name="Gitarre" style=rhythm', '%%MIDI program 24'); else out.push('V:S');
+    if (i === 0) out.push('V:S name="Gitarre" style=rhythm', `%%MIDI program ${inst().program}`); else out.push('V:S');
     out.push(outLines[i]);
   });
   const abc = out.join('\n');

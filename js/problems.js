@@ -2,7 +2,7 @@
 // Die App merkt sich je Profil, welche Töne oft rot werden (store.js: recordNotes, problemNotes), und baut daraus
 // eine kleine Übung: jeden Ton lange halten, dann mit den Nachbartönen. Selbst geschrieben, keine Noten aus Büchern.
 
-import { abcMidi, isNatural, isCello, isRecorder, isVoice, NATURAL, midiOf } from './exercises.js';
+import { abcMidi, isNatural, isCello, isGuitar, isRecorder, isVoice, NATURAL, midiOf } from './exercises.js';
 import { fingering, gripShort, usesSlide } from './notehelp.js';
 import { rawNoteName } from './pitch.js';
 
@@ -43,6 +43,16 @@ const TIPS_CELLO = {
   falsch: 'Im Noten-Blitz verwechselt: Notenname, Saite und Finger noch einmal anschauen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname, Saite und Finger noch einmal anschauen.',
 };
+// Gitarre (seit 0.87.0, vorher standen hier die Bläser-Tipps)
+const TIPS_GITARRE = {
+  'zu-hoch': 'Oft zu hoch: den Bund noch einmal abzählen und die Saite nicht zur Seite ziehen. Sind alle Töne zu hoch, die Gitarre neu stimmen.',
+  'zu-tief': 'Oft zu tief: den Bund noch einmal abzählen und den Finger kurz hinter das Bundstäbchen setzen. Sind alle Töne zu tief, die Gitarre neu stimmen.',
+  'zu-spaet': 'Oft zu spät: den Finger der linken Hand schon vorher bereithalten und genau mit dem Ball anschlagen.',
+  'zu-kurz': 'Oft zu kurz: den Finger liegen lassen, bis die Note vorbei ist.',
+  'nicht-gehoert': 'Oft nicht gehört: kräftiger anschlagen, den Finger fest aufsetzen und das iPad näher an die Gitarre stellen.',
+  falsch: 'Im Noten-Blitz verwechselt: Notenname, Saite und Bund noch einmal anschauen.',
+  hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname, Saite und Bund noch einmal anschauen.',
+};
 // Blockflöte (seit 0.71.0)
 const TIPS_FLOETE = {
   'zu-hoch': 'Oft zu hoch: sanfter pusten und prüfen, ob alle Löcher ganz dicht zu sind.',
@@ -61,7 +71,7 @@ const TIPS_STIMME = {
   falsch: 'Im Noten-Blitz verwechselt: Note antippen, anhören und noch einmal nachsingen.',
   hilfe: 'Im Noten-Blitz erst mit Hilfe gefunden: Notenname noch einmal anschauen.',
 };
-export const problemTip = (reason) => (isVoice() && TIPS_STIMME[reason]) || (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
+export const problemTip = (reason) => (isVoice() && TIPS_STIMME[reason]) || (isRecorder() && TIPS_FLOETE[reason]) || (isCello() && TIPS_CELLO[reason]) || (isGuitar() && TIPS_GITARRE[reason]) || (isNatural() && TIPS_NATUR[reason]) || (usesSlide() && TIPS_ZUG[reason]) || PROBLEM_TIPS[reason] || '';
 
 export const problemId = (midis) => `pt-${midis.join('-')}`;
 export function parseProblemId(id) {

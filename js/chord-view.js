@@ -3,6 +3,7 @@
 // ist und ob die Anschläge im Takt kommen. Damit lässt sich am iPad mit echter Gitarre prüfen, ob die Erkennung taugt,
 // bevor die Begleitung danach bewertet. Still während des Spielens (Regel 2): nur der Ball zeigt den Takt.
 
+import { isSteel } from './exercises.js';
 import { SHAPES, shapeById, shapeMidis, rankChords, confidence, meanChroma, createStrumFinder, chordSvg, createStrummer } from './guitar-chords.js';
 import { startMetro } from './metronome.js';
 import { finchSvg } from './finch.js';
@@ -64,7 +65,7 @@ export function viewChordTest(root, env) {
         <h2>So geht's</h2>
         <ol>
           <li><b>Erst stimmen</b> – eine verstimmte Gitarre klingt für die App wie ein anderer Akkord.</li>
-          <li><b>Akkord greifen und anschlagen</b>, Daumen oder Finger von der tiefsten gespielten Saite nach unten. Oben steht, welchen Akkord die App hört und wie sicher sie ist.</li>
+          <li><b>Akkord greifen und anschlagen</b>, ${isSteel() ? 'mit dem Plektrum' : 'Daumen oder Finger'} von der tiefsten gespielten Saite nach unten. Oben steht, welchen Akkord die App hört und wie sicher sie ist.</li>
           <li><b>▶ Los:</b> Der Ball zählt einen Takt ein, dann auf jeden Schlag einmal anschlagen. Die Liste zeigt jeden Anschlag: im Takt (grün), zu früh oder zu spät, und welcher Akkord es war.</li>
           <li>Oben „Ich spiele …“ antippen, dann prüft die App, ob genau dieser Akkord kommt.</li>
         </ol>

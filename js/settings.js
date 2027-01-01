@@ -172,6 +172,10 @@ export const INSTRUMENTS = {
   // eigener Lernpfad ab den hohen leeren Saiten. Gezupfte Töne klingen aus → Bewertung nur Einsatz und Tonhöhe (pizz).
   // Tiefster Ton E (82 Hz) → minHz 70. Pfiff zwei Oktaven über dem klingenden Ton (= eine Oktave über dem notierten).
   gitarre: { id: 'gitarre', name: 'Gitarre', short: 'Gitarre', transpose: -12, program: 24, sounds: 'acoustic_guitar_nylon-mp3', soundRange: [40, 79], grip: 'gitarre', whistle: 24, minHz: 70, test: true },
+  // Western-Gitarre (seit 0.87.0, Nutzer-Wunsch 01.01.2027, Plan docs/plan-western-gitarre.md): Stimmung, Noten und Griffe
+  // wie die Konzertgitarre (alles über isGuitar()), aber Stahlsaiten (steel → isSteel() in exercises.js): eigener Klang,
+  // Texte mit Plektrum, Begleiten steht vor der Melodie.
+  western: { id: 'western', name: 'Western-Gitarre', short: 'Western-Gitarre', transpose: -12, program: 25, sounds: 'acoustic_guitar_steel-mp3', soundRange: [40, 79], grip: 'gitarre', steel: true, whistle: 24, minHz: 70, test: true },
   // softCents (seit 0.71.1, Nutzer-Wunsch 27.12.2026): Tonhöhen-Toleranz auf „locker“ – bei Blockflöte und Klarinette
   // treffen Anfänger die Tonhöhe schwer (Luftdruck, Ansatz). Fehlt = 50 Cent, siehe centsFor() in judge.js.
   // Sopranblockflöte (seit 0.71.0, Plan docs/plan-blockfloete.md): Violinschlüssel, klingt eine Oktave höher als notiert
@@ -193,7 +197,7 @@ const POSAUNE_BASS = { ...INSTRUMENTS.posaune, name: 'Posaune in C (Bassschlüss
 export const INST_CHOICES = INSTRUMENT_IDS.reduce((a, k) => a.concat(k === 'posaune' ? [k, 'posaune:bass'] : [k]), []);
 // Partner im Duett (seit 0.47.0): alle außer Jagdhorn (eigene Duette), Cello (Stimme C) und Gitarre (begleitet, seit 0.53.0);
 // auch nicht die Blockflöte (seit 0.71.0): spielt nur mit einer zweiten Blockflöte, in eigener Tonart
-export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'blockfloete' && c !== 'gesang' && c !== 'schlagzeug');
+export const PARTNER_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'cello' && c !== 'gitarre' && c !== 'western' && c !== 'blockfloete' && c !== 'gesang' && c !== 'schlagzeug');
 // Melodie-Instrument beim Klavier (seit 0.86.0): alle mit Liedern, zu denen es Akkorde gibt
 export const PIANO_CHOICES = INST_CHOICES.filter((c) => c !== 'jagdhorn' && c !== 'schlagzeug');
 export const choiceInst = (c) => (c === 'posaune:bass' ? POSAUNE_BASS : INSTRUMENTS[c] || null);

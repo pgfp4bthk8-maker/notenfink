@@ -32,7 +32,7 @@ export function chromaOf(db, sampleRate, fftSize, a4 = 440) {
   return out;
 }
 
-// opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' | 'klarinette' | 'cello' | 'gitarre' (nur Simulation) }
+// opts: { sim: false | true, a4: 440, transpose: -2, minHz: 100 (tiefster gesuchter Ton, Posaune 65), timbre: 'trompete' | 'posaune' | 'klarinette' | 'cello' | 'gitarre' | 'western' (nur Simulation) }
 // Muss nach einem Fingertipp aufgerufen werden (Safari erlaubt Ton und Mikrofon nur dann).
 const GATE_MIN = 0.0025;   // kleinste Schwelle „da spielt jemand“ (Effektivwert), siehe setNoiseFloor
 
@@ -232,6 +232,8 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
     : opts.timbre === 'cello' ? [1, 0.7, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.08]
     // Gitarre (seit 0.53.0): gezupfte Nylonsaite, kräftiger Grundton, Obertöne fallen schnell ab
     : opts.timbre === 'gitarre' ? [1, 0.6, 0.35, 0.25, 0.15, 0.1, 0.06, 0.04, 0.02, 0.01]
+    // Western-Gitarre (seit 0.87.0): Stahlsaite, heller, klingt länger
+    : opts.timbre === 'western' ? [1, 0.85, 0.6, 0.5, 0.35, 0.25, 0.18, 0.12, 0.08, 0.05]
     // Blockflöte (seit 0.71.0): fast nur Grundton
     : opts.timbre === 'blockfloete' ? [1, 0.12, 0.18, 0.05, 0.04, 0.02, 0.01, 0, 0, 0]
     : opts.timbre === 'klarinette' ? [1, 0.06, 0.75, 0.05, 0.5, 0.04, 0.3, 0.03, 0.15, 0.02]
@@ -270,7 +272,7 @@ function createSim(ctx, analyser, opts) {   // analyser = Eingang (input), in de
           gain.gain.linearRampToValueAtTime(0.12 * (opts.simGain || 1), ctx.currentTime + 0.015);
           // gezupft (Cello): klingt von selbst aus
           // Gitarre: klingt langsamer aus als ein gezupftes Cello
-          if (n.pizz) gain.gain.setTargetAtTime(0, ctx.currentTime + 0.03, opts.timbre === 'gitarre' ? 0.45 : 0.18);
+          if (n.pizz) gain.gain.setTargetAtTime(0, ctx.currentTime + 0.03, opts.timbre === 'western' ? 0.6 : opts.timbre === 'gitarre' ? 0.45 : 0.18);
         }, Math.max(0, n.at - performance.now()));
         // kurz vor dem Ende absetzen (Zunge), damit wiederholte Töne getrennt sind
         const off = setTimeout(() => gain.gain.setTargetAtTime(0, ctx.currentTime, 0.008), Math.max(0, n.at + n.dur * 0.9 - performance.now()));

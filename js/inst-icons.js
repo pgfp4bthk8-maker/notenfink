@@ -144,6 +144,26 @@ const DRAW = {
       <path d="M47.5 8 V82 M48.5 8 V82 M49.5 8 V82 M50.5 8 V82 M51.5 8 V82 M52.5 8 V82" stroke="#f1f1f1" stroke-width=".5"/>
     </g>`,
   },
+  // Western-Gitarre (seit 0.87.0): breiter Korpus mit flacher Taille, dunkler Rand, Schlagbrett, Plektrum
+  western: {
+    bg: '#dcebf7',
+    svg: `<g transform="rotate(35 50 54) translate(0 2)">
+      <path d="M44.5 -3 H55.5 L56.5 11 H43.5 Z" fill="#2f2018" stroke="#1d120c" stroke-width="1.4"/>
+      ${[0, 4, 8].map((y) => `<circle cx="41.4" cy="${y}" r="1.8" fill="#e9e9e9" stroke="#555" stroke-width=".8"/><circle cx="58.6" cy="${y}" r="1.8" fill="#e9e9e9" stroke="#555" stroke-width=".8"/>`).join('')}
+      <rect x="46.6" y="10" width="6.8" height="40" fill="#4a2c18" stroke="#2b1607" stroke-width="1"/>
+      <path d="M46.6 16 H53.4 M46.6 22 H53.4 M46.6 28 H53.4 M46.6 34 H53.4 M46.6 40 H53.4" stroke="#e3e3e3" stroke-width=".9"/>
+      <circle cx="50" cy="25" r="1" fill="#fff"/><circle cx="50" cy="31" r="1" fill="#fff"/><circle cx="50" cy="37" r="1" fill="#fff"/>
+      <path d="M50 40 C34 39 29.5 46 31 54 C32 59 32 61 29.5 66 C24 78 28 95 50 95 C72 95 76 78 70.5 66 C68 61 68 59 69 54 C70.5 46 66 39 50 40 Z"
+        fill="#9a4a1c" stroke="#5a2509" stroke-width="2"/>
+      <path d="M50 43.5 C38 43 34.5 48 35.5 54 C36.5 59.5 36 62 34 67 C30 78 33 91 50 91 C67 91 70 78 66 67 C64 62 63.5 59.5 64.5 54 C65.5 48 62 43 50 43.5 Z" fill="#e9a04a"/>
+      <rect x="46.6" y="40" width="6.8" height="14" fill="#4a2c18"/>
+      <circle cx="50" cy="61" r="7.2" fill="none" stroke="#5a2509" stroke-width="1.4"/><circle cx="50" cy="61" r="5.6" fill="#2b170a"/>
+      <path d="M56 65.5 C62 64 65 70 62.5 77 C58 80 53.5 75 54 68.5 Z" fill="#3a1a0a"/>
+      <rect x="42.5" y="80" width="15" height="4.4" rx="1.4" fill="#2f1a0c"/>
+      <path d="M47.9 6 V82 M48.7 6 V82 M49.6 6 V82 M50.4 6 V82 M51.3 6 V82 M52.1 6 V82" stroke="#fafafa" stroke-width=".45"/>
+    </g>
+    <path d="M73 77 C77 74.5 85 74.5 89 77 C89.5 83 85 89.5 81 92 C77 89.5 72.5 83 73 77 Z" fill="#2f7fd1" stroke="#1d5591" stroke-width="1.6"/>`,
+  },
   // Sopranblockflöte (seit 0.71.0): helles Holz, Schnabel oben links
   blockfloete: {
     bg: '#e4f3d8',
@@ -197,7 +217,7 @@ const BASS_BADGE = `<circle cx="79" cy="80" r="15.5" fill="#fff" stroke="#2b2b2b
   <circle cx="73.9" cy="77.6" r="3.5" fill="#2b2b2b"/>
   <circle cx="91" cy="74.4" r="1.7" fill="#2b2b2b"/><circle cx="91" cy="81.4" r="1.7" fill="#2b2b2b"/>`;
 
-export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'blockfloete', 'gesang', 'schlagzeug'];
+export const INST_ICON_IDS = ['trompete', 'posaune', 'posaune:bass', 'klarinette', 'jagdhorn', 'cello', 'euphonium', 'tenorhorn', 'gitarre', 'western', 'blockfloete', 'gesang', 'schlagzeug'];
 
 export function instIcon(choice, size = 64) {
   const bass = choice === 'posaune:bass';

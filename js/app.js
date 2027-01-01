@@ -42,7 +42,7 @@ import { viewBlitz } from './blitz-view.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
 import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
-import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, isRecorder, isVoice, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample, songStage } from './exercises.js';
+import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, isSteel, isRecorder, isVoice, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample, songStage } from './exercises.js';
 import {
   initStore, refresh, getState, mutate, storageProblem, profileById, addProfile, recordPlay, songResult, totalStars,
   streak, dayKey, weekSummary, weekGoal, goalProgress, GOAL_MINUTES, GOAL_DAYS, backupStatus, markBackupDone, exportBackup, backupFileName, importBackup, previousInfo,
@@ -64,7 +64,7 @@ import { viewWarmup, WARMUP_ID } from './warmup.js';
 import { viewTuner, tuneOffset, tuneTip } from './tuner.js';
 import { viewChordTest } from './chord-view.js';
 import { viewAccompany, viewAccStages, accSongs, accTitle, ACC_SONG_PREFIX } from './acc-view.js';
-import { ACC_STAGES, accState, accExerciseId, accProgress, setAccStage, ACC_UNLOCK_RUNS } from './accompany.js';
+import { ACC_STAGES, accExplain, accState, accExerciseId, accProgress, setAccStage, ACC_UNLOCK_RUNS } from './accompany.js';
 import { chordSvg, shapeById } from './guitar-chords.js';
 import { viewPiano } from './piano-view.js';
 import { keyName } from './piano-sheet.js';
@@ -83,7 +83,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.86.0';
+export const APP_VERSION = '0.87.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -556,6 +556,16 @@ function planSteps(p, d) {
     if (isGuitar()) {
       const a = accExerciseId(accState(p).stage);
       add('a', { id: a, title: titleOf(a), text: 'Auf jeden Schlag anschlagen, rechtzeitig umgreifen', href: hrefOf(a) }, (id) => id.startsWith('ak-'), 4);
+      if (isSteel()) steps.reverse();   // Western-Gitarre (seit 0.87.0): Akkorde zuerst, dann die Melodie-Übung
+    }
+  }
+  // Western-Gitarre (seit 0.87.0): als Stück für heute ein Lied zum Begleiten, solange keins zum Üben markiert ist
+  const marked = isDrums() ? [] : todoIds(p).filter(isSongId);
+  if (isSteel() && !marked.some((id) => (songResult(d, p.id, id).stars || 0) < 3)) {
+    const isAcc = (id) => id.startsWith(ACC_SONG_PREFIX), s = pickSong(d, p.id, songItems(d).filter((x) => x.group === 'acc'), [], accState(p).unlocked);
+    if (s) {
+      add('l', { id: s.id, title: titleOf(s.id), text: s.why === 'fresh' ? 'Ein neues Lied zum Begleiten' : 'Lied begleiten', href: hrefOf(s.id) }, isAcc, 6);
+      return steps;
     }
   }
   const items = songItems(d).filter((x) => x.group !== 'acc' && x.group !== 'duo' && !x.empty);
@@ -626,7 +636,9 @@ function viewHome(earn = true) {
 
 // ----- Lernpfad ----- Weg mit Stationen (seit 0.84.0, Schritt 3): die aktuelle Stufe ist aufgeklappt
 // Ein Modell für alle Wege: Übungen (STAGES), Schlagzeug (DRUM_STAGES) und bei der Gitarre dazu Begleiten (ACC_STAGES).
-let pathMode = 'melodie';   // Gitarre: 'melodie' | 'begleiten' (Sitzung)
+let pathMode = '';          // Gitarre: 'melodie' | 'begleiten' (Sitzung); leer = Western-Gitarre Begleiten, sonst Melodie
+const guitarPath = () => pathMode || (isSteel() ? 'begleiten' : 'melodie');
+const GUITAR_PATHS = () => { const all = [['melodie', 'Melodie'], ['begleiten', 'Begleiten']]; return isSteel() ? all.reverse() : all; };
 let pathAll = false;        // alle Stufen zeigen statt nur der Umgebung
 function pathModel(p, d) {
   const items = songItems(d), of = (ok) => (m) => items.filter((x) => x.stage === m && ok(x));
@@ -635,9 +647,9 @@ function pathModel(p, d) {
     return { stages: DRUM_STAGES, n: s.stage, u: s.unlocked, text: (x) => x.explain[0], pieces: of(() => true), href: '#/trommeln', set: setDrumStage,
       ex: DRUM_TYPES.map((t) => ({ id: drumExerciseId(s.stage, t.id), title: t.title })), main: drumExerciseId(s.stage, 'blatt'), mainName: 'Vom Blatt', runs: DRUM_RUNS, done: drumProgress(d, p.id, s.unlocked) };
   }
-  if (isGuitar() && pathMode === 'begleiten') {
+  if (isGuitar() && guitarPath() === 'begleiten') {
     const s = accState(p), id = accExerciseId(s.stage);
-    return { stages: ACC_STAGES, n: s.stage, u: s.unlocked, text: (x) => x.explain[0], pieces: of((x) => x.group === 'acc'), href: '#/begleiten', set: setAccStage,
+    return { stages: ACC_STAGES, n: s.stage, u: s.unlocked, text: (x) => accExplain(x)[0], pieces: of((x) => x.group === 'acc'), href: '#/begleiten', set: setAccStage,
       ex: [{ id, title: 'Akkordwechsel' }], main: id, mainName: 'Akkordwechsel', runs: ACC_UNLOCK_RUNS, done: accProgress(d, p.id, s.unlocked),
       extra: (ACC_STAGES[s.stage - 1].chords || []).map(shapeById).filter(Boolean).map((x) => chordSvg(x, 76)).join('') };
   }
@@ -676,7 +688,7 @@ function viewPath() {
   const range = (a, b) => (a === b ? `Stufe ${a}` : `Stufen ${a} bis ${b}`);
   app.innerHTML = `${tabHead('Lernpfad', `${esc(instLabel(instrument))} · Stufe ${M.n} von ${max}`)}
     <main class="home">
-      ${isGuitar() ? `<div class="sg-filter" role="group" aria-label="Weg">${[['melodie', 'Melodie'], ['begleiten', 'Begleiten']].map(([k, name]) => `<button class="chip${k === pathMode ? ' on' : ''}" type="button" data-path="${k}" aria-pressed="${k === pathMode}">${name}</button>`).join('')}</div>` : ''}
+      ${isGuitar() ? `<div class="sg-filter" role="group" aria-label="Weg">${GUITAR_PATHS().map(([k, name]) => `<button class="chip${k === guitarPath() ? ' on' : ''}" type="button" data-path="${k}" aria-pressed="${k === guitarPath()}">${name}</button>`).join('')}</div>` : ''}
       ${from > 1 ? `<button class="chip pt-more" type="button">${range(1, from - 1)} zeigen</button>` : ''}
       <ol class="pt-path">${Array.from({ length: to - from + 1 }, (_, i) => stop(from + i)).join('')}</ol>
       ${to < max ? `<button class="chip pt-more" type="button">${range(to + 1, max)} zeigen</button>` : ''}
@@ -770,6 +782,7 @@ function viewSongs() {
   const u = !p ? 1 : isDrums() ? drumState(p).unlocked : unlockedStage(p);
   const has = (k) => k === 'dich' || (k === 'klavier' && !isDrums() && !isNatural()) || k === 'alle' || (k === 'meine' && !isDrums()) || (k === 'orch' ? items.some((x) => x.orch) : items.some((x) => x.group === k));
   const keys = Object.keys(FILTERS).filter(has);
+  if (isSteel()) keys.splice(1, 0, ...keys.splice(keys.indexOf('acc'), 1));   // Western-Gitarre (seit 0.87.0): „Begleiten“ gleich nach „Für dich“
   if (!keys.includes(songFilter)) songFilter = 'dich';
   const rows = (list) => `<div class="sg-rows">${list.map((x) => songRow(x, p, d)).join('')}</div>`;
   const solo = items.filter((x) => !['acc', 'duo', 'trio', 'meine'].includes(x.group));
@@ -780,7 +793,8 @@ function viewSongs() {
       // auch höhere Stücke, für die es schon Sterne gibt
       const can = (x) => x.stage <= u || (p && (x.voices || [x]).some((v) => songResult(d, p.id, v.id).stars));
       const now = solo.filter(can), soon = solo.filter((x) => !can(x)).slice(0, 6);
-      return `${now.length ? `<h2>Das kannst du schon spielen</h2>${rows(now)}` : `<h2>Bald geht es los</h2><p class="muted">Das erste Stück passt ab Stufe ${Math.min(...solo.map((x) => x.stage || 99))}. Bis dahin helfen dir die Übungen im Lernpfad.</p>`}
+      const ua = p ? accState(p).unlocked : 1, acc = isSteel() ? items.filter((x) => x.group === 'acc' && (x.stage <= ua || (p && songResult(d, p.id, x.id).stars))) : [];
+      return `${acc.length ? `<h2>Das kannst du schon begleiten</h2>${rows(acc)}` : ''}${now.length ? `<h2>Das kannst du schon spielen</h2>${rows(now)}` : `<h2>Bald geht es los</h2><p class="muted">Das erste Stück passt ab Stufe ${Math.min(...solo.map((x) => x.stage || 99))}. Bis dahin helfen dir die Übungen im Lernpfad.</p>`}
         ${soon.length ? `<h2>Bald dran</h2><p class="muted">Hier fehlt dir noch etwas – probieren darfst du trotzdem.</p>${rows(soon)}` : ''}`;
     }
     const list = f === 'alle' ? solo : f === 'orch' ? items.filter((x) => x.orch && x.group !== 'duo') : items.filter((x) => x.group === f);
@@ -957,7 +971,7 @@ async function viewStage(n) {
 // Seit 0.52.0 Kacheln mit Icon (inst-icons.js) statt Aufklappliste; der gewählte Wert steht in einem versteckten Feld
 // mit der alten id, damit pickedInst() und die Formulare unverändert bleiben. wireInstPickers() nach jedem Aufbau.
 const INST_SUB = { trompete: 'in B', posaune: 'Violinschlüssel', 'posaune:bass': 'Bassschlüssel', klarinette: 'in B',
-  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', tenorhorn: 'Violinschlüssel', gitarre: 'Konzertgitarre', blockfloete: 'Sopran', gesang: 'mit Liedtext', schlagzeug: 'Trommel und Set' };
+  jagdhorn: 'Fürst-Pless', cello: '', euphonium: 'in C', tenorhorn: 'Violinschlüssel', gitarre: 'Konzertgitarre', western: 'Stahlsaiten', blockfloete: 'Sopran', gesang: 'mit Liedtext', schlagzeug: 'Trommel und Set' };
 const instTile = (k, sel, size, name, sub) => `<button type="button" class="inst-tile${k === sel ? ' on' : ''}" role="radio" aria-checked="${k === sel}" aria-label="${esc([name, sub].filter(Boolean).join(', '))}" data-choice="${esc(k)}">
     ${instIcon(k || choiceOf(currentProfile()), size)}<span class="inst-name">${esc(name)}</span>${sub ? `<span class="inst-sub">${esc(sub)}</span>` : ''}</button>`;
 const instSelect = (id, sel) => `<div class="inst-pick" role="radiogroup" aria-label="Instrument" data-for="${id}">${INST_CHOICES.map((k) => {
