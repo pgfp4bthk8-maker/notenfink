@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.104.0 – 01.01.2027
+
+- **Überrasch mich:** Unter „Schnell mal“ auf „Heute“ sucht dir der Fink ein Lied aus, das zu deiner Stufe passt. Am liebsten nimmt er eins, das du lange nicht oder noch nie gespielt hast.
+- **Akkorde eintippen:** „Anderer …“ im Editor öffnet kein extra Fenster mehr. Das Feld steht jetzt direkt bei den Akkord-Knöpfen, und bei einem Tippfehler erscheint der Hinweis daneben.
+- **Behoben:** Auf dem Handy ragte die Tonart-Auswahl im Editor über den Bildschirmrand.
+
 ## 0.103.0 – 01.01.2027
 
 - **Griffe für die Klarinette:** Tippe eine Note an, dann siehst du den Griff. Auf Wunsch stehen die Griffe auch unter den Noten. Unter „Wer übt?“ lässt sich zwischen deutschem System und Böhm wählen.

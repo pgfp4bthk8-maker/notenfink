@@ -83,6 +83,24 @@ export function suggestSongs(d, pid, songs, unlocked, { today = new Date(), cano
   take('goal', next.length ? next : open, (x) => (x.played && x.stage <= level + 3 ? 0 : 1), (x) => (next.length ? x.stage : -x.stage), (x) => (x.neu ? 1 : 0));
   return ['safe', 'fit', 'goal'].map((k) => out.find((x) => x.kind === k)).filter(Boolean).map((x) => ({ ...x, level }));
 }
+const REST_DAYS = 60;   // länger her zählt nicht mehr extra, noch nie gespielt zählt genauso viel
+/**
+ * „Überrasch mich“ (seit 0.104.0): ein zufälliges Lied, das zur Stufe passt → Eintrag aus songs oder null (weniger als zwei zur Auswahl).
+ * Ohne drei Sterne zuerst; je länger nicht gespielt, desto wahrscheinlicher. Heute Gespieltes und skip (zuletzt vorgeschlagen) nur, wenn sonst nichts bleibt.
+ */
+export function surpriseSong(d, pid, songs, unlocked, { today = new Date(), canon = (x) => x, skip = '', rnd = Math.random } = {}) {
+  const last = new Map(), days = (k) => Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10))) / 86400000, now = days(dayKey(today));
+  mine(d, pid).forEach((e) => { if (counts(e)) last.set(pieceKey(canon(e.song)), e.day); });
+  const ago = (x) => { const k = last.get(pieceKey(x.id)); return k ? Math.max(0, now - days(k)) : REST_DAYS; };
+  const stars = (x) => Math.max(0, ...(x.voices || [x]).map((v) => songResult(d, pid, v.id).stars || 0));
+  const known = songs.filter((x) => x.stage && x.stage <= unlocked && !x.neu);
+  if (known.length < 2) return null;
+  const other = known.filter((x) => x.id !== skip), rested = other.filter((x) => ago(x) > 0), open = rested.filter((x) => stars(x) < 3);
+  const list = open.length ? open : rested.length ? rested : other;
+  const weight = (x) => Math.min(REST_DAYS, Math.max(1, ago(x)));
+  let r = rnd() * list.reduce((a, x) => a + weight(x), 0);
+  return list.find((x) => (r -= weight(x)) < 0) || list[list.length - 1];
+}
 /** Woche für die sieben Kreise: [{ name, done, today }] ab Montag */
 export function weekDots(d, pid, w, today = new Date()) {
   const days = new Set(mine(d, pid).map((e) => e.day)), key = dayKey(today);
