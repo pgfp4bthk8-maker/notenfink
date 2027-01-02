@@ -266,7 +266,9 @@ function tripletGroups(notes) {
 // Taktstriche vom Nutzer (seit 0.12.0, freiwillig): Er tippt „|“ dort, wo im Heft ein Taktstrich steht. Dann wird
 // jeder Abschnitt zwischen zwei Strichen geprüft: Er muss genau einen Takt lang sein (oder mehrere – dann fehlten nur
 // Striche, die setzt die App selbst). Der erste darf so lang sein wie der eingestellte Auftakt, der letzte kürzer.
-// Ein falscher Abschnitt wird als ein Takt gezeichnet, so wie getippt (nichts geteilt), und landet in bad.
+// Ein falscher Abschnitt wird gezeichnet wie getippt (keine Note geteilt). Volle Takte an seinem Anfang bekommen seit
+// 0.109.1 trotzdem ihren Strich – vorher verschwanden sie, sobald z. B. 16tel vor einem festen Strich dazukamen. Nur der
+// Rest landet in bad (rest: davor standen volle Takte).
 function barSegments(p, bar48) {
   const segs = [];
   let cur = { from: 0, len: 0, notes: 0, closed: false };
@@ -284,7 +286,21 @@ function barSegments(p, bar48) {
     else if (k === 0) s.ok = s.len >= first && (s.len - first) % bar48 === 0;
     else s.ok = s.len % bar48 === 0 || (lastClosed && s.len < bar48);   // Schlusstakt darf kürzer sein
   });
-  return segs;
+  const groups = tripletGroups(p.notes);
+  return segs.flatMap((s, k) => {
+    if (s.ok) return [s];
+    const out = [];
+    let from = s.from, len = 0, want = k === 0 ? first : bar48, inTri = 0;
+    for (let i = s.from; i < s.to; i++) {
+      if (groups.has(i)) inTri = groups.get(i).count;
+      len += realLen48(p.notes[i]);
+      if (inTri > 0) inTri--;
+      if (len > want) break;                                      // Note ragt über den Takt: ab hier ungeteilt lassen
+      if (len === want && !inTri) { out.push({ from, to: i + 1, len, ok: true }); from = i + 1; len = 0; want = bar48; }
+    }
+    if (from < s.to) out.push({ ...s, from, len: s.len - out.reduce((t, x) => t + x.len, 0), rest: out.length > 0 });
+    return out;
+  });
 }
 
 // Stück → ABC. Ohne Taktstriche vom Nutzer setzt die App sie selbst; Noten über den Taktstrich werden mit
@@ -346,6 +362,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
     if (n === 1 && p.pickup) return `${name} hat ${amount(s.len)} – eingestellt ${amount(want) === '1 ' + unitName ? 'ist' : 'sind'} ${amount(want)}.`;
     let t = `${name} hat ${s.len < want ? 'nur ' : ''}${amount(s.len)} – im ${p.meter}-Takt sind es ${amount(want)}.`;
     if (n === 1 && s.len < want) t += ' Ist es ein Auftakt? Dann oben bei „Auftakt“ einstellen.';
+    else if (s.rest && s.len < want) t += ' Oder ist eine Note davor zu lang?';
     else if (s.len > want * 1.5) t += ' Fehlt dort ein Taktstrich?';
     return t;
   };
