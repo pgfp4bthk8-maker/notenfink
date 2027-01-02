@@ -563,17 +563,37 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .card.add-piece { border: 3px dashed var(--line); background: transparent; box-shadow: none; }
 .editor { max-width: 900px; margin: 0 auto; }
 .ed-meta { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-.ed-meta #ed-title { flex: 1 1 100%; font: inherit; font-size: 22px; font-weight: 700; padding: 10px 14px; border-radius: 14px; border: 3px solid var(--line); }
+.ed-meta #ed-title { flex: 1 1 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 22px; font-weight: 700; padding: 10px 14px; border-radius: 14px; border: 3px solid var(--line); }
 .ed-meta #ed-title:focus { outline: none; border-color: var(--orange); }
 .ed-meta label { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; color: var(--muted); }
 .ed-meta select, .ed-meta input[type=number] { font: inherit; font-size: 17px; padding: 8px 10px; border-radius: 12px; border: 3px solid var(--line); background: var(--card); color: var(--ink); }
 .ed-meta input[type=number] { width: 84px; }
 .ed-sheet { min-height: 120px; }
-.ed-status { margin: 8px 4px; font-size: 16px; min-height: 1.4em; }
+.ed-status { margin: 0 4px 8px; font-size: 16px; line-height: 1.35; min-height: 2.7em; }
 .ed-pad { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 5; }
 .ed-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .ed-tools .seg button { padding: 10px 12px; font-size: 16px; }
 .tool { min-height: 48px; padding: 0 14px; border-radius: 24px; border: 3px solid var(--line); background: var(--card); font: inherit; font-size: 16px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.ed-pad .tool { min-height: 46px; padding: 0 12px; }
+.ed-pad .ed-tools { gap: 6px; margin-bottom: 7px; }
+.ed-arrows { display: inline-flex; gap: 4px; }
+.ed-arrows .tool { min-width: 50px; font-size: 18px; }
+.ed-right { margin-left: auto; }
+.ed-selrow { padding: 6px 8px; border-radius: 14px; background: var(--soft-blue); }
+.ed-selrow[hidden] { display: none; }
+.ed-selrow .tool { min-height: 44px; font-size: 15px; }
+.ed-help { margin-top: 12px; }
+.ed-help summary { font-weight: 800; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.ed-help li { margin: 6px 0; }
+.ed-keyhelp { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px 20px; margin: 0; }
+.ed-keyhelp div { display: flex; gap: 10px; }
+.ed-keyhelp dt { font-weight: 800; min-width: 104px; }
+.ed-keyhelp dd { margin: 0; }
+/* Einstieg in den Editor (Bereich „Lieder“, seit 0.108.0) */
+.ed-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0 4px; padding: 14px 16px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); }
+.ed-entry b { flex: 1 1 100%; font-size: 19px; }
+.ed-entry b small { margin-left: 10px; font-size: 15px; font-weight: 500; color: var(--muted); }
+.ed-entry .btn { margin: 0; }
 .tool.on { border-color: var(--blue); color: var(--blue); background: var(--soft-blue); }
 .tool:disabled { opacity: .4; }
 .keys { position: relative; display: flex; height: 150px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
@@ -585,6 +605,13 @@ a.chip, a.play { display: inline-flex; align-items: center; justify-content: cen
 .key.down { background: var(--orange) !important; }
 .ed-foot { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 16px 0 6px; }
 #ed-notes .nf-sel, #ed-notes .nf-sel path { fill: var(--blue); stroke: var(--blue); }
+/* Cursor und Markierung (seit 0.108.0) – feste Farben wie das Notenblatt */
+#ed-notes .ed-caret { fill: #2f62d0; stroke: none; animation: ed-blink 1.1s steps(1) infinite; }
+#ed-notes .ed-band { fill: #d9e6ff; stroke: none; }
+#ed-notes { cursor: text; }
+#ed-notes [tabindex] { outline: none; }
+@keyframes ed-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { #ed-notes .ed-caret { animation: none; } }
 /* Takt stimmt nicht (seit 0.12.0) – im Notenblatt immer dasselbe Rot, unabhängig vom Aussehen */
 #ed-notes .nf-barerr, #ed-notes .nf-barerr path { fill: #d43c3c; stroke: #d43c3c; }
 .ed-err { color: var(--red); font-weight: 700; }
@@ -1436,3 +1463,17 @@ body.cs-open #app { padding-bottom: 62vh; }
 .metro.conducting .mt-label { left: auto; right: 8px; top: 8px; font-size: 20px; }
 @media (max-height: 850px) { .cd-lead .cd-svg { height: 150px; } }
 .cond-note { margin: 8px 0 0; }
+/* Editor im Querformat: mehr Platz für die Noten (seit 0.108.0) */
+@media (orientation: landscape) and (max-height: 900px) {
+  .ed-status { min-height: 1.35em; margin-bottom: 6px; }
+  .ed-pad .keys { height: 112px; }
+}
+/* Editor am Handy: Knopfreihen seitlich wischen statt umbrechen, sonst verdeckt die Leiste die Noten (seit 0.108.0) */
+@media (max-width: 600px) {
+  .ed-pad .ed-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; }
+  .ed-pad .ed-tools::-webkit-scrollbar { display: none; }
+  .ed-pad .ed-tools > * { flex: none; }
+  .ed-pad .seg { flex-wrap: nowrap; }
+  .ed-pad .ed-right { order: -1; margin-left: 0; }
+  .ed-pad .keys { height: 120px; }
+}
