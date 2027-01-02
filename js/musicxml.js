@@ -6,7 +6,7 @@
 // (Vorschläge, Taktwechsel, 32tel …), fällt weg oder wird vereinfacht – und steht dann in warnings, nie still.
 // Rechnen in 48teln einer Ganzen: Viertel = 12, Sechzehntel = 3 (Triolen gehen damit auf).
 
-import { PIECE_KEYS, METERS, barLength, pickupChoices, keyById, spell, cleanDyn } from './pieces.js';
+import { PIECE_KEYS, METERS, barLength, pickupChoices, keyById, spell, cleanDyn, cleanArt, cleanLy } from './pieces.js';
 import { parseChord } from './chords.js';
 import { transposePiece } from './transpose.js';
 import { scoreDoc, readMidi, readGp345, isGp345, readGpif, unpackGpx, looksLikeTab } from './score-import.js';
@@ -310,7 +310,7 @@ export function readVoice(doc, choice) {
           if (mine) {
             const tm = kid(el, 'time-modification');
             lastNote = { at: pos, len, m: p ? p.m : null, alter: p ? p.alter : 0, tie: tieStart(el),
-              tri: !!tm && num(tm, 'actual-notes') === 3 && num(tm, 'normal-notes') === 2 };
+              ...marksOf(el), tri: !!tm && num(tm, 'actual-notes') === 3 && num(tm, 'normal-notes') === 2 };
             if (kid(el, 'unpitched')) note('Schlagzeug-Noten ohne Tonhöhe stehen als Pausen da.', nr);
             if (len > 0) { bar.items.push(lastNote); events++; }
           }
@@ -381,7 +381,7 @@ export function readVoice(doc, choice) {
       }
     }
     if (x.ch) base.ch = x.ch;
-    Object.assign(base, cleanDyn(x));
+    Object.assign(base, cleanDyn(x), cleanArt(x), cleanLy(x));
     const tri = x.len / 2, plain = x.len / 3;
     const whole = (v) => Math.abs(v - Math.round(v)) < 0.01;
     if (x.tri && whole(tri) && [1, 2, 4, 8].includes(Math.round(tri))) notes.push({ ...base, d: Math.round(tri), tri: true, ...(x.tie ? { tie: true } : {}) });
@@ -390,7 +390,7 @@ export function readVoice(doc, choice) {
       while (left > 0) {   // sehr lange Töne (mehrtaktige Taktarten) in Teilen von höchstens 24
         const d = Math.min(24, left);
         const n = { ...base, d };
-        if (!first) ['ch', 'dyn', 'hp', 'hpEnd'].forEach((k) => delete n[k]);
+        if (!first) ['ch', 'dyn', 'hp', 'hpEnd', 'art', 'ly'].forEach((k) => delete n[k]);
         if (n.m !== null && (left > d || x.tie)) n.tie = true;
         notes.push(n); left -= d; first = false;
       }
@@ -434,6 +434,22 @@ export function readVoice(doc, choice) {
   if (clef === 'bass') piece.clef = 'bass';
   return { piece, transpose, qpmFromFile: qpm > 0,
     warnings: (doc.importNotes || []).concat([...warn.entries()].map(([t, s]) => { const list = [...s]; return list.length ? `${t} (Takt ${list.slice(0, 6).join(', ')}${list.length > 6 ? ' …' : ''})` : t; })) };
+}
+// Artikulation und Liedtext (erste Strophe) einer Note (seit 0.109.0)
+const ART_TAGS = { staccato: 'stacc', staccatissimo: 'stacc', tenuto: 'tenuto', accent: 'accent', 'strong-accent': 'marcato', 'breath-mark': 'breath' };
+function marksOf(el) {
+  const art = [], out = {};
+  kids(el, 'notations').forEach((n) => {
+    kids(n, 'articulations').forEach((a) => Array.from(a.children).forEach((c) => {
+      if (c.localName === 'detached-legato') art.push('stacc', 'tenuto'); else if (ART_TAGS[c.localName]) art.push(ART_TAGS[c.localName]);
+    }));
+    if (kid(n, 'fermata')) art.push('fermata');
+  });
+  if (art.length) out.art = art;
+  const ly = kids(el, 'lyric'), one = ly.find((x) => x.getAttribute('number') === '1') || ly[0];
+  const word = one && kids(one, 'text').map((t) => t.textContent).join('~').trim();
+  if (word) out.ly = word.replace(/-+$/, '') + (/^(begin|middle)$/.test(text(one, 'syllabic')) ? '-' : '');
+  return out;
 }
 function tieStart(el) { return kids(el, 'tie').some((t) => t.getAttribute('type') === 'start'); }
 

@@ -190,7 +190,7 @@ function playSong(song, level, errors, tempo) {
   let result = null, grid = null;
   const conduct = window.testConduct || '';   // Nach dem Dirigenten (seit 0.103.0)
   const listener = fakeListener(M.ex.isGuitar());
-  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; }, onGrid: (g) => { if (g) grid = g; } }, { transpose: M.inst().transpose, colors: window.testColors || "sofort" });
+  const player = M.createPlayer(box, song, { onResult: (r) => { result = r; }, onGrid: (g) => { if (g) grid = g; } }, { transpose: M.inst().transpose, words: song.words, colors: window.testColors || "sofort" });
   try {
     player.start(tempo, { listener, level, latencyMs: LATENCY, simErrors: errors }, null, false, false, conduct);
     if (!window.fakeClock.run(() => result, 15 * 60000)) return { notes: 0, skipped: 0, wrong: ['kein Ergebnis'] };
@@ -228,15 +228,15 @@ function playSong(song, level, errors, tempo) {
   }
 }
 
-/** Alle Lieder eines Instruments (choice wie INST_CHOICES, z. B. 'posaune:bass') */
-async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', colors = 'sofort', conduct = '', onProgress } = {}) {
+/** Alle Lieder eines Instruments (choice wie INST_CHOICES, z. B. 'posaune:bass'); songs = eigene Liste, z. B. aus pieceSong() */
+async function schnelltest({ choice = 'trompete', level = 'streng', errors = false, tempo = 100, only = '', colors = 'sofort', conduct = '', songs: own = null, onProgress } = {}) {
   window.testColors = colors;
   window.testConduct = conduct;
   if (errors && level === 'locker') level = 'normal';   // locker läuft mit verspäteten Noten mit (followLag) – dort gibt es kein klares Richtig
   const c = M.choiceFields(choice);
   M.setInstrument(c.instrument, c.clef);
   M.ex.syncStages();
-  const t0 = wallNow(), songs = songsFor().filter((s) => !only || s.id === only), bad = [];
+  const t0 = wallNow(), songs = own || songsFor().filter((s) => !only || s.id === only), bad = [];
   let notes = 0, skipped = 0, green = 0;
   for (let i = 0; i < songs.length; i++) {
     let r;

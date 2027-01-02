@@ -171,7 +171,7 @@ export function viewPiano(root, env) {
       if (!busy) finish(s === 'done');
     },
   }, chordsOnly ? { abc: chordsForDisplay(song.abc, { show: false }), transpose: inst.transpose + k, follow: false }
-    : { abc: chordsForDisplay(env.abc, { show: true, steps, notation: settings.notation }), transpose: inst.transpose, beatMarks: settings.beatMarks, marks: env.marks, chordFont: 'Helvetica 25 bold' });
+    : { abc: chordsForDisplay(env.abc, { show: true, steps, notation: settings.notation }), transpose: inst.transpose, words: settings.words ? song.words : null, beatMarks: settings.beatMarks, marks: env.marks, chordFont: 'Helvetica 25 bold' });
   if (!player) return () => {};
   env.onPlayer(player);
   if (!chordsOnly) symEls = [...$('#notes').querySelectorAll('.abcjs-chord')];

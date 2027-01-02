@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.109.0 – 02.01.2027
+
+- **Liedtext unter den Noten:** In eigenen Stücken kannst du jetzt Text schreiben. Tippe im Editor auf „Liedtext“ und schreib los, die Silben stehen sofort unter den Noten. Ein Strich trennt Silben: Al-le mei-ne Ent-chen.
+- **Silben trennen:** Füge einen ganzen Text ein, und die App setzt die Striche. Sie trifft fast jedes Wort, einzelne besserst du von Hand nach.
+- **Kurz, betont, gehalten:** Staccato, Tenuto, Akzent, Marcato, Fermate und Atemzeichen gibt es im Editor unter „Kurz / betont“, für eine Note oder für alle markierten auf einmal.
+- **Beim Üben:** Noten mit Staccato oder Marcato darfst du kurz spielen, ihre Länge zählt nicht. Über den Noten steht, was die Zeichen bedeuten. Der Liedtext lässt sich unter „Einstellen“ ausblenden.
+- **Zeichen anhören:** Unter „Zeichen verstehen“ gibt es die neue Seite „Kurz und betont“. Dort hörst du jedes Zeichen mit deinem Instrument.
+- Text und Zeichen kommen auch beim Drucken, Teilen und in der Kopie mit. Beim Einlesen von MusicXML-Dateien übernimmt die App sie aus der Datei.
+
 ## 0.108.0 – 02.01.2027
 
 - **Der Noten-Editor ist neu: mit Cursor.** Tippe zwischen zwei Noten, und der blaue Strich steht dort. Neue Noten kommen genau an diese Stelle.

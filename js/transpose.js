@@ -60,6 +60,7 @@ export function transposePiece(raw, opts = {}) {
     return x;
   });
   const out = { title: p.title, meter: p.meter, key, qpm: p.qpm, pickup: p.pickup, notes, instrument: p.instrument };
+  if (p.more) out.more = p.more;
   if (clef === 'bass') { out.clef = 'bass'; if (p.pizz) out.pizz = true; }
   if (trebleKind(clef)) out.clef = clef;
   const ms = notes.filter((n) => !isBar(n) && n.m !== null).map((n) => n.m);

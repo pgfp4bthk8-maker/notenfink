@@ -1,5 +1,6 @@
 // Musikzeichen und Notenschlüssel (seit 0.91.0, Nutzer-Wunsch 01.01.2027): #/zeichen (Laut und leise),
 // #/zeichen/schluessel (Notenschlüssel), #/zeichen/quiz (acht Fragen, Ergebnis unter der Id quiz-zeichen).
+// #/zeichen/betonung (kurz, betont, gehalten; seit 0.109.0).
 // Alles zum Ansehen und Antippen, das Mikrofon bleibt aus. Töne: Klang des eigenen Instruments, bei den Schlüsseln Klavier.
 
 import { createFxAudio } from './fx-audio.js';
@@ -9,6 +10,7 @@ import { isCello, isGuitar, isRecorder, isReed, isVoice, isNatural } from './exe
 import { finchSvg } from './finch.js';
 import { getState, mutate, recordPlay, songResult } from './store.js';
 import { starsHtml } from './stars.js';
+import { ARTS } from './pieces.js';
 import { cheerBefore, cheerAfter, showCheer } from './cheer.js';
 
 export const SIGN_QUIZ = 'quiz-zeichen';
@@ -39,6 +41,42 @@ export function loudTip(abc) {
   if (has('diminuendo(')) list.push('<b>&gt;</b> leiser werden');
   return list.length ? `<p class="ex-tip loud-tip">🔊 ${list.join(' · ')}. Die Lautstärke wird nicht bewertet. <a href="#/zeichen">Zeichen anhören</a></p>` : '';
 }
+// Kurz, betont, gehalten (seit 0.109.0): on = Noten der kleinen Melodie, die das Zeichen tragen
+const ART_INFO = {
+  stacc: { text: 'Ein Punkt am Notenkopf: Spiel die Note nur etwa halb so lang. Danach ist eine kleine Lücke, das Tempo bleibt gleich.', on: [0, 1, 2, 3] },
+  tenuto: { text: 'Ein Strich am Notenkopf: Halte die Note breit und bis ganz zum Schluss aus, ohne Lücke zur nächsten.', on: [0, 1, 2, 3] },
+  accent: { text: 'Ein liegendes Dach: Stoß diese Note kräftiger an als die anderen.', on: [0, 2] },
+  marcato: { text: 'Ein stehendes Dach: noch kräftiger als der Akzent und dabei etwas kürzer.', on: [0, 2] },
+  fermata: { text: 'Ein Bogen mit Punkt: Halte den Ton länger aus, bis der Dirigent weitergeht. Beim Üben in der App läuft der Ball hier normal weiter.', on: [4] },
+  breath: { text: 'Ein Komma über den Noten: Hol nach dieser Note kurz Luft. Dafür darf sie ein kleines bisschen kürzer sein.', on: [3] },
+};
+const ART_PATH = {
+  stacc: '<circle cx="10" cy="10" r="2.6" fill="currentColor"/>', tenuto: '<path d="M4 10h12"/>', accent: '<path d="M3 5.5 17 10 3 14.5"/>', marcato: '<path d="M5.5 16 10 4l4.5 12"/>',
+  fermata: '<path d="M2.5 14a7.5 7.5 0 0 1 15 0"/><circle cx="10" cy="13" r="1.8" fill="currentColor" stroke="none"/>',
+  breath: '<path d="M11.5 4.5c2.6 3 1.4 7.5-2.5 10"/><circle cx="10" cy="6" r="2.4" fill="currentColor" stroke="none"/>',
+};
+export const artIcon = (id) => `<svg class="art-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART_PATH[id]}</svg>`;
+/** Zeile über den Noten: welche Artikulation im Stück steht (arts aus pieceSong) */
+export function artTip(arts) {
+  const list = ARTS.filter((a) => (arts || []).includes(a.id));
+  if (!list.length) return '';
+  const short = list.some((a) => a.short), hold = list.some((a) => a.id === 'fermata');
+  return `<p class="ex-tip loud-tip">🎯 ${list.map((a) => `<b>${artIcon(a.id)}</b> ${a.say}`).join(' · ')}.${short ? ' Kurze Noten darfst du auch kurz spielen, die Länge zählt dort nicht.' : ''}${hold ? ' Der Ball wartet bei der Fermate nicht.' : ''} <a href="#/zeichen/betonung">Zeichen anhören</a></p>`;
+}
+export function artAbc(id) {
+  const { key, abc } = melody(), a = ARTS.find((x) => x.id === id), n = abc.map((t, i) => (ART_INFO[id].on.includes(i) ? a.abc + t : t));
+  const out = `X:1\nM:4/4\nL:1/8\n${key}\n${n.slice(0, 4).join(' ')} | ${n[4]} |]`;
+  return instShift() ? showAbc(out) : out;
+}
+// So klingt es: Längen und Betonung der fünf Töne
+const artNotes = (id) => {
+  const on = ART_INFO[id].on, len = { stacc: 0.45, marcato: 0.7, breath: 0.6 }[id] || 1, v = { accent: 1.9, marcato: 2.3 }[id] || 1;
+  return [0, 1, 2, 3, 4].map((i) => {
+    const full = i === 4 ? (id === 'fermata' ? 2.4 : LAST_S) : NOTE_S;
+    return { at: i * NOTE_S, len: on.includes(i) ? full * len : full, v: on.includes(i) ? v : 1 };
+  });
+};
+
 const howTo = () => (inst().drums ? 'Leise heißt: kleine Bewegung, Stöcke nah am Fell. Laut heißt: weiter ausholen. Das Tempo bleibt gleich.'
   : isVoice() ? 'Leise heißt nicht hauchen: Stütze den Ton mit viel Atem. Laut heißt nicht schreien: Mach den Mund weit auf.'
     : isRecorder() ? 'Die Blockflöte kann nur wenig lauter und leiser werden: Bläst du zu stark, wird der Ton zu hoch. Spiel Leises deshalb weich und Lautes breit und klar.'
@@ -120,7 +158,7 @@ function createSound() {
       soft.connect(g); g.connect(out);
       notes.forEach((n, i) => {
         const s = ctx.createBufferSource(), e = ctx.createGain(), a = t + n.at, z = a + Math.min(n.len, bufs[i].duration);
-        e.gain.setValueAtTime(1, a); e.gain.setValueAtTime(1, Math.max(a, z - 0.07)); e.gain.linearRampToValueAtTime(0, z);
+        e.gain.setValueAtTime(n.v || 1, a); e.gain.setValueAtTime(n.v || 1, Math.max(a, z - 0.07)); e.gain.linearRampToValueAtTime(0, z);
         s.buffer = bufs[i]; s.connect(e); e.connect(soft); s.start(a); s.stop(z + 0.02);
         nodes.push(s);
       });
@@ -134,13 +172,18 @@ function createSound() {
       const ins = inst(), boost = ins.drums ? 1.9 : 1;
       play(ins.sounds, melody().midi.map((m, i) => ({ m: m + ins.transpose, at: i * NOTE_S, len: i === 4 ? LAST_S : NOTE_S })), VOL[from] * boost, VOL[to] * boost, onEnd);
     },
+    /** Dieselbe Melodie mit Punkten, Akzenten … (seit 0.109.0) */
+    art(id, onEnd) {
+      const ins = inst(), boost = ins.drums ? 1.9 : 1, q = artNotes(id);
+      play(ins.sounds, melody().midi.map((m, i) => ({ m: m + ins.transpose, ...q[i] })), 0.9 * boost, 0.9 * boost, onEnd);
+    },
     piano(m, onEnd) { play('acoustic_grand_piano-mp3', [{ m, at: 0, len: 1.8 }], 1.4, 1.4, onEnd); },
     close() { closed = true; stop(); fx.close(); },
   };
 }
 
 // ---------- Ansicht ----------
-const TABS = [['', 'Laut und leise'], ['schluessel', 'Notenschlüssel'], ['quiz', 'Quiz']];
+const TABS = [['', 'Laut und leise'], ['betonung', 'Kurz und betont'], ['schluessel', 'Notenschlüssel'], ['quiz', 'Quiz']];
 const draw = (el, abc, width) => window.ABCJS.renderAbc(el, abc, { add_classes: true, responsive: 'resize', staffwidth: width, paddingtop: 4, paddingbottom: 4, paddingleft: 6, paddingright: 6,
   format: { annotationfont: 'Arial 13 bold' } });
 
@@ -161,7 +204,7 @@ export function viewSigns(root, env) {
   root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => location.replace(`#/zeichen${b.dataset.tab ? `/${b.dataset.tab}` : ''}`)));
   const body = root.querySelector('#sn-body');
   let quit = () => {};
-  if (tab === 'quiz') quit = quizView(body, env, sound); else if (tab) clefView(body, sound); else loudView(body, sound);
+  if (tab === 'quiz') quit = quizView(body, env, sound); else if (tab === 'betonung') artView(body, sound); else if (tab) clefView(body, sound); else loudView(body, sound);
   return () => { quit(); sound.close(); };
 }
 
@@ -193,6 +236,19 @@ function loudView(el, sound) {
     <p><a class="play" href="#/zeichen/quiz">▶ Zum Quiz</a></p>`;
   el.querySelectorAll('[data-abc]').forEach((x) => draw(x, signAbc(x.dataset.abc), 260));
   hearButtons(el, sound, (id, end) => { const s = SIGNS.find((x) => x.id === id); sound.melody(s ? s.vol[0] : id, s ? s.vol[1] : id, end); });
+}
+
+function artView(el, sound) {
+  const list = ARTS.filter((a) => !inst().drums || ['accent', 'marcato', 'fermata'].includes(a.id));
+  el.innerHTML = `
+    <section class="panel sn-intro">${finchSvg(64, 'sing')}<p>Diese Zeichen stehen direkt über oder unter einer Note und sagen dir, wie du sie spielst. Tippe auf „Anhören“: Es ist immer dieselbe Melodie.</p></section>
+    <div class="sn-grid">${list.map((a) => `<section class="panel sn-card">
+      <h2>${artIcon(a.id)} ${a.name} <span>= ${a.say}</span></h2>
+      <div class="sheet"><div data-art="${a.id}"></div></div>
+      <p>${esc(ART_INFO[a.id].text)}</p>
+      <button class="demo" type="button" data-hear="${a.id}">🔊 Anhören</button></section>`).join('')}</div>`;
+  el.querySelectorAll('[data-art]').forEach((x) => draw(x, artAbc(x.dataset.art), 260));
+  hearButtons(el, sound, (id, end) => sound.art(id, end));
 }
 
 function clefView(el, sound) {

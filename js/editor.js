@@ -7,11 +7,12 @@
 
 import { getState, mutate, updatePiece, deletePiece, addPiece } from './store.js';
 import {
-  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceTranspose, pieceSong, durName, isBar, BAR_KINDS, jumpProblems, DYN_LEVELS, hairpins,
+  PIECE_KEYS, METERS, DURATIONS, keyRange, keyById, pickupChoices, normalizePiece, pieceAbc, pieceTranspose, pieceSong, durName, isBar, BAR_KINDS, jumpProblems, DYN_LEVELS, hairpins, ARTS, artsOf, cleanLy,
   TREBLE_KINDS, trebleKind,
 } from './pieces.js';
 import { JUMPS } from './jumps.js';
-import { STEPS as LOUD_STEPS } from './signs.js';
+import { STEPS as LOUD_STEPS, artIcon } from './signs.js';
+import { putWords, wordShift, splitWords, joinWords, hyphenate } from './lyrics.js';
 // Im Editor stehen die Namen so, wie geschrieben (rawNoteName): beim Euphonium-Profil verschiebt noteName() sonst
 import { rawNoteName as noteName } from './pitch.js';
 import { formatChord, chordFromInput, keyChords, sameChord, prefersFlats } from './chords.js';
@@ -21,8 +22,8 @@ import { createFxAudio } from './fx-audio.js';
 import { createPlayer } from './player.js';
 import { startMetro } from './metronome.js';
 import { transposePiece, targetKeys, suggestedKey, copyTitle } from './transpose.js';
-import { noteFrom, tieChain, shiftNotes, lengthOf, changeLength, cutOut, putIn, takeOut, letterNote } from './edit-ops.js';
-import { measureMap, excerptAbc } from './loop.js';
+import { noteFrom, tieChain, shiftNotes, lengthOf, changeLength, cutOut, putIn, takeOut, letterNote, sungNotes, readWords, writeWords, toggleArt } from './edit-ops.js';
+import { measureMap, excerptAbc, excerptWords } from './loop.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BLACK = new Set([1, 3, 6, 8, 10]);
@@ -54,7 +55,7 @@ const RENDER = {
   add_classes: true, responsive: 'resize', staffwidth: 560,
   paddingtop: 10, paddingbottom: 10, paddingleft: 10, paddingright: 10,
   wrap: { minSpacing: 1.6, maxSpacing: 2.6, preferredMeasuresPerLine: 4 },
-  format: { gchordfont: 'Helvetica 15 bold' },
+  format: { gchordfont: 'Helvetica 15 bold', vocalfont: 'Helvetica 14' },
   selectTypes: false,   // Antippen erkennt der Editor selbst (seit 0.108.0), sonst färbt abcjs die Note dauerhaft
 };
 
@@ -93,9 +94,13 @@ export function viewEditor(root, id) {
   let otherOpen = false;   // Feld zum Eintippen eines anderen Akkords (seit 0.104.0)
   let chordsOpen = false;  // Akkord-Knöpfe über der Klaviatur (seit 0.70.0)
   let dynOpen = false;     // Lautstärke-Knöpfe über der Klaviatur (seit 0.92.0)
+  let artOpen = false;     // Artikulation über der Klaviatur (seit 0.109.0)
+  let wordsOpen = false;   // Liedtext statt der Klaviatur (seit 0.109.0)
+  let wordNote = null;     // Note, deren Silbe gerade im Textfeld bearbeitet wird
   let dur = 4, dotted = false, tri = false;   // tri: Triole (drei Noten in der Zeit von zwei)
   const history = [], future = [];   // Zurück und Wieder vor
   let saveTimer = null, dirty = false;
+  const hadMore = !!piece.more;
 
   root.innerHTML = `
     <header class="bar">
@@ -150,12 +155,26 @@ export function viewEditor(root, id) {
           <button class="tool" id="ed-barsel" type="button" title="Wiederholung, Klammer oder Sprung am Taktstrich nach der ausgewählten Note">‖ Zeichen am Taktstrich</button>
           <button class="tool" id="ed-chord" type="button" title="Akkord-Namen über die Note schreiben, zum Begleiten mit Klavier oder Gitarre">${inst().grip === 'gitarre' ? '🎸' : '🎹'} Akkord</button>
           <button class="tool" id="ed-loud" type="button" title="Lautstärke-Zeichen: leise, laut, lauter werden, leiser werden">Laut / leise <small><i class="dyn-sign">p f</i></small></button>
+          <button class="tool" id="ed-art" type="button" title="Artikulation: Staccato, Akzent, Tenuto, Marcato, Fermate, Atemzeichen">Kurz / betont</button>
+          <button class="tool" id="ed-words" type="button" title="Liedtext: eine Silbe unter jede Note">Liedtext</button>
           <span class="ed-arrows ed-right"><button class="tool" id="ed-del" type="button" aria-label="Löschen" title="Löschen">⌫</button>
             <button class="tool" id="ed-undo" type="button" aria-label="Zurück, letzte Änderung rückgängig" title="Rückgängig">↶</button>
             <button class="tool" id="ed-redo" type="button" aria-label="Wieder vor" title="Wieder vor">↷</button></span>
         </div>
         <div class="ed-chords" id="ed-chords" role="group" aria-label="Akkord" hidden></div>
         <div class="ed-chords ed-dyn" id="ed-dyn" role="group" aria-label="Lautstärke" hidden></div>
+        <div class="ed-chords ed-arts" id="ed-arts" role="group" aria-label="Artikulation" hidden></div>
+        <div class="ed-chords ed-wordbox" id="ed-wordbox" role="group" aria-label="Liedtext" hidden>
+          <label class="ed-lbl" for="ed-wordin" id="ed-wordlbl"></label>
+          <textarea id="ed-wordin" rows="2" maxlength="6000" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" placeholder="Al-le mei-ne Ent-chen"></textarea>
+          <button class="tool" type="button" id="ed-hyph" title="Wörter ohne Striche in Silben zerlegen">Silben trennen</button>
+          <button class="tool" type="button" id="ed-wordstart">Text beginnt hier</button>
+          <button class="tool" type="button" id="ed-wordclear">Text löschen</button>
+          <button class="tool" type="button" id="ed-wordundo">↶ Zurück</button>
+          <button class="tool on" type="button" id="ed-wordok">Fertig</button>
+          <p class="ed-dynhint" id="ed-wordinfo" role="status"></p>
+          <p class="muted small ed-dynhint">Leerzeichen = nächstes Wort · <b>-</b> = nächste Silbe · <b>_</b> = Ton weiter halten · <b>*</b> = Note ohne Text</p>
+        </div>
         <div class="keys" id="ed-keys">${keyboardHtml(keyRange(piece))}</div>
       </div>
       <div class="ed-foot">
@@ -175,13 +194,15 @@ export function viewEditor(root, id) {
           <li><b>Note ändern:</b> Note antippen, dann eine Taste der Klaviatur, eine Länge oder ▲ ▼.</li>
           <li><b>Takt wiederholen:</b> „Takt“, dann „Nochmal“. Oder „Kopieren“ und an einer anderen Stelle „Einfügen“, auch in einem anderen Stück.</li>
           <li><b>Mehrere Noten:</b> erste Note antippen, „Bereich“, letzte Note antippen.</li>
+          <li><b>Liedtext:</b> „Liedtext“ antippen und schreiben. Oder den ganzen Text einfügen und „Silben trennen“ antippen.</li>
+          <li><b>Mehrere Noten staccato:</b> Bereich markieren, „Kurz / betont“, Staccato.</li>
           <li><b>Akkorde:</b> Note antippen, dann „Akkord“.</li>
           <li><b>Wiederholung, Klammer, D.C., Fine, Coda:</b> Taktstrich antippen oder die Note davor und „‖ Zeichen am Taktstrich“.</li>
         </ul>
         <h3>Mit Tastatur</h3>
         <dl class="ed-keyhelp">${[['← →', 'Note für Note, mit Umschalt einen Bereich'], ['↑ ↓', 'eine Stufe höher oder tiefer, mit Strg eine Oktave'],
     [notation === 'en' ? 'A – G' : 'C – H', notation === 'en' ? 'Ton eingeben' : 'Ton eingeben (B ist b, H ist h)'], ['0', 'Pause'], ['1 2 4 8 6', 'Ganze, Halbe, Viertel, Achtel, Sechzehntel'], ['.  T  L  #', 'Punkt, Triole, Haltebogen, ♯/♭'],
-    ['Enter', 'Taktstrich'], ['M  R', 'Takt markieren, nochmal dahinter'], ['Leertaste', 'ab hier anhören, Stopp'], ['Esc', 'Markierung aufheben'], ['Pos1 Ende', 'an den Anfang, ans Ende'],
+    ['S  V  -', 'Staccato, Akzent, Tenuto'], ['Enter', 'Taktstrich'], ['M  R', 'Takt markieren, nochmal dahinter'], ['Leertaste', 'ab hier anhören, Stopp'], ['Esc', 'Markierung aufheben'], ['Pos1 Ende', 'an den Anfang, ans Ende'],
     ['Strg + C X V', 'kopieren, ausschneiden, einfügen'], ['Strg + Z Y', 'zurück, wieder vor']].map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
       </details>
     </main>`;
@@ -220,6 +241,7 @@ export function viewEditor(root, id) {
     dirty = false;
     clearTimeout(saveTimer); saveTimer = null;
     const data = { title: piece.title, meter: piece.meter, key: piece.key, qpm: piece.qpm, pickup: piece.pickup, notes: piece.notes,
+      ...(piece.more || hadMore ? { more: piece.more || '' } : {}),
       ...(piece.clef === 'bass' ? { clef: 'bass', pizz: !!piece.pizz } : piece.clef ? { clef: piece.clef } : {}) };
     return mutate((d) => { updatePiece(d, id, JSON.parse(JSON.stringify(data))); }).catch(() => {
       status.innerHTML = '<b>Speichern hat nicht geklappt.</b> Bitte die App schließen und neu öffnen.';
@@ -232,21 +254,24 @@ export function viewEditor(root, id) {
     render();
   }
   // Jede Änderung läuft über edit(fn): merkt den Stand davor für „Zurück“, aber nur, wenn sich etwas geändert hat
-  const content = () => JSON.stringify([piece.notes, piece.key, piece.meter, piece.pickup]);
-  const state = () => JSON.stringify({ notes: piece.notes, key: piece.key, meter: piece.meter, pickup: piece.pickup, sel, anchor, pos });
-  function edit(fn) {
+  const content = () => JSON.stringify([piece.notes, piece.key, piece.meter, piece.pickup, piece.more || '']);
+  const state = () => JSON.stringify({ notes: piece.notes, key: piece.key, meter: piece.meter, pickup: piece.pickup, more: piece.more || '', sel, anchor, pos });
+  function edit(fn, { join = false } = {}) {   // join: gehört zur vorigen Änderung (Tippen im Textfeld = ein „Zurück“)
     const before = state(), was = content();
     fn();
     if (content() === was) { render(); return; }
-    history.push(before);
+    if (!join || !typing) history.push(before);
+    typing = join;
     if (history.length > 200) history.shift();
     future.length = 0;
     changed();
-    reveal();
+    if (!join) reveal();
   }
+  let typing = false;
   function load(txt) {
     const o = JSON.parse(txt);
-    ['notes', 'key', 'meter', 'pickup'].forEach((k) => { piece[k] = o[k]; });
+    ['notes', 'key', 'meter', 'pickup', 'more'].forEach((k) => { piece[k] = o[k]; });
+    typing = false;
     sel = o.sel; anchor = o.anchor; pos = o.pos; ranging = false;
     $('#ed-meter').value = piece.meter; $('#ed-key').value = piece.key;
     fillPickup();
@@ -266,6 +291,12 @@ export function viewEditor(root, id) {
   function render() {
     stopHear();
     const out = pieceAbc(piece, { chordText: showChord });
+    // Liedtext (seit 0.109.0): eigene Zeilen im ABC, deshalb rücken die Textstellen der Noten nach hinten
+    if (out.words) {
+      const abc = putWords(out.abc, out.words), to = wordShift(out.abc, abc);
+      out.abc = abc;
+      out.map = out.map.map((q) => q.map(to));
+    }
     map = out.map;
     // Auch bei gleichem Text neu zeichnen, wenn die Einträge anders liegen (automatischer Taktstrich wird ein eigener)
     const look = JSON.stringify([out.abc, out.map, out.bad]);
@@ -330,10 +361,12 @@ export function viewEditor(root, id) {
     status.innerHTML = txt;
     const ops = $('#ed-barops');
     ops.hidden = !selBar();
-    $('#ed-keys').hidden = selBar();   // Platz für die Leiste: Klaviatur aus, solange ein Taktstrich ausgewählt ist
+    $('#ed-keys').hidden = selBar() || wordsOpen;   // Platz für die Leiste: Klaviatur aus, solange ein Taktstrich ausgewählt ist
     ops.innerHTML = selBar() ? barOpsHtml(piece.notes[sel]) : '';
     renderChords();
     renderDyn();
+    renderArts();
+    renderWords();
     const end = $('#ed-end');
     if (end) end.addEventListener('click', () => { caret(piece.notes.length); render(); reveal(); });
     const empty = !hasTones();
@@ -387,6 +420,77 @@ export function viewEditor(root, id) {
       ${btn('data-hp="&gt;"', '&gt; leiser werden', ok && x.hp === '>', 'Decrescendo beginnt an dieser Note')}
       ${btn('data-hpend="1"', 'Gabel endet hier', ok && x.hpEnd, 'Letzte Note der Gabel', !inside)}
       <span class="muted small ed-dynhint">${lonely ? 'Die Gabel erscheint, sobald die nächste Note da ist.' : ok && x.dyn ? `<b>${x.dyn}</b> heißt ${esc(LOUD_STEPS.find((q) => q.id === x.dyn).say)}. Nochmal antippen nimmt es weg.` : 'Eine Gabel geht bis zum nächsten Zeichen oder bis „Gabel endet hier“.'}</span>`;
+  }
+  // Artikulation (seit 0.109.0): an der Markierung (auch ein Bereich), sonst an der Note vor dem Cursor
+  const artSpan = () => { const t = target(); return isRange() ? span() : t === null ? null : [t, t]; };
+  function renderArts() {
+    const open = artOpen && !selBar(), box = $('#ed-arts'), b = $('#ed-art');
+    b.classList.toggle('on', open);
+    b.setAttribute('aria-expanded', String(open));
+    b.disabled = selBar();
+    box.hidden = !open;
+    if (!open) { box.innerHTML = ''; return; }
+    const r = artSpan(), list = r ? piece.notes.slice(r[0], r[1] + 1).filter((x) => !isBar(x) && x.m !== null) : [];
+    const on = (id) => list.length > 0 && list.every((x) => artsOf(x).includes(id)), first = ARTS.find((a) => on(a.id));
+    box.innerHTML = `<span class="ed-lbl">${list.length > 1 ? `Zeichen für ${list.length} markierte Noten` : list.length ? `Zeichen für Note ${noteNo(piece.notes.indexOf(list[0]))} (${esc(noteName(list[0].m))})` : r ? 'An einer Pause steht kein solches Zeichen. Tippe eine Note an.' : 'Erst eine Note eingeben, dann das Zeichen.'}</span>
+      ${ARTS.map((a) => `<button class="tool${on(a.id) ? ' on' : ''}" type="button" data-art="${a.id}" aria-pressed="${on(a.id)}"${list.length ? '' : ' disabled'}>${artIcon(a.id)} ${a.name}</button>`).join('')}
+      <span class="muted small ed-dynhint">${first ? `<b>${first.name}</b> heißt ${first.say}. Nochmal antippen nimmt es weg.` : 'Mit „Takt“ oder „Bereich“ bekommen mehrere Noten das Zeichen auf einmal.'}${on('fermata') ? ' Beim Üben wartet der Ball hier nicht.' : ''}</span>`;
+  }
+  // Liedtext (seit 0.109.0): ein Textfeld für das ganze Stück, die Silben stehen sofort unter den Noten.
+  // Gespeichert wird je Note (ly) – so bleibt die Silbe bei ihrer Note, wenn davor etwas dazukommt. Was noch keine Note hat: piece.more
+  let wordStart = 0;   // Note (Stelle in sungNotes), zu der die erste Silbe im Textfeld gehört; beim Tippen fest
+  const field = $('#ed-wordin');
+  const startOf = () => wordStart;
+  const fullText = () => [joinWords(readWords(piece.notes).list), piece.more || ''].filter(Boolean).join(' ');
+  function renderWords() {
+    const open = wordsOpen && !selBar(), b = $('#ed-words');
+    b.classList.toggle('on', open);
+    b.setAttribute('aria-expanded', String(open));
+    b.disabled = selBar();
+    $('#ed-wordbox').hidden = !open;
+    $('.ed-pad').classList.toggle('words-open', open);   // die Werkzeuge machen Platz, sonst bliebe über der Tastatur nichts von den Noten
+    $('#ed-wordundo').disabled = !history.length;
+    if (!open) { wordNote = null; return; }
+    const at = sungNotes(piece.notes), r = readWords(piece.notes);
+    if (!typing) wordStart = r.list.length ? r.start : Math.min(wordStart, Math.max(0, at.length - 1));
+    const from = wordStart;
+    if (document.activeElement !== field || !typing) { const t = fullText(); if (joinWords(splitWords(field.value)) !== t) field.value = t; }
+    field.disabled = !at.length;
+    const here = target() === null ? -1 : at.indexOf(target());
+    $('#ed-wordlbl').textContent = !at.length ? 'Erst Noten eingeben, dann den Text.' : from < at.length ? `Liedtext ab Note ${noteNo(at[from])} (${noteName(piece.notes[at[from]].m)}, ${barName(at[from])})` : 'Liedtext';
+    const move = $('#ed-wordstart');
+    move.hidden = sel === null || here < 0 || here === from;
+    if (!move.hidden) move.textContent = `Text beginnt bei Note ${noteNo(target())}`;
+    const has = !!fullText();
+    $('#ed-wordclear').disabled = !has;
+    $('#ed-hyph').disabled = !has;
+    const left = at.length - r.start - r.list.length, over = splitWords(piece.more || '').length;
+    $('#ed-wordinfo').innerHTML = !has ? '' : over ? `<b>${over} ${over === 1 ? 'Silbe hat' : 'Silben haben'} noch keine Note.</b> Der Text bleibt gespeichert und wartet auf die nächsten Noten.`
+      : left > 0 ? `Unter ${left === 1 ? 'der letzten Note' : `den letzten ${left} Noten`} steht noch kein Text.` : '✓ Jede Note hat ihre Silbe.';
+  }
+  // Silben aus dem Textfeld unter die Noten schreiben
+  function takeWords(text, start, join) {
+    const list = splitWords(text);
+    edit(() => { const more = writeWords(piece.notes, start, list); while (more.length && !more[more.length - 1]) more.pop(); piece.more = joinWords(more); }, { join });
+  }
+  // Silbe an der Schreibmarke: ihre Note im Notenbild zeigen
+  function markWord() {
+    const before = wordNote, text = field.value.slice(0, field.selectionStart), n = splitWords(text).length - (/[\s-]$/.test(text) || !text ? 0 : 1);
+    const at = sungNotes(piece.notes), i = at[startOf() + n];
+    wordNote = document.activeElement === field && i !== undefined ? i : null;
+    if (wordNote === before) return;
+    showMarks();
+    if (wordNote !== null) reveal();
+  }
+  // Angetippte Note: ihre Silbe im Textfeld markieren
+  function findWord(i) {
+    const k = sungNotes(piece.notes).indexOf(i) - startOf();
+    if (k < 0) return;
+    let n = -1;
+    for (const m of field.value.matchAll(/[^\s\-_*]+-?|[_*]/g)) {
+      if (splitWords(m[0]).length) n++;
+      if (n === k) { field.focus({ preventScroll: true }); field.setSelectionRange(m.index, m.index + m[0].replace(/-$/, '').length); return; }
+    }
   }
   // Taktstrich geht hinter einer Note, nie doppelt. Seit 0.64.0 auch ganz am Anfang (vor der ersten Note, für ‖:).
   function barPos() {
@@ -448,7 +552,7 @@ export function viewEditor(root, id) {
       Object.entries({ class: cls, x, y: b.y - pad, width: w, height: b.height + 2 * pad, rx: cls === 'ed-caret' ? 2 : 6 }).forEach(([k, v]) => e.setAttribute(k, v));
       if (cls === 'ed-band') svg.insertBefore(e, svg.firstChild); else svg.appendChild(e);
     };
-    const r = span();
+    const r = wordNote !== null && wordsOpen && piece.notes[wordNote] ? [wordNote, wordNote] : span();
     if (r) {
       const list = drawn.filter((d) => d.i >= r[0] && d.i <= r[1]);
       list.forEach((d) => d.g.classList.add('nf-sel'));
@@ -470,12 +574,24 @@ export function viewEditor(root, id) {
   }
   // Nach Pfeil oder Eingabe: Cursor oder Markierung ins Bild holen (über die Leiste unten)
   function reveal() {
-    const r = span(), e = r ? (drawn.find((d) => d.i === sel) || {}).g : notesEl.querySelector('.ed-caret');
-    if (!e || notesEl.hidden) return;
+    const r = span(), word = wordsOpen && wordNote !== null, e = word || r ? (drawn.find((d) => d.i === (word ? wordNote : sel)) || {}).g : notesEl.querySelector('.ed-caret');
+    if (!e || notesEl.hidden || (wordsOpen && !word && !r)) return;
     const b = e.getBoundingClientRect(), low = Math.min(window.innerHeight, $('.ed-pad').getBoundingClientRect().top);
-    if (b.top >= 8 && b.bottom <= low - 8) return;
-    window.scrollBy(0, (b.top + b.bottom) / 2 - low / 2);
+    const high = vv ? Math.max(0, vv.offsetTop) : 0, foot = b.bottom + (word ? 34 : 0);   // unter der Note steht noch die Silbe
+    if (b.top >= high + 8 && foot <= low - 8) return;
+    window.scrollBy(0, (b.top + foot) / 2 - (low + high) / 2);
   }
+  // Bildschirm-Tastatur am iPad (seit 0.109.0): Sie schiebt sich über die Seite, ohne sie kleiner zu machen.
+  // Die feste Leiste mit dem Textfeld rückt deshalb um genau diese Höhe nach oben.
+  const vv = window.visualViewport || null;
+  const liftPad = () => {
+    const pad = $('.ed-pad');
+    if (!pad || !vv) return;
+    const under = wordsOpen && vv.scale < 1.05 ? document.documentElement.clientHeight - vv.height - vv.offsetTop : 0;
+    pad.style.bottom = under > 60 ? `${Math.round(under)}px` : '';
+    if (under > 60 && wordNote !== null) reveal();
+  };
+  if (vv) vv.addEventListener('resize', liftPad);
   // Takt eines Eintrags (gezählt an den gezeichneten Strichen; ein Strich ganz am Anfang zählt nicht)
   function barNo(i) {
     let n = 0, notes = false;
@@ -556,7 +672,9 @@ export function viewEditor(root, id) {
       if (!extend && sel === h.note && !isRange()) caret(h.note + 1);   // nochmal antippen: Cursor dahinter
       else { pick(h.note, extend); playNote(h.note); }
     } else caret(h.at || 0);
+    wordNote = null;
     render();
+    if (wordsOpen && sel !== null && !selBar() && !isRange()) findWord(sel);
   }, true);
 
   // ---------- Hören (seit 0.73.0, Issue #48) ----------
@@ -598,16 +716,16 @@ export function viewEditor(root, id) {
   // Ab hier (seit 0.108.0): ab dem Takt am Cursor bis zum Schluss, bei einem Bereich nur seine Takte; Cursor am Ende: letzte zwei Takte
   function hearPart() {
     if (!hasTones()) return;
-    const r = span(), { abc, map: at } = pieceAbc(piece), m = measureMap(abc).measures;
+    const r = span(), { abc, map: at, words } = pieceAbc(piece), mm = measureMap(abc), m = mm.measures;
     const barOf = (i) => { const k = m.findIndex((q) => q.to > at[i][0]); return k < 0 ? m.length - 1 : k; };
     const next = noteFrom(piece.notes, r ? r[0] : pos, 1);
     const a = next < 0 ? Math.max(0, m.length - 2) : barOf(next);
     const b = isRange() ? barOf(noteFrom(piece.notes, r[1], -1)) : m.length - 1;
-    startHear(excerptAbc(abc, a, b));
+    startHear(excerptAbc(abc, a, b), excerptWords(words, mm, a, b));
   }
   $('#ed-hear').addEventListener('click', () => startHear());
   $('#ed-from').addEventListener('click', () => (hear ? stopHear() : hearPart()));
-  async function startHear(part = null) {
+  async function startHear(part = null, partWords = null) {
     if (hear) { stopHear(); return; }
     if (!hasTones()) return;
     tone.stop();
@@ -628,7 +746,7 @@ export function viewEditor(root, id) {
         // Ende: erst nach dem laufenden Aufruf des Players abbauen
         if (s === 'stop' || s === 'done') setTimeout(() => { if (hear === me) stopHear(); }, 0);
       },
-    }, { transpose: inst().transpose });
+    }, { transpose: inst().transpose, words: part ? partWords : song.words });
     hear = me;
     if (!me) { stopHear(); $('#ed-playing').hidden = true; notesEl.hidden = false; return; }
     try { await me.startDemo(100); } catch (e) {
@@ -704,7 +822,7 @@ export function viewEditor(root, id) {
       if (sel === null) { piece.notes.splice(pos, 0, fresh()); pos += 1; return; }
       const x = piece.notes[sel], back = noteFrom(piece.notes, sel - 1, -1);
       if (m === null) {
-        ['tie', 'sp', 'dyn', 'hp', 'hpEnd'].forEach((k) => delete x[k]);
+        ['tie', 'sp', 'dyn', 'hp', 'hpEnd', 'art', 'ly'].forEach((k) => delete x[k]);
         x.m = null;
         if (back >= 0) delete piece.notes[back].tie;
         return;
@@ -771,7 +889,9 @@ export function viewEditor(root, id) {
     const t = target(), r = isRange() ? span() : t === null ? null : [t, t];
     if (!r) return;
     const wasCaret = sel === null, many = isRange();
-    const out = putIn(piece, r[1] + 1, cutOut(piece, r[0], r[1]), keyRange(piece));
+    const more = cutOut(piece, r[0], r[1]);
+    more.items.forEach((x) => { delete x.ly; });   // der Liedtext geht weiter, er wiederholt sich nicht
+    const out = putIn(piece, r[1] + 1, more, keyRange(piece));
     if (!out) return;
     edit(() => {
       piece.notes = out.notes;
@@ -838,8 +958,38 @@ export function viewEditor(root, id) {
     if ((x.ch || '') === ch) return;
     edit(() => { if (ch) x.ch = ch; else delete x.ch; });
   }
-  $('#ed-chord').addEventListener('click', () => { chordsOpen = !chordsOpen; dynOpen = false; render(); });
-  $('#ed-loud').addEventListener('click', () => { dynOpen = !dynOpen; chordsOpen = false; render(); });
+  // Von den vier Leisten (Akkord, Laut/leise, Kurz/betont, Liedtext) ist immer höchstens eine offen
+  const openBox = (k) => {
+    const now = { chords: chordsOpen, dyn: dynOpen, art: artOpen, words: wordsOpen }[k];
+    chordsOpen = k === 'chords' && !now; dynOpen = k === 'dyn' && !now; artOpen = k === 'art' && !now; wordsOpen = k === 'words' && !now;
+    wordNote = null;
+    // Wartet noch Text auf Noten und sind inzwischen welche dazugekommen, kommt er jetzt darunter
+    const r = readWords(piece.notes);
+    if (wordsOpen && r.list.length) wordStart = r.start;
+    if (wordsOpen && piece.more && wordStart + r.list.length < sungNotes(piece.notes).length) takeWords(fullText(), wordStart, false);
+    render();
+  };
+  $('#ed-chord').addEventListener('click', () => openBox('chords'));
+  $('#ed-loud').addEventListener('click', () => openBox('dyn'));
+  $('#ed-art').addEventListener('click', () => openBox('art'));
+  $('#ed-words').addEventListener('click', () => {
+    const t = sel === null ? null : target();
+    wordStart = t === null ? 0 : Math.max(0, sungNotes(piece.notes).indexOf(t));   // leerer Text beginnt bei der markierten Note
+    openBox('words');
+    if (wordsOpen && !field.disabled) { field.focus({ preventScroll: true }); field.setSelectionRange(field.value.length, field.value.length); markWord(); }
+  });
+  const setArt = (artId) => { const r = artSpan(); if (r) edit(() => toggleArt(piece.notes, r[0], r[1], artId)); };
+  $('#ed-arts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setArt(b.dataset.art); });
+  field.addEventListener('input', (e) => { if (!e.isComposing) { takeWords(field.value, startOf(), true); markWord(); } });
+  field.addEventListener('compositionend', () => { takeWords(field.value, startOf(), true); markWord(); });
+  ['keyup', 'click', 'focus'].forEach((k) => field.addEventListener(k, markWord));
+  field.addEventListener('blur', () => { typing = false; wordNote = null; showMarks(); });
+  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') field.blur(); });
+  tap('#ed-hyph', () => { field.value = hyphenate(field.value); typing = false; takeWords(field.value, startOf(), false); });
+  tap('#ed-wordclear', () => { wordStart = startOf(); typing = false; takeWords('', 0, false); field.value = ''; render(); });
+  tap('#ed-wordstart', () => { const k = sungNotes(piece.notes).indexOf(target()); if (k < 0) return; wordStart = k; typing = false; takeWords(fullText(), k, false); render(); });
+  tap('#ed-wordundo', () => { typing = false; $('#ed-undo').click(); });
+  tap('#ed-wordok', () => { openBox('words'); liftPad(); });
   $('#ed-dyn').addEventListener('click', (e) => {
     const b = e.target.closest('button'), t = target();
     if (!b || t === null || piece.notes[t].m === null) return;
@@ -919,7 +1069,7 @@ export function viewEditor(root, id) {
     Backspace: () => remove(), Delete: () => remove(true), Enter: () => $('#ed-bar').click(), ' ': () => $('#ed-from').click(),
     Escape: () => { if (hear) stopHear(); else if (sel !== null) { caret(span()[1] + 1); render(); } },
     0: () => enter(null), 1: () => setLength({ d: 16 }), 2: () => setLength({ d: 8 }), 4: () => setLength({ d: 4 }), 8: () => setLength({ d: 2 }), 6: () => setLength({ d: 1 }),
-    '.': () => setLength('dot'), t: () => setLength('tri'), l: () => $('#ed-tie').click(), '#': () => $('#ed-enh').click(), m: markMeasure, r: again,
+    '.': () => setLength('dot'), t: () => setLength('tri'), l: () => $('#ed-tie').click(), s: () => setArt('stacc'), v: () => setArt('accent'), '-': () => setArt('tenuto'), '#': () => $('#ed-enh').click(), m: markMeasure, r: again,
   };
   const BY_CTRL = {
     c: () => $('#ed-copyr').click(), x: () => $('#ed-cut').click(), v: paste, y: () => travel(future, history), z: (e) => (e.shiftKey ? travel(future, history) : travel(history, future)),
@@ -932,6 +1082,8 @@ export function viewEditor(root, id) {
     if ((e.key === 'Enter' || e.key === ' ') && el.closest('button, a, summary')) return;   // mit Tab angesteuerte Knöpfe bleiben bedienbar
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && k === 'c' && String(window.getSelection())) return;   // markierter Text auf der Seite
+    // Beim Liedtext gehören Buchstaben ins Textfeld, nicht als Noten ins Stück
+    if (wordsOpen && !ctrl && e.key.length === 1) { field.focus({ preventScroll: true }); return; }
     const fn = (ctrl ? BY_CTRL : BY_KEY)[k];
     const letter = !ctrl && !fn && /^[a-h]$/.test(k);
     if (!fn && !letter) return;
@@ -986,6 +1138,7 @@ export function viewEditor(root, id) {
   return () => {
     stopHear();
     tone.close();
+    if (vv) vv.removeEventListener('resize', liftPad);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', onHide);

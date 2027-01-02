@@ -4,6 +4,7 @@
 // Mitgelieferte Lieder sind gemeinfrei oder selbst geschrieben; bei eigenen Stücken steht der Hinweis wie beim Teilen.
 
 import { showAbc, shownInfo } from './concert.js';
+import { putWords } from './lyrics.js';
 import { chordsForDisplay } from './chords.js';
 import { instShift, loadSettings } from './settings.js';
 
@@ -14,7 +15,7 @@ export function viewPrint(root, env) {
   const { song } = env;
   const duet = song.duet && song.duet.voice !== 'C' ? song.duet : null;
   const settings = loadSettings();
-  let both = false, chords = settings.chords;
+  let both = false, chords = settings.chords, words = settings.words;
   const info = shownInfo(song);
   const meter = (/^M:\s*(\S+)/m.exec(song.abc) || [])[1] || '';
 
@@ -26,6 +27,7 @@ export function viewPrint(root, env) {
     <div class="panel no-print rp-tools">
       ${duet ? `<div class="seg" id="pr-voice"><button type="button" data-both="0" class="on">Nur Stimme ${esc(duet.voice)}</button><button type="button" data-both="1">Beide Stimmen</button></div>` : ''}
       ${env.hasChords ? `<button class="chip${chords ? ' on' : ''}" id="pr-chords" type="button" aria-pressed="${chords}">🎹 Akkorde</button>` : ''}
+      ${song.words ? `<button class="chip${words ? ' on' : ''}" id="pr-words" type="button" aria-pressed="${words}">💬 Liedtext</button>` : ''}
       <button class="btn" id="pr-print" type="button">🖨 Drucken / als PDF sichern</button>
       <p class="muted small">Am iPad: Drucken öffnet die Druckvorschau – dort über „Teilen“ als PDF sichern oder verschicken.</p>
       ${song.own ? '<p class="muted small">Hast du das Stück aus einem Heft abgetippt? Dann ist das Blatt nur für dich zum Üben gedacht. Gib nur weiter, was du selbst erfunden hast oder was nicht mehr geschützt ist.</p>' : ''}
@@ -40,8 +42,8 @@ export function viewPrint(root, env) {
 
   function draw() {
     $('#pr-title').textContent = both ? duet.title : song.title;
-    const abc = showAbc(chordsForDisplay(both ? duet.abc : song.abc,
-      { show: chords, steps: song.clef ? 0 : instShift(), notation: settings.notation }));
+    const abc = putWords(showAbc(chordsForDisplay(both ? duet.abc : song.abc,
+      { show: chords, steps: song.clef ? 0 : instShift(), notation: settings.notation })), words ? song.words : null);
     const el = $('#pr-notes');
     el.innerHTML = '';
     window.ABCJS.renderAbc(el, abc, {
@@ -62,6 +64,12 @@ export function viewPrint(root, env) {
     chords = !chords;   // nur für dieses Blatt, die Einstellung bleibt
     e.currentTarget.classList.toggle('on', chords);
     e.currentTarget.setAttribute('aria-pressed', String(chords));
+    draw();
+  });
+  if ($('#pr-words')) $('#pr-words').addEventListener('click', (e) => {   // nur für dieses Blatt (seit 0.109.0)
+    words = !words;
+    e.currentTarget.classList.toggle('on', words);
+    e.currentTarget.setAttribute('aria-pressed', String(words));
     draw();
   });
   $('#pr-print').addEventListener('click', () => window.print());
