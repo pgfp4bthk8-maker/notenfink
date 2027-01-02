@@ -44,6 +44,7 @@ export const NEAR_ONSET = 1.5, NEAR_COVER = 0.6, NEAR_CENTS = 50;
 // [{ start, end (ms ab Musikbeginn), midi (notiert) | null bei Pause, elements: [SVG-Elemente] }]
 // Haltebögen: Die Fortsetzung gehört zur ersten Note (eine Note, ein Ton).
 // opts.isTieEnd(e): ist dieses Ereignis das Ende eines Haltebogens? (Der Player fragt dafür abcjs.)
+// opts.isShort(e): Punkt oder Dach über der Note (Staccato, Marcato; seit 0.109.0) → Ziel mit short, die Länge zählt nicht.
 // opts.measureWholes: Taktlänge in ganzen Noten (6/8 → 0.75), für die Dauer der letzten Note.
 // opts.durationWholes(e): Dauer eines Ereignisses in ganzen Noten (für die letzte Note/Pause).
 export function buildTargets(noteTimings, opts = {}) {
@@ -64,7 +65,7 @@ export function buildTargets(noteTimings, opts = {}) {
     const prev = out[out.length - 1];
     if (pitches.length) {
       out.push({ start: e.milliseconds, end, midi: pitches[pitches.length - 1].pitch, elements: els,
-        prevStart: prev ? prev.start : null, prevMidi: prev ? prev.midi : null });
+        prevStart: prev ? prev.start : null, prevMidi: prev ? prev.midi : null, ...(opts.isShort && opts.isShort(e) ? { short: true } : {}) });
     } else if (prev && prev.midi != null && isTieEnd(e)) {
       prev.end = end;                              // Haltebogen: vorige Note wird länger
       prev.elements = prev.elements.concat(els);   // und beide Notenköpfe werden gemeinsam gefärbt
@@ -166,7 +167,8 @@ export function judgeNote(target, frames, level, cents = centsFor(level)) {
   }
 
   // Cello gezupft (seit 0.45.0): Der Ton klingt von selbst aus – Einsatz und Tonhöhe reichen, die Länge zählt nicht
-  if (target.pizz) return { ok: true, reason: 'ok', onset };
+  // Ebenso Staccato und Marcato (seit 0.109.0): Kurz ist dort richtig
+  if (target.pizz || target.short) return { ok: true, reason: 'ok', onset };
 
   // Länge: ab dem Einsatz so lange, wie die Note dauert – reicht der richtige Ton lange genug?
   // Am Ende etwas Luft lassen: Vor der nächsten Note setzt man kurz ab (Zunge).

@@ -3,6 +3,7 @@
 
 import { openScore, listVoices, readVoice, adaptPiece } from './musicxml.js';
 import { readTab, scoreDoc } from './score-import.js';
+import { putWords } from './lyrics.js';
 import { pieceAbc, isBar, keyById, keyRange, trebleKind } from './pieces.js';
 import { cleanPiece, addShared } from './share.js';
 import { rawNoteName } from './pitch.js';
@@ -84,8 +85,9 @@ export function viewImport(root, env) {
         ${warnings.length ? `<details class="im-warn" open><summary>Bitte beachten (${warnings.length})</summary><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
         <div class="sheet"><div id="im-notes"></div></div>
         <div class="btn-row"><button class="play" id="im-take" type="button">Übernehmen</button><button class="btn" id="im-cancel" type="button">Abbrechen</button></div>` : ''}`;
-    if (result) window.ABCJS.renderAbc($('#im-notes'), pieceAbc(result).abc, { responsive: 'resize', staffwidth: 740,
-      wrap: { minSpacing: 1.5, maxSpacing: 2.4, preferredMeasuresPerLine: 4 }, format: { gchordfont: 'Helvetica 14 bold' } });
+    const out = result && pieceAbc(result);
+    if (result) window.ABCJS.renderAbc($('#im-notes'), putWords(out.abc, out.words), { responsive: 'resize', staffwidth: 740,
+      wrap: { minSpacing: 1.5, maxSpacing: 2.4, preferredMeasuresPerLine: 4 }, format: { gchordfont: 'Helvetica 14 bold', vocalfont: 'Helvetica 13' } });
   }
 
   // TAB lesen (auch aus einer Textdatei); scroll = Ergebnis ins Bild holen

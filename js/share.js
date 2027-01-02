@@ -4,7 +4,7 @@
 // Die Datei enthält nur die Noten: keine Profile, Namen, Sterne oder Aufnahmen.
 
 import { getState, mutate, addPiece } from './store.js';
-import { METERS, PIECE_KEYS, normalizePiece, isBar, cleanDyn, trebleKind } from './pieces.js';
+import { METERS, PIECE_KEYS, normalizePiece, isBar, cleanDyn, cleanArt, cleanLy, trebleKind } from './pieces.js';
 import { parseChord } from './chords.js';
 
 // Eigenes Kennzeichen statt 'notenfink': sonst hielten ältere Versionen die Datei beim Einspielen für eine Sicherung
@@ -27,7 +27,7 @@ function cleanNote(x) {
   if (x.m !== null && x.tie === true) n.tie = true;
   if (x.m !== null && (x.sp === 'sharp' || x.sp === 'flat')) n.sp = x.sp;
   if (typeof x.ch === 'string' && x.ch.length <= 16 && parseChord(x.ch)) n.ch = x.ch;
-  return { ...n, ...cleanDyn(x) };   // Lautstärke-Zeichen (seit 0.92.0)
+  return { ...n, ...cleanDyn(x), ...cleanArt(x), ...cleanLy(x) };   // Lautstärke (seit 0.92.0), Artikulation und Liedtext (seit 0.109.0)
 }
 
 /** Nur die Noten eines Stücks, streng geprüft (die Datei kann von jedem kommen). null = nicht lesbar */
@@ -44,6 +44,7 @@ export function cleanPiece(raw) {
   const out = { title: cleanTitle(p.title) || 'Ohne Titel', meter: p.meter, key: p.key, qpm: p.qpm, pickup: p.pickup, notes };
   if (p.clef) out.clef = p.clef;
   if (p.pizz) out.pizz = true;
+  if (p.more) out.more = p.more.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028-\u202e]/g, ' ');
   return out;
 }
 

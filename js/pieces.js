@@ -12,6 +12,7 @@
 //          d  = Länge in Sechzehnteln (16 Ganze, 12 punktierte Halbe, 8 Halbe, 6, 4 Viertel, 3, 2 Achtel, 1)
 //          tie = Haltebogen zur nächsten Note, sp = 'sharp' | 'flat' (Schreibweise schwarzer Tasten),
 //          ch = Akkordsymbol (notiert, z. B. 'G7'), tri = Triolen-Note (seit 0.11.0, siehe tripletGroups)
+//          art = Artikulation (seit 0.109.0): Liste aus ARTS, ly = Silbe darunter ('Al-' = Wort geht weiter, '_' = Ton weiter halten)
 //          { bar: true } = Taktstrich, vom Nutzer gesetzt (seit 0.12.0, freiwillig; siehe pieceAbc)
 //          Seit 0.64.0 (Wiederholungen und Sprünge, docs/plan-wiederholungen.md) darf er mehr tragen, alles optional:
 //            kind  = Art des Strichs: '|:' ':|' ':|:' '||' '|]' (fehlt = einfacher Strich)
@@ -25,12 +26,14 @@
 //   clef   'bass' = Bassschlüssel (seit 0.67.0, docs/plan-bassschluessel-editor.md): Töne in m stehen dann KLINGEND
 //          (Cello, Euphonium, Posaune im Bassschlüssel lesen klingend). Fehlt = Violinschlüssel (notiert wie im Heft,
 //          bei der Trompete in B). Wird beim Anlegen nach dem Instrument festgelegt und danach nicht mehr geändert.
+//   more   Liedtext, für den noch Noten fehlen (seit 0.109.0)
 //   pizz   true = gezupft (seit 0.67.0, nur fürs Cello: „pizz.“ über den Noten, Bewertung nur Einsatz und Tonhöhe)
 // Alle Felder werden robust gelesen: Fehlendes bekommt einen Standardwert (Regel 4).
 
 import { rawNoteName } from './pitch.js';
 import { inst } from './settings.js';
 import { JUMPS, WITH_REPEAT } from './jumps.js';
+import { cleanSyllable } from './lyrics.js';
 
 const LETTERS = 'CDEFGAB';
 const STEP = [0, 2, 4, 5, 7, 9, 11];
@@ -99,6 +102,7 @@ export function normalizePiece(p) {
   out.qpm = Number.isFinite(out.qpm) ? Math.min(200, Math.max(30, Math.round(out.qpm))) : n.qpm;
   out.pickup = pickupChoices(out.meter).some((c) => c.d === out.pickup) ? out.pickup : 0;
   if (out.clef !== 'bass' && !trebleKind(out.clef)) delete out.clef;
+  if (typeof out.more !== 'string' || !out.more.trim()) delete out.more; else out.more = out.more.slice(0, 4000);
   out.pizz = out.clef === 'bass' && out.pizz === true;
   if (!out.pizz) delete out.pizz;
   out.notes = Array.isArray(out.notes) ? out.notes.filter((x) => isBar(x) || (x && Number.isFinite(x.d) && x.d > 0))
@@ -137,6 +141,23 @@ export function cleanDyn(x) {
   if (x.hpEnd === true) out.hpEnd = true;
   return out;
 }
+// Artikulation an einer Note (seit 0.109.0). abc = Zeichen in ABC (den Punkt kennt abcjs nur als „.“), short = klingt kürzer:
+// Die Bewertung zählt dann nur Einsatz und Tonhöhe. at 'end' = gehört bei einer geteilten Note ans Ende.
+export const ARTS = [
+  { id: 'stacc', abc: '.', name: 'Staccato', say: 'kurz', short: true },
+  { id: 'tenuto', abc: '!tenuto!', name: 'Tenuto', say: 'breit' },
+  { id: 'accent', abc: '!accent!', name: 'Akzent', say: 'betont' },
+  { id: 'marcato', abc: '!marcato!', name: 'Marcato', say: 'stark betont', short: true },
+  { id: 'fermata', abc: '!fermata!', name: 'Fermate', say: 'lange aushalten', at: 'end' },
+  { id: 'breath', abc: '!breath!', name: 'Atemzeichen', say: 'danach Luft holen', at: 'end' },
+];
+/** Zeichen einer Note in fester Reihenfolge (robust gelesen) */
+export const artsOf = (x) => (x && !isBar(x) && x.m != null && Array.isArray(x.art) ? ARTS.filter((a) => x.art.includes(a.id)).map((a) => a.id) : []);
+export const cleanArt = (x) => { const a = artsOf(x); return a.length ? { art: a } : {}; };
+export const cleanLy = (x) => { const s = x && !isBar(x) && x.m != null ? cleanSyllable(x.ly) : ''; return s ? { ly: s } : {}; };
+// ABC der Zeichen für den ersten bzw. letzten Teil einer geteilten Note; abcjs zeichnet das erste Zeichen am nächsten an der Note
+const artText = (x, first, last) => { const has = artsOf(x); return ARTS.filter((a) => has.includes(a.id) && (a.at === 'end' ? last : first)).map((a) => a.abc).join(''); };
+
 /** Gabeln eines Stücks: [{ from, to, kind }] (Indizes in notes) */
 export function hairpins(notes) {
   const at = notes.map((x, i) => i).filter((i) => !isBar(notes[i]) && notes[i].m != null);
@@ -330,13 +351,16 @@ export function pieceAbc(piece, { chordText = String } = {}) {
   };
   // Text einer Note (oder eines Teils davon) mit Akkord, Vorzeichen, Länge und Haltebogen
   const marks = dynMarks(p.notes), bow = bows(p.notes);
+  const words = [];                       // je geschriebener Note die Silbe darunter, null = Pause (putWords in js/lyrics.js)
   const noteText = (n, len, first, tieOut, last, idx) => {
     let txt = first && bow.start.has(idx) ? '(' : '';
     if (first && pendDeco) { txt += pendDeco; pendDeco = ''; }
     if (first && n.ch) txt += `"${chordText(n.ch).replace(/"/g, '')}"`;
     const before = tied;
     tied = null;
-    if (first && marks.has(p.notes.indexOf(n))) txt += marks.get(p.notes.indexOf(n));
+    if (first && marks.has(idx)) txt += marks.get(idx);
+    words.push(n.m === null ? null : (first && !before && cleanLy(n).ly) || '');
+    txt += artText(n, first, last);
     if (n.m === null) return txt + 'z' + (len === 1 ? '' : len);
     const s = spell(n.m, p.key, n.sp);
     const k = `${s.L}:${Math.floor((n.m - s.a) / 12)}`;
@@ -441,7 +465,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
     if (lastIdx < 0) body = `${body.replace(/[|:\s]+$/, '')} x${p.pickup || bar}`.trim();   // leeres Notensystem
     abc = `${header}${body} |]`;
   }
-  return { abc, map, bars, open, long, loose, manual, bad };
+  return { abc, map, bars, open, long, loose, manual, bad, words: words.some(Boolean) ? words : null };
 }
 
 // Stück → „Lied“ für die Üben-Ansicht. opts.cello: gezupfte Stücke mit „pizz.“ und pizz-Bewertung (nur beim Cello)
@@ -449,7 +473,8 @@ export function pieceSong(piece, opts = {}) {
   const p = normalizePiece(piece);
   const key = keyById(p.key);
   const midis = p.notes.filter((n) => !isBar(n) && n.m !== null).map((n) => n.m);
-  const abc = pieceAbc(p).abc;
+  const { abc, words } = pieceAbc(p);
+  const arts = ARTS.filter((a) => p.notes.some((n) => artsOf(n).includes(a.id))).map((a) => a.id);
   const pizz = !!p.pizz && !!opts.cello && midis.length > 0;
   return {
     id: `st-${p.id}`, title: p.title.trim() || 'Ohne Titel', group: 'eigene', qpm: p.qpm,
@@ -458,6 +483,7 @@ export function pieceSong(piece, opts = {}) {
     range: midis.length ? `${rawNoteName(Math.min(...midis))} – ${rawNoteName(Math.max(...midis))}` : '–',
     source: 'Eigenes Stück – nur auf diesem Gerät gespeichert',
     check: false, abc: pizz ? abc.replace(/^(K:[^\n]*\n[\s|:]*)/m, '$1"^pizz."') : abc, own: p.id, empty: !midis.length,
+    ...(words ? { words } : {}), ...(arts.length ? { arts } : {}),
     ...(pizz ? { pizz: true } : {}), ...(p.clef ? { clef: p.clef } : {}),
   };
 }

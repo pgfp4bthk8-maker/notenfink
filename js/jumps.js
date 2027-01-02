@@ -184,7 +184,7 @@ export function patchTimer(tc, plan) {
   return tc;
 }
 
-const LOUD = /^!(?:pp|p|mp|mf|f|ff|(?:crescendo|diminuendo)[()])!$/;
+const LOUD = /^!(?:tenuto|accent|pp|p|mp|mf|f|ff|(?:crescendo|diminuendo)[()])!$/;
 
 /** Ausgeschriebene Fassung (Takte in Spielreihenfolge, ohne Zeichen) – nur zum Abspielen. Ohne Sprünge: unverändert. */
 export function unrollAbc(abc, range) {

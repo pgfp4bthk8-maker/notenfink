@@ -9,6 +9,7 @@ import { inst, instShift } from './settings.js';
 import { showAbc } from './concert.js';
 import { buildTargets, judgeNote, followLag, averageLag, LEVELS, centsFor } from './judge.js';
 import { createBeatMarks, withBeatSpace, beatSpaceMissing, BEAT_PADDING } from './beatmarks.js';
+import { putWords } from './lyrics.js';
 import { withNoteMarks, smallMarks, HOLES_FONT } from './notemarks.js';
 import { createCatcher } from './blitz.js';
 import { concertHall } from './orchestra.js';
@@ -75,7 +76,8 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   // Intern (Bewertung, Griffe, Antippen) bleibt alles in B-Notation – deshalb rechnet audioSetup() die Tonhöhen zurück.
   // opts.mixed (seit 0.47.0): zwei Instrumente im Duett – das ABC bringt Schlüssel und Klang je Stimme schon mit
   const shift = opts.mixed ? 0 : instShift();
-  const shown = opts.mixed ? opts.abc : showAbc(opts.abc || song.abc);
+  // opts.words (seit 0.109.0): Liedtext eines eigenen Stücks, eine Silbe je geschriebener Note
+  const shown = putWords(opts.mixed ? opts.abc : showAbc(opts.abc || song.abc), opts.words);
   const abc = opts.marks ? withNoteMarks(shown, opts.marks, shift) : shown;
   // Mit Zählzeiten: mehr Platz zwischen den Zeilen; reicht er unter sehr tiefen Tönen nicht, einmal neu zeichnen
   // Gitarre (seit 0.53.0): opts.tab = Tabulatur unter den Noten (abcjs zeichnet sie selbst; notierte Tonhöhen,
@@ -107,8 +109,10 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const timing = (tc) => (jplan ? patchTimer(tc, jplan) : tc);
   let unrolled = null;
   const playVisual = () => {
-    if (!jplan) return visual;
-    if (!unrolled) unrolled = ABCJS.renderAbc('*', unrollAbc(drawnAbc))[0];
+    // Marcato kennt abcjs beim Abspielen nicht: klingt als Akzent und kurz (seit 0.109.0)
+    const strong = /!marcato!/.test(drawnAbc);
+    if (!jplan && !strong) return visual;
+    if (!unrolled) unrolled = ABCJS.renderAbc('*', unrollAbc(drawnAbc.replace(/\.?((?:![^!\n]*!)*)!marcato!/g, '.$1!accent!')))[0];
     return unrolled;
   };
   // nur Berechnung: liefert die Tonhöhen (midiPitches) für die Bewertung, spielt nichts ab.
@@ -169,6 +173,7 @@ export function createPlayer(el, song, hooks = {}, opts = {}) {
   const targetOpts = {
     measureWholes: meter.num / meter.den,
     isTieEnd: (e) => { const a = elemAt(e); return !!(a && a.pitches && a.pitches.some((p) => p.endTie)); },
+    isShort: (e) => { const a = elemAt(e); return !!(a && a.decoration && a.decoration.some((d) => d === 'staccato' || d === 'marcato')); },   // seit 0.109.0
     durationWholes: (e) => { const a = elemAt(e); return a ? a.duration : 0; },
   };
 
@@ -657,6 +662,7 @@ function simPlan(targets, musicAt, simErrors) {
   const last = targets.length ? targets[targets.length - 1].end : 1;
   return targets.map((tg, i) => {
     const n = { at: musicAt + tg.start, dur: tg.end - tg.start, midi: tg.midi, pizz: !!tg.pizz };
+    if (tg.short) n.dur *= 0.5;   // Staccato (seit 0.109.0)
     if (simErrors === 'tief') { if (n.midi != null) n.midi -= 0.4; }
     else if (simErrors === 'schief') { if (n.midi != null) n.midi += i % 2 ? 0.65 : -0.65; }   // Anfänger auf der Flöte (seit 0.71.1)
     else if (simErrors === 'spaet') { n.at += 260 + 300 * tg.start / last + (i % 3 - 1) * 40; n.dur = Math.max(60, n.dur - 60); }

@@ -44,6 +44,9 @@ export function barLabel(map, i) {
   return n === 0 ? 'Auftakt' : `Takt ${n}`;
 }
 
+/** Liedtext (Silbe je geschriebener Note, null = Pause) für Takt a … b (Index ab 0, seit 0.109.0) */
+export const excerptWords = (words, map, a, b) => (words && map.measures[a] && map.measures[b] ? words.slice(map.measures[a].first, map.measures[b].last + 1) : null);
+
 export const measureOfNote = (map, idx) => map.measures.findIndex((m) => idx >= m.first && idx <= m.last);
 
 /** Ausschnitt Takt a … b (Index ab 0) als eigenes ABC.

@@ -59,14 +59,97 @@ const T = {
 export const hasLyrics = (id) => !!T[id];
 
 // Noten einer ABC-Zeile: [{ tie }] – ohne Akkorde, Verzierungen und Felder
+const bare = (line) => line.replace(/"[^"]*"/g, '').replace(/![^!]*!/g, '').replace(/\[[A-Za-z]:[^\]]*\]/g, '');
 function notesOf(line) {
-  const s = line.replace(/"[^"]*"/g, '').replace(/![^!]*!/g, '').replace(/\[[A-Za-z]:[^\]]*\]/g, '');
+  const s = bare(line);
   const out = [], re = /[_^=]*[A-Ga-g][,']*[\d/]*([<>]*)(-?)/g;
   let m;
   while ((m = re.exec(s))) out.push({ tie: !!m[2] });
   return out;
 }
 const isMusic = (l) => l.trim() && !/^([A-Za-z]:|%)/.test(l);
+
+// ---------- Text unter eigenen Stücken (seit 0.109.0, docs/plan-noteneditor.md) ----------
+/** Eine Silbe robust lesen: 'Al-' = das Wort geht weiter, '_' = Ton weiter halten, '' = kein Text. ~ steht für ein Leerzeichen */
+export function cleanSyllable(s) {
+  if (typeof s !== 'string') return '';
+  if (s.trim() === '_') return '_';
+  const t = tidy(s);
+  return LETTER.test(t) ? t : '';
+}
+const LETTER = /[\p{L}\p{N}]/u;
+function tidy(s) {
+  const t = s.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e]/g, ' ').trim();
+  const body = t.replace(/[-_*|%\\]/g, '').replace(/&/g, '+').replace(/^[\s~]+|[\s~]+$/g, '').replace(/[\s~]+/g, '~').slice(0, 24);
+  return body ? body + (/-$/.test(t) ? '-' : '') : '';
+}
+/** Getippter Text → Silben: Leerzeichen = nächstes Wort, - = nächste Silbe, _ = Ton weiter halten, * = Note ohne Text */
+export function splitWords(text) {
+  const out = [];
+  for (const m of String(text).matchAll(/([^\s\-_*]+)(-?)|([_*])/g)) {
+    if (m[3]) { out.push(m[3] === '_' ? '_' : ''); continue; }
+    const s = tidy(m[1] + m[2]);
+    if (!s) continue;
+    // Einzelne Satzzeichen („ – “) bekommen keine eigene Note
+    if (!LETTER.test(s)) { const k = out.length - 1; if (k >= 0 && out[k] && out[k] !== '_' && !/-$/.test(out[k])) out[k] = cleanSyllable(`${out[k]}~${s}`); continue; }
+    out.push(s);
+  }
+  return out;
+}
+/** Silben → Text zum Bearbeiten */
+export const joinWords = (list) => list.map((s, i) => { const t = s || '*'; return /-$/.test(t) && list[i + 1] && list[i + 1] !== '_' ? t : `${t} `; }).join('').trim();
+
+// Silben trennen nach Regel: vor dem letzten Mitlaut, ch/sch/ck/ph/th bleiben zusammen. Trifft nicht jedes Wort,
+// Vorsilben und zusammengesetzte Wörter kennt die Regel nicht – der Nutzer bessert die Striche nach.
+const UNIT = /sch|ch|ck|ph|th|qu|./g, NUCLEUS = /äu|au|ei|eu|ai|ie|ee|aa|oo|ey|ay|[aeiouäöüy]/y;
+const ONSET = /^(?:[bdfgkpt]r|[bfgkp]l|kn|gn|zw|sch[lmnrw])$/;
+function splitWord(word) {
+  const w = word.toLowerCase(), nuclei = [];
+  for (let i = 0; i < w.length;) {
+    NUCLEUS.lastIndex = i;
+    const m = !(w[i] === 'y' && i === 0) && !(w[i] === 'u' && w[i - 1] === 'q') && NUCLEUS.exec(w);
+    if (m) { nuclei.push([i, i + m[0].length]); i += m[0].length; } else i++;
+  }
+  const cuts = [];
+  for (let k = 1; k < nuclei.length; k++) {
+    const a = nuclei[k - 1][1], b = nuclei[k][0], units = w.slice(a, b).match(UNIT) || [];
+    const n = units.length, two = n > 1 && ONSET.test(units[n - 2] + units[n - 1]);
+    cuts.push(b - (two ? units[n - 2].length + units[n - 1].length : n ? units[n - 1].length : 0));
+  }
+  return [0, ...cuts].map((c, i) => word.slice(c, cuts[i])).join('-');
+}
+/** Alle Wörter ohne Trennstrich in Silben zerlegen */
+export const hyphenate = (text) => String(text).replace(/[^\s*_]+/g, (w) => (w.includes('-') ? w : w.replace(/[\p{L}]+/gu, splitWord)));
+
+/** Silben unter die Noten schreiben. words: je geschriebener Note eine Silbe ('' = keine), null = Pause */
+export function putWords(abc, words) {
+  if (!words || !words.some(Boolean)) return abc;
+  let k = 0;
+  const out = [];
+  for (const line of abc.split('\n')) {
+    out.push(line);
+    if (!isMusic(line)) continue;
+    const row = [];
+    let rests = 0, some = false;
+    for (let n = notesOf(line).length + (bare(line).match(/z/g) || []).length; n > 0; n--) {
+      const w = words[k++];
+      if (w === null) { rests++; continue; }
+      // Achtung: abcjs gibt ein „_“ auch einer Pause. Stehen Pausen vor einer Note ohne Silbe, bekommt jede ihr eigenes
+      if (!w || w === '_') for (let i = 0; i <= rests; i++) row.push('_'); else { row.push(w); some = true; }
+      rests = 0;
+    }
+    if (some) out.push(`w: ${row.join(' ').replace(/- /g, '-').replace(/-(?=_)/g, '- ')}`);
+  }
+  return out.join('\n');
+}
+/** Verschiebung durch die eingefügten Zeilen: Stelle im ABC ohne Text → Stelle mit Text */
+export function wordShift(plain, withText) {
+  const add = [];   // [Stelle, Länge]
+  const a = plain.split('\n'), b = withText.split('\n');
+  let pos = 0, j = 0;
+  a.forEach((line) => { j++; pos += line.length + 1; while (j < b.length && /^w:/.test(b[j])) { add.push([pos, b[j].length + 1]); j++; } });
+  return (c) => c + add.reduce((s, [at, n]) => s + (c >= at ? n : 0), 0);
+}
 
 /** Text einer Strophe unter die Noten schreiben (w:-Zeilen). id = Lied-Id aus songs.js */
 export function withLyrics(abc, id) {

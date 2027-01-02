@@ -1,7 +1,7 @@
 // Rechenkern des Noten-Editors (seit 0.108.0, docs/plan-noteneditor.md): Noten schieben, Länge ändern, kopieren, einfügen,
 // Töne über Buchstaben finden. Keine Oberfläche – js/editor.js ruft das auf, prüfen lässt es sich mit Zufallsstücken.
 
-import { isBar, keyById, spell, barLength } from './pieces.js';
+import { isBar, keyById, spell, barLength, artsOf, cleanLy } from './pieces.js';
 
 const STEP = [0, 2, 4, 5, 7, 9, 11];
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -76,6 +76,43 @@ export function cutOut(piece, lo, hi) {
   const n = piece.notes, items = clone(n.slice(lo, hi + 1));
   const len = items.reduce((s, x) => s + len48(x), 0), bar = barLength(piece.meter) * 3;
   return { items, clef: piece.clef || '', full: n.some(isBar) && len > 0 && len % bar === 0 && (lo === 0 || isBar(n[lo - 1])) && (hi === n.length - 1 || isBar(n[hi + 1])) };
+}
+
+/** Noten, unter denen eine Silbe stehen kann: keine Pausen, nicht das Ende eines Haltebogens (seit 0.109.0) */
+export function sungNotes(notes) {
+  const out = [];
+  let prev = null;
+  notes.forEach((x, i) => {
+    if (isBar(x)) return;
+    if (x.m !== null && !(prev && prev.tie && prev.m === x.m)) out.push(i);
+    prev = x;
+  });
+  return out;
+}
+/** Liedtext lesen: { start (Stelle in sungNotes, an der er beginnt), list (Silben ab dort) } */
+export function readWords(notes) {
+  const all = sungNotes(notes).map((i) => cleanLy(notes[i]).ly || '');
+  const start = Math.max(0, all.findIndex(Boolean));
+  let end = all.length;
+  while (end > start && !all[end - 1]) end--;
+  return { start, list: all.slice(start, end) };
+}
+/** Silben ab Stelle start unter die Noten schreiben (ändert notes), alles andere verliert seinen Text. → Silben ohne Note */
+export function writeWords(notes, start, list) {
+  const at = sungNotes(notes);
+  notes.forEach((x) => { delete x.ly; });
+  list.slice(0, Math.max(0, at.length - start)).forEach((s, k) => { if (s) notes[at[start + k]].ly = s; });
+  return list.slice(Math.max(0, at.length - start));
+}
+/** Artikulation an allen Tönen in lo … hi an oder aus (an, wenn sie nicht schon alle haben); Akzent und Marcato schließen sich aus */
+export function toggleArt(notes, lo, hi, id) {
+  const list = notes.slice(lo, hi + 1).filter((x) => !isBar(x) && x.m !== null);
+  const on = !list.every((x) => artsOf(x).includes(id)), other = { accent: 'marcato', marcato: 'accent' }[id];
+  list.forEach((x) => {
+    const a = artsOf(x).filter((k) => k !== id && !(on && k === other));
+    if (on) a.push(id);
+    if (a.length) x.art = a; else delete x.art;
+  });
 }
 
 /** Kopiertes an Stelle at einsetzen: → { notes, from, to (Stelle dahinter) } oder null, wenn Töne nicht auf die Klaviatur passen */

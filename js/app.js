@@ -43,10 +43,10 @@ import { viewInstrument, instGameTitle, instGameHref, partsId, aboutTitle } from
 import { mapHtml, wireMap } from './path-map.js';
 import { CONDUCT_MODES, FIGURES } from './conduct.js';
 import { startConductor, viewConductor, conductTitle, conductHref, conductStars } from './conductor.js';
-import { viewSigns, signTitle, loudTip, SIGN_QUIZ } from './signs.js';
+import { viewSigns, signTitle, loudTip, artTip, SIGN_QUIZ } from './signs.js';
 import { attachPatternPlay } from './pattern-play.js';
 import { MARK_MODES, MARK_LABEL } from './notemarks.js';
-import { measureMap, measureOfNote, excerptAbc, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
+import { measureMap, measureOfNote, excerptAbc, excerptWords, barLabel, LADDER_STEP, LADDER_SHARE } from './loop.js';
 import { blitzId, blitzTitle } from './blitz.js';
 import { STAGES, MAX_STAGE, TYPES, syncStages, isNatural, isCello, isGuitar, isSteel, isRecorder, isKeyed, isVoice, stageConfig, stageExplain, makeExercise, exerciseId, exerciseTitle, parseExerciseId, stageExample, songStage } from './exercises.js';
 import {
@@ -96,7 +96,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.108.0';
+export const APP_VERSION = '0.109.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -948,7 +948,7 @@ function earHome(p, d) {
     </section>
     <section>
       <h2>${finchSvg(30, 'happy')} Musikzeichen</h2>
-      <div class="cards"><a class="card ex" href="#/zeichen"><span class="card-title">🎼 Zeichen verstehen</span><span class="card-meta">Piano, Forte, Crescendo und Notenschlüssel</span></a>
+      <div class="cards"><a class="card ex" href="#/zeichen"><span class="card-title">🎼 Zeichen verstehen</span><span class="card-meta">Laut und leise, Staccato, Akzent und Notenschlüssel</span></a>
         <a class="card ex" href="#/zeichen/quiz"><span class="card-title">❓ Zeichen-Quiz</span><span class="card-meta">Acht Fragen zum Sehen und Hören</span>${starsHtml(songResult(d, p.id, SIGN_QUIZ).stars || 0)}</a>
         <a class="card ex" href="#/dirigent"><span class="card-title">🪄 Der Dirigent</span><span class="card-meta">Schlagfiguren lernen und dem Taktstock folgen${conductStars(d, p.id) ? ` · ${starNum(conductStars(d, p.id))} von 18 ★` : ''}</span></a></div>
     </section>
@@ -1452,7 +1452,7 @@ function viewSong(id) {
   const orchFrom = orchOk ? orchSource(id) : null;
   const orchKey = base.duet ? base.duet.id : id;   // Übe-Art merken: bei Duetten je Stück, sonst je Lied
   const orch = !loop && orchOk && duetModeOf.get(orchKey) === 'orchester' ? orchOk : null;
-  const song = orch ? { ...base, abc: introAbc(base.abc, orch, isGuitar() && loadSettings().guitarTab) } : loop ? { ...base, abc: part, title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
+  const song = orch ? { ...base, abc: introAbc(base.abc, orch, isGuitar() && loadSettings().guitarTab) } : loop ? { ...base, abc: part, words: excerptWords(base.words, bmap, loop.a - 1, loop.b - 1), title: `${base.title} · ${barLabel(bmap, loop.a - 1)}${loop.b > loop.a ? ` bis ${barLabel(bmap, loop.b - 1).replace('Takt ', '')}` : ''}` } : base;
   const simQ = simMode() ? `&sim${simMode() === 'ok' ? '' : `=${simMode()}`}` : '';
   const ex = song.exercise || null;   // erzeugte Übung: { stage, type, tip }
   // Zweistimmig (seit 0.39.0): „Allein“ = nur die eigene Stimme, wie jedes Lied (Zuhören, Sterne, Stelle üben …).
@@ -1599,6 +1599,7 @@ function viewSong(id) {
         ${sw('wait', waitOf.get(id), '🐢 Warte-Modus', 'Es geht erst weiter, wenn der Ton stimmt', both || bassView || orch)}
         ${sw('tapmode', tapOf.get(id), '👆 Tippen', 'Nur den Rhythmus, mit dem Finger auf dem Bildschirm', both || bassView || orch)}
         ${hasChords ? sw('chords', settings.chords, isGuitar() ? '🎸 Akkorde' : '🎹 Akkorde', isGuitar() ? 'Über den Noten, antippen zeigt den Griff' : 'Über den Noten, fürs Klavier') : ''}
+        ${base.words ? sw('words', settings.words, '💬 Liedtext', 'Silben unter den Noten') : ''}
         ${isGuitar() && !both ? sw('tab', settings.guitarTab, '🎼 Tabulatur', 'Saite und Bund unter den Noten') : ''}
         ${dmode === 'zusammen' || bassView ? '' : sw('phones', settings.phones, '🎧 Kopfhörer', 'Begleitung und Klick im Kopfhörer, die App hört dir zu')}
       </div>
@@ -1631,7 +1632,7 @@ function viewSong(id) {
       ${ex ? `<p class="ex-tip">💡 ${esc(ex.tip)}</p>` : ''}
       ${loop ? `<p class="ex-tip">🔁 <b>Tempo-Treppe:</b> Die Stelle läuft immer wieder. Klappt ein Durchgang (fast alles grün), wird es ${LADDER_STEP} % schneller – bis zum Zieltempo. „■ Stopp“ hält an.</p>` : ''}
       ${isHorn() && duet && duet.voice === 'A' && !loop && !withOthers ? `<p class="ex-tip">📯 Liegt dir das zu hoch? Die zweite Stimme ist tiefer: <a href="#/lied/${esc(duet.id)}-b${simQ ? `?${simQ.slice(1)}` : ''}">Stimme B spielen</a></p>` : ''}
-      ${loudTip(song.abc)}
+      ${loudTip(song.abc)}${artTip(song.arts)}
       ${freshTip}
     </div>
     <main class="sheet${both ? ` duet duet-own-${duet.index}${dmode === 'mit' ? ' duet-mit' : ''}` : ''}"><div id="notes"></div></main>
@@ -1923,6 +1924,7 @@ function viewSong(id) {
   }, {
     transpose: instrument.transpose, colors: colorTime(currentProfile()),
     beatMarks: settings.beatMarks,   // Zählzeiten unter den Takten (seit 0.17.0)
+    words: settings.words ? song.words : null,   // Liedtext eigener Stücke (seit 0.109.0)
     marks: (ex && ex.type === 'ton' && !isKeyed()) || both ? '' : shownMarks,   // Griffe/Namen unter den Noten (seit 0.21.0)
     tab: isGuitar() && !both && settings.guitarTab,   // Gitarre (seit 0.53.0): Tabulatur unter den Noten
     // Klavier-Akkorde in notierter Tonart (wie die Trompetennoten) – transponieren macht das Klavier selbst
@@ -2002,6 +2004,12 @@ function viewSong(id) {
   if (hasChords) $('#chords').addEventListener('click', () => {
     if (player.state === 'play' || player.state === 'loading') return;
     saveSettings({ chords: !loadSettings().chords });
+    again();
+  });
+  // Liedtext eigener Stücke ein/aus (seit 0.109.0, Einstellung des Geräts)
+  if ($('#words')) $('#words').addEventListener('click', () => {
+    if (player.state === 'play' || player.state === 'loading') return;
+    saveSettings({ words: !loadSettings().words });
     again();
   });
   // Gitarre: Tabulatur ein/aus (Einstellung des Geräts)

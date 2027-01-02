@@ -15,4 +15,13 @@
 - Zurück und Wieder vor umfassen auch Takt, Tonart und Auftakt.
 - Einstieg: Karte oben in „Lieder“ und Kachel bei „Schnell mal“ auf „Heute“.
 
-**Später möglich:** Liedtext unter den Noten, zweite Stimme, Artikulation (Staccato, Akzent).
+## Artikulation und Liedtext (0.109.0)
+
+**Nutzer-Ja 02.01.2027.** Entscheidungen von Claude Code, am Gerät zu prüfen:
+- Je Note `art` (Liste) und `ly` (Silbe). Die Silbe hängt an ihrer Note und bleibt dort, wenn davor etwas dazukommt oder wegfällt.
+- Ein Textfeld für das ganze Stück statt eines Felds je Note. Leerzeichen = nächstes Wort, `-` = nächste Silbe, `_` = Ton weiter halten, `*` = Note ohne Text. Ist der Text länger als das Stück, wartet der Rest (`more`).
+- „Silben trennen“ arbeitet nach Regeln ohne Wörterbuch (636 von 646 Wörtern der mitgelieferten Liedtexte richtig).
+- „Nochmal“ wiederholt Noten ohne Text, Kopieren und Einfügen nehmen ihn mit.
+- Staccato und Marcato: Es zählen nur Einsatz und Tonhöhe. Bei der Fermate wartet der Ball nicht.
+
+**Später möglich:** zweite Strophe, zweite Stimme.
