@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.108.0 – 02.01.2027
+
+- **Der Noten-Editor ist neu: mit Cursor.** Tippe zwischen zwei Noten, und der blaue Strich steht dort. Neue Noten kommen genau an diese Stelle.
+- **Noten markieren und ändern:** Note antippen oder mit ◀ ▶ Note für Note gehen. ▲ ▼ schieben den Ton höher und tiefer, auf Wunsch gleich eine ganze Oktave.
+- **Takte kopieren:** „Takt“ markiert den ganzen Takt, „Nochmal“ schreibt ihn gleich dahinter. Mit „Bereich“, „Kopieren“ und „Einfügen“ geht das mit beliebig vielen Noten, auch von einem Stück ins andere.
+- **Ab hier anhören:** Die App spielt ab dem Takt am Cursor oder nur die markierten Takte.
+- **Zurück und Wieder vor:** Jede Änderung lässt sich zurücknehmen und wieder herstellen, auch Takt, Tonart und Auftakt.
+- **Mit Tastatur:** Am Computer oder mit einer Tastatur am iPad gehen Pfeiltasten, Notennamen (C bis H), Längen und Kopieren direkt. Die Liste steht im Editor unter „So geht es schneller“.
+- **Leichter zu finden:** „Noten schreiben“ steht jetzt oben im Bereich „Lieder“ und auf „Heute“ bei „Schnell mal“. In „Lieder“ geht es mit einem Tipp am letzten Stück weiter.
+- Eine Taste der Klaviatur ändert die markierte Note und bleibt dort. Bisher sprang die Auswahl weiter, und der nächste Ton überschrieb die nächste Note.
+- Bögen zwischen verschiedenen Tönen sind jetzt richtige Bindebögen. Bisher konnte dadurch später im Stück ein Ton fehlen.
+
 ## 0.107.0 – 01.01.2027
 
 - **🎻 Weihnachtslieder mit Orchester:** Alle 14 Weihnachtslieder gibt es jetzt mit einem ganzen Orchester, von „Stille Nacht“ mit Harfe und Streichern bis „Jingle Bells“ mit Schlittenglocken. So geht es: Lied öffnen, „Einstellen“ antippen, „Mit Orchester“ wählen.

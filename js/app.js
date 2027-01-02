@@ -34,7 +34,7 @@ import { pianoAbc } from './piano-accomp.js';
 import { unrollAbc } from './jumps.js';
 import { attachNoteHelp } from './notehelp.js';
 import { chordsForDisplay } from './chords.js';
-import { pieceSong, newPiece, trebleKind } from './pieces.js';
+import { pieceSong, newPiece, trebleKind, isBar, keyById, normalizePiece } from './pieces.js';
 import { viewEditor } from './editor.js';
 import { EAR_TYPES, earMax, earLevelText, earSongId, earTitle } from './ear.js';
 import { viewEar } from './ear-view.js';
@@ -96,7 +96,7 @@ import { xmasSeason, newBalls, newExtras } from './xmas.js';
 import { viewReise, reiseSeason, reiseState, ORTE as REISE_ORTE } from './reise.js';
 import { viewSilvester, silvesterSeason, silvesterState, silvesterNews } from './silvester.js';
 
-export const APP_VERSION = '0.107.0';
+export const APP_VERSION = '0.108.0';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -519,7 +519,7 @@ const hashParts = () => (location.hash || '#/').slice(2).split('?')[0].split('/'
 const isTabPage = () => { const q = hashParts(); return q.length === 1 && q[0] in TAB_OF; };
 // Auf diesen Seiten steht die Leiste (nie beim Üben); der Bereich, zu dem sie gehören, ist hervorgehoben
 const navTab = (q) => (q.length === 1 && q[0] in TAB_OF ? TAB_OF[q[0]]
-  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) || q[0] === 'schlagmuster' ? 'pfad' : ['zeichen', 'dirigent'].includes(q[0]) ? 'pfad' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
+  : q[0] === 'stufe' || q[0] === 'problemtoene' || ((q[0] === 'begleiten' || q[0] === 'trommeln') && !q[1]) || q[0] === 'schlagmuster' ? 'pfad' : ['zeichen', 'dirigent'].includes(q[0]) ? 'pfad' : q[0] === 'schreiben' ? 'lieder' : ['album', 'sterne'].includes(q[0]) ? 'fink' : null);
 const nav = document.createElement('nav');
 nav.className = 'nav no-print';
 nav.setAttribute('aria-label', 'Bereiche');
@@ -646,6 +646,7 @@ function quickHtml(p, d) {
   if (!isDrums() && !isVoice()) list.push(tile('#/blitz', '⚡', 'Noten-Blitz', '20 Noten, die Uhr läuft'));
   // Schlagzeug: nur das Hör-Quiz – Nachspielen und Rhythmus-Echo brauchen ein Instrument mit Tönen
   EAR_TYPES.filter((t) => !isDrums() || t.id === 'quiz').forEach((t) => list.push(tile(`#/gehoer/${t.id}`, t.icon, esc(t.title), 'Gehör mit dem Fink')));
+  if (!isDrums()) list.splice(1, 0, tile('#/schreiben', '✏️', 'Noten schreiben', lastPiece(d) ? 'Eigene Stücke eingeben und ändern' : 'Dein erstes eigenes Stück'));
   return `<section><h2>Schnell mal</h2><div class="td-quicks">${list.join('')}</div></section>`;
 }
 function viewHome(earn = true) {
@@ -892,7 +893,7 @@ function viewSongs() {
   };
   app.innerHTML = `${tabHead(tabName('lieder'))}
     <div class="sg-filter" role="group" aria-label="Auswahl">${keys.map((k) => `<button class="chip" type="button" data-f="${k}">${FILTERS[k][0]}</button>`).join('')}</div>
-    <main class="home" id="sg-list"></main>`;
+    <main class="home">${editorEntry(d)}<div id="sg-list"></div></main>`;
   const draw = () => {
     app.querySelector('#sg-list').innerHTML = `${songFilter === 'dich' ? fitHtml(p, d) : ''}<section>${listHtml()}</section>`;
     app.querySelectorAll('[data-f]').forEach((b) => { const on = b.dataset.f === songFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
@@ -966,6 +967,31 @@ function earHome(p, d) {
 const isHorn = () => !!instrument.horn;
 const pieceVisible = (x) => (x.clef === 'bass' ? readsBass() : trebleKind(x.clef) ? x.clef === instrument.piece : !isCello());
 
+// Einstieg in den Noten-Editor (seit 0.108.0, Rückmeldung des Nutzers: war zu versteckt): Karte oben in „Lieder“, Kachel auf „Heute“
+const lastPiece = (d) => d.pieces.filter(pieceVisible).sort((a, b) => String(b.updated || b.created || '').localeCompare(String(a.updated || a.created || '')))[0] || null;
+const pieceName = (x) => String(x.title || '').trim() || 'Ohne Titel';
+function editorEntry(d) {
+  if (isDrums()) return '';
+  const last = lastPiece(d), n = d.pieces.filter(pieceVisible).length;
+  return `<div class="ed-entry"><b>✏️ Eigene Noten schreiben<small>${n ? `${n} ${n === 1 ? 'Stück' : 'Stücke'} bisher` : 'Aus dem Heft abtippen oder selbst etwas erfinden'}</small></b>
+      <a class="btn" href="#/stueck/neu">＋ Neues Stück</a>
+      ${last ? `<a class="btn" href="#/stueck/${esc(last.id)}">Weiter an „${esc(pieceName(last))}“</a>` : ''}
+      ${n > 1 ? '<a class="btn" href="#/schreiben">Alle bearbeiten</a>' : ''}</div>`;
+}
+// Seite #/schreiben: eigene Stücke, das zuletzt bearbeitete zuerst; antippen öffnet den Editor (nicht das Üben)
+function viewWrite() {
+  const d = getState(), list = d.pieces.filter(pieceVisible).sort((a, b) => String(b.updated || b.created || '').localeCompare(String(a.updated || a.created || '')));
+  if (isDrums()) { location.replace('#/lieder'); return; }
+  app.innerHTML = `<header class="bar"><a class="back" href="#/">‹</a><h1 class="bar-title">Noten schreiben</h1></header>
+    <main class="home">
+      <section><div class="cards"><a class="card add-piece" href="#/stueck/neu"><span class="card-title">＋ Neues Stück</span><span class="card-meta">Noten mit der Klaviatur eingeben</span></a>
+        <a class="card add-piece" href="#/import"><span class="card-title">🎼 Noten importieren</span><span class="card-meta">Aus Notenprogrammen, MIDI, Guitar Pro oder TAB als Text</span></a></div></section>
+      ${list.length ? `<section><h2>Weiterschreiben</h2><div class="sg-rows">${list.map((x) => { const p = normalizePiece(x), n = p.notes.filter((q) => !isBar(q)).length;
+    return `<a class="card sg-row" href="#/stueck/${esc(x.id)}"><span class="sg-text"><span class="card-title">${esc(pieceName(x))}</span><span class="card-meta">${n ? `${n} ${n === 1 ? 'Note' : 'Noten'}` : 'noch leer'} · ${esc(p.meter)}-Takt · ${esc(keyById(p.key).name)}</span></span><span aria-hidden="true">✏️</span></a>`; }).join('')}</div></section>` : ''}
+      <p class="muted small">Die Stücke bleiben nur auf diesem Gerät und in der Sicherung.</p>
+    </main>`;
+}
+
 // Eigene Stücke: Wege zum Anlegen (Bereich „Lieder“, Filter „Meine“)
 // Akkordblätter (seit 0.93.0): eigene Blätter zum Begleiten mit der Gitarre, seit 0.103.0 auch am Klavier (jedes Profil)
 const sheetCard = '<a class="card add-piece" href="#/akkordblatt"><span class="card-title">＋ Akkordblatt einfügen</span><span class="card-meta">Text mit Akkorden aus dem Internet oder ChordPro</span></a>';
@@ -979,8 +1005,6 @@ function sheetsHtml(p, d, card) {
       <span class="card-meta">${x.meter}-Takt${x.capo ? ` · Kapodaster ${x.capo}. Bund` : ''}</span></span>${p ? `<span class="sg-stars">${starsHtml(songResult(d, p.id, `${ACC_SONG_PREFIX}ab-${x.id}`).stars || 0)}</span>` : ''}</a>`).join('')}</div>${card ? `<div class="cards cs-add">${sheetCard}</div>` : ''}`;
 }
 const pieceTools = () => `<div class="cards">${isGuitar() ? sheetCard : ''}
-      <a class="card add-piece" href="#/stueck/neu"><span class="card-title">＋ Stück abtippen</span>
-        <span class="card-meta">Noten aus dem Heft eingeben – bleiben nur auf diesem Gerät</span></a>
       <a class="card add-piece" href="#/import"><span class="card-title">🎼 Noten importieren</span>
         <span class="card-meta">Aus Notenprogrammen, MIDI, Guitar Pro oder TAB als Text</span></a>
       <a class="card add-piece" href="#/teilen"><span class="card-title">📤 Teilen und einlesen</span>
@@ -995,6 +1019,9 @@ async function createPiece() {
   if (readsBass()) fresh.clef = 'bass';
   if (instrument.piece) fresh.clef = instrument.piece;
   if (isCello() && p && stageConfig(currentStage(p)).pizz) fresh.pizz = true;
+  // Ein noch leeres, unbenanntes Stück weiterverwenden, statt immer neue leere anzulegen (seit 0.108.0)
+  const blank = getState().pieces.find((x) => x.title === fresh.title && !(x.notes || []).length && (x.clef || '') === (fresh.clef || ''));
+  if (blank) { location.replace(`#/stueck/${blank.id}`); return; }
   try { await mutate((d) => { created = addPiece(d, fresh); }); } catch (e) { location.replace('#/'); return; }
   location.replace(`#/stueck/${created.id}`);
 }
@@ -2792,6 +2819,7 @@ async function route() {
   else if (parts[0] === 'lied' && parts[1]) viewSong(decodeURIComponent(parts[1]));
   else if (parts[0] === 'profile') { keepAwake(false); viewProfiles(); }
   else if (parts[0] === 'stufe' && parts[1]) { keepAwake(false); viewStage(Number(parts[1])); }
+  else if (parts[0] === 'schreiben') { keepAwake(false); viewWrite(); }
   else if (parts[0] === 'stueck' && parts[1] === 'neu') { keepAwake(false); createPiece(); }
   else if (parts[0] === 'stueck' && parts[1]) { keepAwake(false); cleanup.push(viewEditor(app, decodeURIComponent(parts[1]))); }
   else if (parts[0] === 'gehoer' && parts[1]) {

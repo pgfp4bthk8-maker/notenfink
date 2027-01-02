@@ -16,7 +16,7 @@ Maskottchen ist ein kleiner Fink, der Töne vorpfeift und bei Erfolgen zwitscher
 - **Mein Instrument, Musikzeichen und der Dirigent:** Teile, Pflege, Lautstärke, Notenschlüssel, Schlagfiguren
 - **Schlagzeug** und **Singen** mit eigenem Lernpfad, beim Singen mit Liedtext
 - **Noten importieren** (MusicXML, MIDI, Guitar Pro, TAB) und **zwei Geräte abgleichen**
-- **Eigene Stücke abtippen:** Noten über eine Bildschirm-Klaviatur eingeben, Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
+- **Eigene Noten schreiben:** Editor mit Cursor, Bildschirm-Klaviatur und Kurztasten, Takte kopieren, ab jeder Stelle anhören; Taktstriche setzt die App selbst oder prüft sie – die Stücke bleiben nur auf dem Gerät
 - **Profile, Sterne, Übe-Serie** und Wochenauswertung; Sicherung der Daten
 - **Aussehen je Profil:** verspielt, jugendlich (dunkel) oder schlicht – die Noten bleiben immer schwarz auf weiß
 - **Einzählen** und **visuelles Metronom**: Ein Ball springt im Takt von Zahl zu Zahl, und die ganze Leiste blinkt auf jedem Schlag (die Eins orange); auf Wunsch klickt es beim Einzählen hörbar
@@ -59,7 +59,7 @@ Im Repository liegen nur selbst geschriebene Übungen und gemeinfreie Melodien, 
 | `js/beatmarks.js` | Zählzeiten unter den Takten |
 | `js/intervals.js` | Intervalle erklären (Klaviatur, Zählen) |
 | `js/pieces.js` | Eigene Stücke: Datenmodell und Umwandlung in Noten |
-| `js/editor.js` | Eingabe eigener Stücke mit Bildschirm-Klaviatur |
+| `js/editor.js`, `js/edit-ops.js` | Noten-Editor für eigene Stücke: Oberfläche und Rechenkern |
 | `js/exercises.js` | Lernpfad (Stufen mit Erklärungen) und erzeugte Übungen |
 | `js/ear.js` | Gehör-Übungen: Aufgaben, Stufen, Pfiff des Finken, Erkennen und Bewerten |
 | `js/ear-view.js` | Ansicht der Gehör-Übungen |

@@ -271,6 +271,22 @@ function barSegments(p, bar48) {
 // Sechzehntel im letzten Takt), long (Namen zu langer Takte), loose (true, wenn eine Triole unvollständig ist),
 // manual (Taktstriche vom Nutzer), bad ([{ label, text, notes }] falsche Takte mit Erklärung und Noten-Indizes) }
 // chordText: Akkorde anders schreiben (Editor: H/B wie eingestellt); gespeichert und geübt wird immer englisch
+// Bindebögen (seit 0.108.0): Ein Bogen verbindet auch verschiedene Töne. Ein Haltebogen „-“ an so einer Stelle blieb in abcjs
+// offen und verschluckte später einen Ton. Kette von Noten mit Bogen → „(“ vor der ersten und „)“ hinter der letzten,
+// „-“ steht nur noch zwischen gleichen Tönen. → { start: Set, end: Set, hold: Set } (Einträge)
+function bows(notes) {
+  const list = notes.map((x, i) => ({ x, i })).filter((q) => !isBar(q.x)), start = new Set(), end = new Set(), hold = new Set();
+  let run = [];
+  list.forEach((q, k) => {
+    run.push(q);
+    const next = list[k + 1];
+    if (q.x.tie && q.x.m !== null && next && next.x.m !== null) { if (next.x.m === q.x.m) hold.add(q.i); return; }
+    if (run.some((r) => r.x.m !== run[0].x.m)) { start.add(run[0].i); end.add(run[run.length - 1].i); }
+    run = [];
+  });
+  return { start, end, hold };
+}
+
 export function pieceAbc(piece, { chordText = String } = {}) {
   const p = normalizePiece(piece);
   const key = keyById(p.key);
@@ -313,9 +329,9 @@ export function pieceAbc(piece, { chordText = String } = {}) {
     return t;
   };
   // Text einer Note (oder eines Teils davon) mit Akkord, Vorzeichen, Länge und Haltebogen
-  const marks = dynMarks(p.notes);
-  const noteText = (n, len, first, tieOut) => {
-    let txt = '';
+  const marks = dynMarks(p.notes), bow = bows(p.notes);
+  const noteText = (n, len, first, tieOut, last, idx) => {
+    let txt = first && bow.start.has(idx) ? '(' : '';
     if (first && pendDeco) { txt += pendDeco; pendDeco = ''; }
     if (first && n.ch) txt += `"${chordText(n.ch).replace(/"/g, '')}"`;
     const before = tied;
@@ -335,14 +351,13 @@ export function pieceAbc(piece, { chordText = String } = {}) {
       acc.set(k, held ? null : s.a);
     }
     if (tieOut) tied = `${k}:${s.a}`;
-    return txt + abcLetter(n.m, s) + (len === 1 ? '' : len) + (tieOut ? '-' : '');
+    return txt + abcLetter(n.m, s) + (len === 1 ? '' : len) + (last && bow.end.has(idx) ? ')' : '') + (tieOut ? '-' : '');
   };
   let lastIdx = -1;
   p.notes.forEach((n, i) => { if (!isBar(n)) lastIdx = i; });
   const endsWithBar = p.notes.length > 0 && isBar(p.notes[p.notes.length - 1]) && lastIdx >= 0;
   let curSeg = null;
   p.notes.forEach((n, idx) => {
-    const hasNext = idx < lastIdx;
     let start = -1;
     if (isBar(n)) {
       // Taktstrich vom Nutzer: Takt schließen (bei einem richtigen Abschnitt hat die App ihn schon geschlossen)
@@ -392,7 +407,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
         inGroup = g.count;
         if (!g.complete && idx + g.count < p.notes.length) loose = true;   // am Ende: wird gerade noch getippt
       }
-      body += noteText(n, n.d, true, !!n.tie && hasNext);
+      body += noteText(n, n.d, true, bow.hold.has(idx), true, idx);
       prev = { short, pos, tri: true };
       inGroup--;
       pos += realLen48(n);
@@ -409,7 +424,7 @@ export function pieceAbc(piece, { chordText = String } = {}) {
         const sameBeam = prev && prev.short && short && !prev.tri && Math.floor(prev.pos / beam) === Math.floor(pos / beam);
         if (body && !/\s$/.test(body) && !sameBeam) body += ' ';
         if (start < 0) { start = header.length + body.length; lastNote = { at: body.length, idx }; }
-        body += noteText(n, len, first, more || (!!n.tie && hasNext));
+        body += noteText(n, len, first, more || bow.hold.has(idx), !more, idx);
         prev = { short, pos, tri: false };
         left -= len; pos += len * 3; first = false;
         if (pos >= barLen) endBar();
