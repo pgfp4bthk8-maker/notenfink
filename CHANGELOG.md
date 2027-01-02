@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.109.1 – 02.01.2027
+
+- **Noten-Editor: Volle Takte behalten ihren Taktstrich.** Kamen vor einem selbst gesetzten Taktstrich Noten dazu, zum Beispiel 16tel nach zwei Halben, zeichnete die App alles als einen langen Takt. Jetzt steht hinter jedem vollen Takt ein Strich, und nur der Takt, der nicht aufgeht, wird rot.
+
 ## 0.109.0 – 02.01.2027
 
 - **Liedtext unter den Noten:** In eigenen Stücken kannst du jetzt Text schreiben. Tippe im Editor auf „Liedtext“ und schreib los, die Silben stehen sofort unter den Noten. Ein Strich trennt Silben: Al-le mei-ne Ent-chen.
